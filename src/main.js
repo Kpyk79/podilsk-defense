@@ -24,6 +24,7 @@ import { createEnvironment } from './world/environment.js';
 import { setHeightGrid } from './world/height.js';
 import { clearRoads } from './city/roadClear.js';
 import { createPois } from './game/poi.js';
+import { createMapLabels } from './city/mapLabels.js';
 import { createMapEditor } from './ui/mapEditor.js';
 
 const bar = document.getElementById('loading-bar');
@@ -69,6 +70,7 @@ async function start() {
   buildTrees(data, city, view.scene);
   buildParks(data, view.scene);
   buildStadiums(data, view.scene);
+  const labels = createMapLabels({ scene: view.scene, data, camera: view.camera, controls: view.controls });
   await step(82, 'Виводимо людей на вулиці…');
   const carGraph = buildRoadGraph(data.roads, ROAD_KINDS.car);
   const walkGraph = buildRoadGraph(data.roads, ROAD_KINDS.walk);
@@ -89,7 +91,7 @@ async function start() {
   const follow = createFollow({ camera: view.camera, controls: view.controls, game, hud, setFreeTarget: view.setFreeTarget, onMove: (u) => placement.startMove(u) });
   placement = createPlacement({ camera: view.camera, dom: view.renderer.domElement, scene: view.scene, game, hud, onPick: follow.pick });
   attack = createAttackPanel({ game, hud, scene: view.scene, placement });
-  createEnvPanel({ environment, hud });
+  createEnvPanel({ environment, hud, labels });
   createTargetTable({ game, hud, follow });
   const pois = createPois({ scene: view.scene });
   createMapEditor({ pois, hud, placement });
@@ -99,7 +101,7 @@ async function start() {
   });
   notify = (t) => hud.log(t);
 
-  if (import.meta.env.DEV) window.__dbg = { view, city, game, effects, audio, follow, environment, traffic, emergency, lights, pois, buses, THREE };
+  if (import.meta.env.DEV) window.__dbg = { labels, view, city, game, effects, audio, follow, environment, traffic, emergency, lights, pois, buses, THREE };
 
   // compile shaders before the first frame so nothing hitches mid-game
   view.renderer.compile(view.scene, view.camera);
@@ -121,6 +123,7 @@ async function start() {
     terrain.update(frame);
     environment.update(frame, view.controls.target);
     traffic.update(frame, { daylight: environment.env.daylight, alarmOn: game.state.waveActive, hour: environment.state.hour, view: view.controls.target });
+    labels.update();
     lights.update(1 - Math.min(1, environment.env.daylight / 0.45));
     view.camera.position.sub(shakeOffset);
     follow.update(Math.min(timer.getDelta(), 0.1));

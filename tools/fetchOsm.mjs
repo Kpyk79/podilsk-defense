@@ -16,6 +16,13 @@ const QUERY = `[out:json][timeout:180];
   relation["type"="multipolygon"]["leisure"](${BBOX});
   relation["type"="multipolygon"]["natural"](${BBOX});
   relation["type"="multipolygon"]["building"](${BBOX});
+  nwr["name"]["amenity"](${BBOX});
+  nwr["name"]["shop"](${BBOX});
+  nwr["name"]["tourism"](${BBOX});
+  nwr["name"]["office"](${BBOX});
+  nwr["name"]["healthcare"](${BBOX});
+  nwr["name"]["historic"](${BBOX});
+  nwr["name"]["railway"="station"](${BBOX});
 );
 out geom;`;
 

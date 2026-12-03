@@ -7,7 +7,7 @@ import { PRESETS, QUALITY, setQuality } from '../quality.js';
 const fmtHour = (h) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
 const ICON = { clear: '☀', clouds: '☁', fog: '🌫', rain: '🌧', snow: '❄', storm: '⛈' };
 
-export function createEnvPanel({ environment, hud }) {
+export function createEnvPanel({ environment, hud, labels = null }) {
   const btn = document.createElement('button');
   btn.className = 'btn panel side-btn';
   hud.actions.prepend(btn);
@@ -27,6 +27,8 @@ export function createEnvPanel({ environment, hud }) {
     <div class="now"></div>
     <div class="lbl">Вплив на ППО</div>
     <div class="effects"></div>
+    <div class="lbl">Підписи на карті</div>
+    <div class="seg" data-g="labels"><button data-l="on">Показувати</button><button data-l="off">Сховати</button></div>
     <div class="lbl">Графіка</div>
     <div class="seg" data-g="quality">${Object.values(PRESETS).map((q) => `<button data-q="${q.name}" class="${q === QUALITY ? 'on' : ''}">${q.label}</button>`).join('')}</div>
     <div class="note">Низька — для слабких телефонів. Гра перезавантажиться.</div>`;
@@ -38,6 +40,14 @@ export function createEnvPanel({ environment, hud }) {
   panel.querySelectorAll('[data-g="time"] button').forEach((b) => b.addEventListener('click', () => environment.setTime(b.dataset.v === 'auto', environment.state.hour)));
   panel.querySelectorAll('[data-g="weather"] button').forEach((b) => b.addEventListener('click', () => environment.setWeather(b.dataset.v === 'auto')));
   panel.querySelectorAll('[data-kind]').forEach((b) => b.addEventListener('click', () => environment.setWeather(false, { kind: b.dataset.kind })));
+  const LKEY = 'podilsk-labels';
+  const setLabels = (on) => {
+    labels?.setVisible(on);
+    panel.querySelectorAll('[data-l]').forEach((b) => b.classList.toggle('on', (b.dataset.l === 'on') === on));
+    try { localStorage.setItem(LKEY, on ? '1' : '0'); } catch { /* private mode: not remembered */ }
+  };
+  setLabels(localStorage.getItem(LKEY) !== '0');
+  panel.querySelectorAll('[data-l]').forEach((b) => b.addEventListener('click', () => setLabels(b.dataset.l === 'on')));
   panel.querySelectorAll('[data-q]').forEach((b) => b.addEventListener('click', () => { if (b.dataset.q !== QUALITY.name) setQuality(b.dataset.q); }));
   $('[data-i="hour"]').addEventListener('input', (e) => environment.setTime(false, +e.target.value));
   $('[data-i="wind"]').addEventListener('input', (e) => environment.setWeather(false, { wind: +e.target.value }));

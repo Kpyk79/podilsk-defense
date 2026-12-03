@@ -91,10 +91,67 @@ function height(t, id) {
   return H_BY_TYPE[t.building] ?? 4 + (id % 5) * 0.7;
 }
 
+/** Map category of a named OSM feature (shown as a labelled pin in the game), or null. */
+export function placeKind(t) {
+  if (!t.name) return null;
+  if (t.amenity === 'hospital' || t.amenity === 'clinic' || t.amenity === 'doctors' || t.healthcare) return 'health';
+  if (t.amenity === 'pharmacy' || t.shop === 'chemist') return 'pharmacy';
+  if (t.amenity === 'school' || t.amenity === 'college' || t.amenity === 'university') return 'school';
+  if (t.amenity === 'kindergarten') return 'kindergarten';
+  if (t.amenity === 'police') return 'police';
+  if (t.amenity === 'fire_station') return 'fire';
+  if (t.amenity === 'bank' || t.amenity === 'atm' || t.amenity === 'payment_terminal' || t.shop === 'pawnbroker') return 'bank';
+  if (t.amenity === 'fuel') return 'fuel';
+  if (t.amenity === 'post_office') return 'post';
+  if (t.amenity === 'place_of_worship') return 'church';
+  if (t.amenity === 'townhall' || t.office) return 'office';
+  if (['cafe', 'bar', 'restaurant', 'fast_food', 'pub'].includes(t.amenity)) return 'food';
+  if (t.tourism === 'hotel' || t.tourism === 'apartment' || t.tourism === 'guest_house') return 'hotel';
+  if (t.historic || t.tourism === 'artwork' || t.tourism === 'attraction') return 'memorial';
+  if (t.railway === 'station') return 'station';
+  if (t.shop) return 'shop';
+  if (t.amenity || t.tourism) return 'other';
+  return null;
+}
+
+/** Street-name anchors: one per short street, every ~400 m along long ones, no repeats of a name closer than 220 m. */
+export function streetLabels(named) {
+  const out = [];
+  for (const [name, flat] of named) {
+    const segs = [];
+    let len = 0;
+    for (let i = 2; i < flat.length; i += 2) {
+      const l = Math.hypot(flat[i] - flat[i - 2], flat[i + 1] - flat[i - 1]);
+      segs.push([len, l, i]);
+      len += l;
+    }
+    if (len < 80) continue;
+    const at = len < 500 ? [len / 2] : Array.from({ length: Math.floor((len - 200) / 400) + 1 }, (_, k) => 200 + k * 400);
+    for (const d of at) {
+      const [s0, l, i] = segs.find(([s, sl]) => d <= s + sl) ?? segs[segs.length - 1];
+      const f = l ? (d - s0) / l : 0;
+      const x = r1(flat[i - 2] + (flat[i] - flat[i - 2]) * f), z = r1(flat[i - 1] + (flat[i + 1] - flat[i - 1]) * f);
+      if (out.some(([n, ox, oz]) => n === name && Math.hypot(ox - x, oz - z) < 220)) continue;
+      out.push([name, x, z]);
+    }
+  }
+  return out;
+}
+
 export function convert(osm) {
-  const out = { buildings: [], roads: [], rails: [], water: [], rivers: [], greens: [] };
+  const out = { buildings: [], roads: [], rails: [], water: [], rivers: [], greens: [], streets: [], places: [] };
+  const named = [];
   for (const e of osm.elements) {
     const t = e.tags ?? {};
+    const pk = placeKind(t);
+    if (pk) {
+      const g = e.type === 'node' ? [e] : e.geometry ?? (e.bounds && [{ lat: (e.bounds.minlat + e.bounds.maxlat) / 2, lon: (e.bounds.minlon + e.bounds.maxlon) / 2 }]) ?? [];
+      if (g.length) {
+        const pts = g.map(toXZ);
+        const x = r1(pts.reduce((s, p) => s + p[0], 0) / pts.length), z = r1(pts.reduce((s, p) => s + p[1], 0) / pts.length);
+        if (!out.places.some(([k, n, px, pz]) => n === t.name && Math.hypot(px - x, pz - z) < 60)) out.places.push([pk, t.name.slice(0, 40), x, z]);
+      }
+    }
     if (e.type === 'relation') {
       const kind = GREEN[t.landuse] ?? GREEN[t.leisure] ?? GREEN[t.natural];
       for (const r of e.members ? relationRings(e.members) : []) {
@@ -126,6 +183,7 @@ export function convert(osm) {
       const road = [kind, ROAD_W[kind], g.map(toXZ).flat()];
       if (UNPAVED.has(t.surface) && !PAVED.has(e.id) && !PAVED_STREETS.has(t.name)) road.push(1); // 4th field: unpaved
       out.roads.push(road);
+      if (t.name && t.highway !== 'footway') named.push([t.name, road[2]]);
     } else if (closed) {
       const kind = GREEN[t.landuse] ?? GREEN[t.leisure] ?? GREEN[t.natural];
       if (kind) out.greens.push(kind === 'pitch' && t.sport ? [kind, ring(g), t.sport] : [kind, ring(g)]);
@@ -135,6 +193,7 @@ export function convert(osm) {
     const flat = pts.flatMap(([lat, lon]) => toXZ({ lat, lon }));
     out.greens.push(sport ? [kind, flat, sport] : [kind, flat]);
   }
+  out.streets = streetLabels(named);
   if (!out.buildings.length || !out.roads.length) throw new Error('No buildings/roads parsed — wrong input?');
   return out;
 }
