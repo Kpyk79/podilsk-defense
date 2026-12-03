@@ -17,6 +17,13 @@ const ROAD_ALIAS = {
   path: 'footway', steps: 'footway', pedestrian: 'footway', cycleway: 'footway',
 };
 const UNPAVED = new Set(['unpaved', 'dirt', 'ground', 'gravel', 'compacted', 'fine_gravel', 'sand', 'grass', 'earth', 'mud']);
+// Local knowledge that OSM lacks (checked on the ground / satellite).
+const PAVED = new Set([550143726]); // the lane along the Sportyvna sports ground is asphalt, not dirt
+const EXTRA_GREENS = [
+  // sports ground between Sportyvna and Pivnichna streets: grass field with a football pitch
+  ['stadium', [[47.735399, 29.559839], [47.735471, 29.560668], [47.733315, 29.561563], [47.733126, 29.560467]]],
+  ['pitch', [[47.734591, 29.560126], [47.734712, 29.560909], [47.733835, 29.561209], [47.733714, 29.560427]], 'soccer'],
+];
 const H_BY_TYPE = {
   apartments: 15, industrial: 9, warehouse: 8, commercial: 9, retail: 6, school: 10, hospital: 12,
   church: 14, cathedral: 18, bleachers: 5, garage: 2.8, garages: 2.8, shed: 2.6, hut: 3, kindergarten: 7, train_station: 9,
@@ -115,12 +122,16 @@ export function convert(osm) {
     } else if (t.highway && ROAD_W[ROAD_ALIAS[t.highway] ?? t.highway] && t.area !== 'yes') {
       const kind = ROAD_ALIAS[t.highway] ?? t.highway;
       const road = [kind, ROAD_W[kind], g.map(toXZ).flat()];
-      if (UNPAVED.has(t.surface)) road.push(1); // 4th field: unpaved
+      if (UNPAVED.has(t.surface) && !PAVED.has(e.id)) road.push(1); // 4th field: unpaved
       out.roads.push(road);
     } else if (closed) {
       const kind = GREEN[t.landuse] ?? GREEN[t.leisure] ?? GREEN[t.natural];
       if (kind) out.greens.push(kind === 'pitch' && t.sport ? [kind, ring(g), t.sport] : [kind, ring(g)]);
     }
+  }
+  for (const [kind, pts, sport] of EXTRA_GREENS) {
+    const flat = pts.flatMap(([lat, lon]) => toXZ({ lat, lon }));
+    out.greens.push(sport ? [kind, flat, sport] : [kind, flat]);
   }
   if (!out.buildings.length || !out.roads.length) throw new Error('No buildings/roads parsed — wrong input?');
   return out;
