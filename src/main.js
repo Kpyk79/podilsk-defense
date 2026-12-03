@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { isInstalledApp, showInstallPage } from './ui/installGate.js';
 import { createRenderer } from './render/setup.js';
 import { createEffects } from './render/effects.js';
 import { buildBuildings } from './city/buildings.js';
@@ -137,7 +138,14 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('Service worker failed:', err.message)));
 }
 
-start().catch((err) => {
-  console.error('Game failed to start:', err);
-  label.textContent = 'Не вдалося запустити гру. Онови сторінку.';
-});
+// in a browser tab the site is only the install page; the game runs as the installed app
+// (dev server: the game runs in the tab; add ?install to preview the install page)
+const params = new URLSearchParams(location.search);
+if (!isInstalledApp() && (import.meta.env.PROD || params.has('install'))) {
+  showInstallPage();
+} else {
+  start().catch((err) => {
+    console.error('Game failed to start:', err);
+    label.textContent = 'Не вдалося запустити гру. Онови сторінку.';
+  });
+}
