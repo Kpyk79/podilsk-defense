@@ -129,13 +129,17 @@ export function buildBuildings(data, scene) {
       }
     }
 
-    // stand on the lowest ground under the footprint; the uphill side sinks into the slope
-    let base = Infinity;
-    for (let i = 0; i < flat.length; i += 2) base = Math.min(base, heightAt(flat[i], flat[i + 1]));
-    base -= 0.3;
+    // stand on the highest ground under the footprint, so the uphill side is not buried;
+    // the wall bottoms reach down to the lowest ground as a plinth, so the downhill side does not float
+    let base = heightAt(cx, cz), low = base;
+    for (let i = 0; i < flat.length; i += 2) {
+      const y = heightAt(flat[i], flat[i + 1]);
+      base = Math.max(base, y); low = Math.min(low, y);
+    }
+    base -= 0.1; low -= 0.3;
     for (const { key, start, count } of ranges) {
       const p = B[key].pos;
-      for (let i = start * 3 + 1; i < (start + count) * 3; i += 3) p[i] += base;
+      for (let i = start * 3 + 1; i < (start + count) * 3; i += 3) p[i] = p[i] === 0 ? low : p[i] + base;
     }
     const bb = bbox(flat);
     const floors = Math.max(1, Math.round(h / 3.1));

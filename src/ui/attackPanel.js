@@ -60,19 +60,31 @@ export function createAttackPanel({ game, hud, scene, placement }) {
     placement.setTargetPicker(null);
     refresh();
   }
-  $('[data-act="pick"]').addEventListener('click', () => {
+  function togglePicking() {
     if (picking) return stopPicking();
+    if (game.state.attackMode !== 'manual') game.setAttackMode('manual'); // marked targets belong to the manual plan
     hud.select(null);
     picking = true;
     placement.setTargetPicker((p) => {
       if (plan.targets.length >= MAX_TARGETS) return hud.toast(`Не більше ${MAX_TARGETS} цілей`);
       plan.targets = [...plan.targets, { x: p.x, z: p.z }];
       markers.push(targetMarker(p.x, p.z));
+      hud.toast(`Ціль ${plan.targets.length}/${MAX_TARGETS}`);
       refresh();
     });
-    hud.toast('Торкайся карти, щоб додати точки удару');
+    hud.toast('Торкайся карти, щоб позначити цілі');
     refresh();
-  });
+  }
+  $('[data-act="pick"]').addEventListener('click', togglePicking);
+
+  // main-screen shortcut: mark strike targets without opening the planner
+  const markBtn = document.createElement('button');
+  markBtn.className = 'btn panel side-btn';
+  markBtn.title = 'Позначити цілі на карті';
+  markBtn.innerHTML = '🎯<span class="t"> Цілі</span>';
+  markBtn.addEventListener('click', togglePicking);
+  hud.actions.prepend(markBtn);
+
   $('[data-act="clear"]').addEventListener('click', () => {
     plan.targets = [];
     markers.splice(0).forEach((m) => scene.remove(m));
@@ -106,6 +118,7 @@ export function createAttackPanel({ game, hud, scene, placement }) {
       висота ${a.altitude} м, захід з ${compass(a.direction)}. З кожною хвилею ворог сильніший і хитріший
       (mesh ${Math.round(a.meshShare * 100)}%, CRPA ${Math.round(a.crpaShare * 100)}%, транзит ${Math.round(a.transitShare * 100)}%).`;
     btn.classList.toggle('on', !panel.hidden);
+    markBtn.classList.toggle('on', picking);
   }
   game.onChange((s, ev) => { if (ev === 'waveStart' || ev?.type === 'waveEnd') refresh(); });
   refresh();
