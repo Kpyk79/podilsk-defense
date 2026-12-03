@@ -72,9 +72,8 @@ function lampGeometry() {
 const ROAD_LIFT = 0.36; // matches the road ribbons in terrain.js
 
 export function createTraffic({ scene, carGraph, walkGraph, buses = null }) {
-  const high = QUALITY.name === 'high';
-  const nCars = high ? 1100 : 450;
-  const nPeds = high ? 1800 : 650;
+  const nCars = QUALITY.cars;
+  const nPeds = QUALITY.peds;
   const dummy = new THREE.Object3D();
   const color = new THREE.Color();
   const P = { x: 0, z: 0, yaw: 0 };

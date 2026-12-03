@@ -36,7 +36,7 @@ export function lampSpots(roads, hasHouses, max) {
 }
 
 export function createStreetLights({ scene, roads, city }) {
-  const max = QUALITY.name === 'high' ? 6000 : 2500;
+  const max = QUALITY.lamps;
   const spots = lampSpots(roads, (x, z) => city.near(x, z, 45).length >= 2, max);
   const n = spots.length;
 

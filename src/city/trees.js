@@ -51,7 +51,7 @@ export function buildTrees(data, city, scene) {
   const broad = chosen.filter((s) => !s[3]), conif = chosen.filter((s) => s[3]);
 
   const trunkGeo = new THREE.CylinderGeometry(0.18, 0.3, 3, 5).translate(0, 1.5, 0);
-  const broadGeo = new THREE.IcosahedronGeometry(2.6, QUALITY.name === 'high' ? 1 : 0).scale(1, 0.9, 1).translate(0, 4.6, 0);
+  const broadGeo = new THREE.IcosahedronGeometry(2.6, QUALITY.treeDetail).scale(1, 0.9, 1).translate(0, 4.6, 0);
   const conifGeo = new THREE.ConeGeometry(2.2, 8, 7).translate(0, 6, 0);
   const trunkMat = new THREE.MeshStandardMaterial({ color: '#4a3826', roughness: 1 });
   const leafMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.85, flatShading: true });

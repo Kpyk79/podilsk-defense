@@ -19,7 +19,7 @@ export function createRenderer(container) {
   renderer.setSize(innerWidth, innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.68;
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = QUALITY.shadowMap > 0;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   container.appendChild(renderer.domElement);
 
@@ -70,8 +70,8 @@ export function createRenderer(container) {
 
   const sun = new THREE.DirectionalLight(0xffd6a8, 4.2);
   const lightDir = sunDir.clone(); // sun by day, moon by night
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(QUALITY.shadowMap, QUALITY.shadowMap);
+  sun.castShadow = QUALITY.shadowMap > 0;
+  sun.shadow.mapSize.set(Math.max(1, QUALITY.shadowMap), Math.max(1, QUALITY.shadowMap));
   const s = QUALITY.shadowSize;
   Object.assign(sun.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 10, far: 6000 });
   sun.shadow.bias = -0.0004;
@@ -79,7 +79,7 @@ export function createRenderer(container) {
   scene.add(sun, sun.target);
 
   // shadows follow what the player looks at; snap to texels to stop shimmering
-  const texel = (2 * s) / QUALITY.shadowMap;
+  const texel = (2 * s) / Math.max(1, QUALITY.shadowMap);
   function updateSun() {
     const t = controls.target;
     const dist = camera.position.distanceTo(t);
@@ -89,7 +89,7 @@ export function createRenderer(container) {
       Object.assign(cam, { left: -span, right: span, top: span, bottom: -span });
       cam.updateProjectionMatrix();
     }
-    const step = (2 * cam.right) / QUALITY.shadowMap || texel;
+    const step = (2 * cam.right) / Math.max(1, QUALITY.shadowMap) || texel;
     const tx = Math.round(t.x / step) * step, tz = Math.round(t.z / step) * step;
     const ty = t.y;
     sun.target.position.set(tx, ty, tz);
@@ -126,10 +126,36 @@ export function createRenderer(container) {
     updateSun();
   }
 
+  // Frame-rate governor: on a slow device drop the resolution step by step, then the shadows;
+  // win the resolution back once there is headroom again.
+  const maxRatio = Math.min(devicePixelRatio, QUALITY.pixelRatio);
+  const minRatio = Math.min(maxRatio, QUALITY.minPixelRatio);
+  let ratio = maxRatio, frames = 0, since = performance.now() + 6000, slowRuns = 0; // skip the start-up hitches
+  function govern() {
+    const now = performance.now(), span = now - since;
+    if (span < 0) return;
+    frames++;
+    if (span < 2000) return;
+    const fps = (frames * 1000) / span;
+    frames = 0; since = now;
+    if (document.hidden || span > 4000) return; // tab was in the background
+    let next = ratio;
+    if (fps < 27) next = Math.max(minRatio, ratio - 0.15);
+    else if (fps > 52 && slowRuns === 0) next = Math.min(maxRatio, ratio + 0.1);
+    if (fps < 27 && next === ratio && sun.castShadow) { sun.castShadow = false; renderer.shadowMap.enabled = false; }
+    slowRuns = fps < 27 ? slowRuns + 1 : Math.max(0, slowRuns - 1);
+    if (Math.abs(next - ratio) > 0.01) {
+      ratio = next;
+      renderer.setPixelRatio(ratio);
+      composer?.setPixelRatio(ratio);
+    }
+  }
+
   function render() {
+    govern();
     if (composer) composer.render();
     else renderer.render(scene, camera);
   }
 
-  return { renderer, scene, camera, controls, update, render, sunDir, lightDir, sky, sun, hemi, refreshEnv, setFreeTarget: (v) => { freeTarget = v; } };
+  return { renderer, scene, camera, controls, update, render, quality: () => ({ ratio, shadows: sun.castShadow }), sunDir, lightDir, sky, sun, hemi, refreshEnv, setFreeTarget: (v) => { freeTarget = v; } };
 }

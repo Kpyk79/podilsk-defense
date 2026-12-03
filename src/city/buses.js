@@ -13,7 +13,7 @@ const STOP_TIME = 14, STOP_EVERY = 450, STOP_NEAR = 25;
 const VIEW = 2400;
 
 export function createBuses({ scene, graph }) {
-  const n = QUALITY.name === 'high' ? 40 : 18;
+  const n = QUALITY.buses;
   const mesh = new THREE.InstancedMesh(busGeometry(), paintedMaterial({ roughness: 0.4, metalness: 0.4 }), n);
   mesh.castShadow = true;
   mesh.frustumCulled = false;

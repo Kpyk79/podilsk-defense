@@ -2,6 +2,7 @@
 import { CONFIG } from '../config.js';
 import { WEATHER_NAMES } from '../world/conditions.js';
 import { compass } from './attackPanel.js';
+import { PRESETS, QUALITY, setQuality } from '../quality.js';
 
 const fmtHour = (h) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
 const ICON = { clear: '☀', clouds: '☁', fog: '🌫', rain: '🌧', snow: '❄', storm: '⛈' };
@@ -25,7 +26,10 @@ export function createEnvPanel({ environment, hud }) {
     <label class="field" data-show="weather"><span>Вітер <output data-o="wind"></output></span><input type="range" min="0" max="25" step="1" data-i="wind"></label>
     <div class="now"></div>
     <div class="lbl">Вплив на ППО</div>
-    <div class="effects"></div>`;
+    <div class="effects"></div>
+    <div class="lbl">Графіка</div>
+    <div class="seg" data-g="quality">${Object.values(PRESETS).map((q) => `<button data-q="${q.name}" class="${q === QUALITY ? 'on' : ''}">${q.label}</button>`).join('')}</div>
+    <div class="note">Низька — для слабких телефонів. Гра перезавантажиться.</div>`;
   hud.root.appendChild(panel);
   const $ = (q) => panel.querySelector(q);
 
@@ -34,6 +38,7 @@ export function createEnvPanel({ environment, hud }) {
   panel.querySelectorAll('[data-g="time"] button').forEach((b) => b.addEventListener('click', () => environment.setTime(b.dataset.v === 'auto', environment.state.hour)));
   panel.querySelectorAll('[data-g="weather"] button').forEach((b) => b.addEventListener('click', () => environment.setWeather(b.dataset.v === 'auto')));
   panel.querySelectorAll('[data-kind]').forEach((b) => b.addEventListener('click', () => environment.setWeather(false, { kind: b.dataset.kind })));
+  panel.querySelectorAll('[data-q]').forEach((b) => b.addEventListener('click', () => { if (b.dataset.q !== QUALITY.name) setQuality(b.dataset.q); }));
   $('[data-i="hour"]').addEventListener('input', (e) => environment.setTime(false, +e.target.value));
   $('[data-i="wind"]').addEventListener('input', (e) => environment.setWeather(false, { wind: +e.target.value }));
 

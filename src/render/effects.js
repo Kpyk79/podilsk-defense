@@ -97,14 +97,14 @@ export function createEffects(scene, camera, renderer, audio = silentAudio) {
   const wind = new THREE.Vector3(1.6, 0, 0.8);
 
   const lights = [];
-  for (let i = 0; i < (QUALITY.name === 'high' ? 6 : 3); i++) {
+  for (let i = 0; i < QUALITY.flashLights; i++) {
     const l = new THREE.PointLight('#ffaa55', 0, 400, 1.6);
     l.userData.t = 0;
     scene.add(l);
     lights.push(l);
   }
 
-  const debrisMax = QUALITY.name === 'high' ? 500 : 200;
+  const debrisMax = QUALITY.debris;
   const debrisMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
     new THREE.MeshStandardMaterial({ color: '#5b544c', roughness: 0.95 }), debrisMax);
   debrisMesh.castShadow = true;

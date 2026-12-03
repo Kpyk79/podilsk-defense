@@ -107,7 +107,7 @@ function flatMesh(scene, geo, mat) {
 
 /** Relief mesh: fine cells over the town, coarse ones out to the horizon. */
 function groundGeometry() {
-  const fine = QUALITY.name === 'high' ? 25 : 40;
+  const fine = QUALITY.terrainStep;
   const axis = [];
   for (let v = -18000; v < -4400; v += 1700) axis.push(v);
   for (let v = -4400; v < 4400; v += fine) axis.push(v);

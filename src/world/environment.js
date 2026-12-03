@@ -54,7 +54,7 @@ export function createEnvironment(view, effects) {
   scene.traverse((o) => { if (o.material?.emissiveMap && !windowMats.includes(o.material)) { o.material.userData.baseEmissive = o.material.emissiveIntensity; windowMats.push(o.material); } });
 
   // rain / snow around the camera target
-  const N = QUALITY.name === 'high' ? 9000 : 3500;
+  const N = QUALITY.precip;
   const BOX = 700, TOP = 450;
   const precipPos = new Float32Array(N * 3);
   for (let i = 0; i < N; i++) precipPos.set([(Math.random() - 0.5) * BOX, Math.random() * TOP, (Math.random() - 0.5) * BOX], i * 3);
