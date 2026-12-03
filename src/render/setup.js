@@ -1,0 +1,135 @@
+// Renderer, camera, controls, sky, lighting and post-processing.
+import { heightAt } from '../world/height.js';
+import * as THREE from 'three';
+import { MapControls } from 'three/addons/controls/MapControls.js';
+import { Sky } from 'three/addons/objects/Sky.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { QUALITY } from '../quality.js';
+import { CONFIG } from '../config.js';
+
+const SUN_ELEVATION = 14; // degrees: late-afternoon light, long soft shadows
+const SUN_AZIMUTH = 300; // from the south-west: shadows fall away from the default camera, so they read
+
+export function createRenderer(container) {
+  const renderer = new THREE.WebGLRenderer({ antialias: QUALITY.antialias, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY.pixelRatio));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.68;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  container.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 2, 30000);
+  camera.position.set(500, 700, 900);
+
+  const controls = new MapControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.minDistance = 60;
+  controls.maxDistance = 4500;
+  controls.maxPolarAngle = 1.32;
+  controls.zoomToCursor = true;
+  controls.target.set(0, 0, 0);
+
+  // sky + image-based lighting from the same sky, so reflections match
+  const sky = new Sky();
+  sky.scale.setScalar(25000);
+  const u = sky.material.uniforms;
+  u.turbidity.value = 6;
+  u.rayleigh.value = 1.6;
+  u.mieCoefficient.value = 0.006;
+  u.mieDirectionalG.value = 0.85;
+  const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - SUN_ELEVATION), THREE.MathUtils.degToRad(SUN_AZIMUTH));
+  u.sunPosition.value.copy(sunDir);
+  scene.add(sky);
+
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  const envSky = sky.clone();
+  envSky.material = sky.material; // shares uniforms, so the reflections follow the time of day
+  envScene.add(envSky);
+  let envRT = pmrem.fromScene(envScene, 0.02);
+  scene.environment = envRT.texture;
+  /** Re-bakes image-based lighting after the sky changed (costly: call rarely). */
+  function refreshEnv() {
+    const next = pmrem.fromScene(envScene, 0.02);
+    scene.environment = next.texture;
+    envRT.dispose();
+    envRT = next;
+  }
+  scene.environmentIntensity = 0.35;
+  scene.fog = new THREE.FogExp2(0xc9b8a4, 0.00011);
+
+  const hemi = new THREE.HemisphereLight(0xbfd4ff, 0x5a4a32, 0.45);
+  scene.add(hemi);
+
+  const sun = new THREE.DirectionalLight(0xffd6a8, 4.2);
+  const lightDir = sunDir.clone(); // sun by day, moon by night
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(QUALITY.shadowMap, QUALITY.shadowMap);
+  const s = QUALITY.shadowSize;
+  Object.assign(sun.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 10, far: 6000 });
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.6;
+  scene.add(sun, sun.target);
+
+  // shadows follow what the player looks at; snap to texels to stop shimmering
+  const texel = (2 * s) / QUALITY.shadowMap;
+  function updateSun() {
+    const t = controls.target;
+    const dist = camera.position.distanceTo(t);
+    const span = Math.min(Math.max(dist * 0.9, 300), s * 2.5);
+    const cam = sun.shadow.camera;
+    if (Math.abs(cam.right - span) > span * 0.15) {
+      Object.assign(cam, { left: -span, right: span, top: span, bottom: -span });
+      cam.updateProjectionMatrix();
+    }
+    const step = (2 * cam.right) / QUALITY.shadowMap || texel;
+    const tx = Math.round(t.x / step) * step, tz = Math.round(t.z / step) * step;
+    const ty = t.y;
+    sun.target.position.set(tx, ty, tz);
+    sun.position.set(tx + lightDir.x * 3000, ty + lightDir.y * 3000, tz + lightDir.z * 3000);
+  }
+
+  let composer = null;
+  if (QUALITY.bloom) {
+    composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.55, 0.5, 0.92));
+    composer.addPass(new OutputPass());
+  }
+
+  addEventListener('resize', () => {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+    composer?.setSize(innerWidth, innerHeight);
+  });
+
+  const lim = CONFIG.mapHalfSize;
+  let freeTarget = false; // while following a target the camera may leave the map and the ground
+  function update() {
+    controls.update();
+    if (!freeTarget) {
+      controls.target.x = THREE.MathUtils.clamp(controls.target.x, -lim, lim);
+      controls.target.z = THREE.MathUtils.clamp(controls.target.z, -lim, lim);
+      controls.target.y = heightAt(controls.target.x, controls.target.z);
+    }
+    // never let the camera dive into a hillside
+    const floor = heightAt(camera.position.x, camera.position.z) + 15;
+    if (camera.position.y < floor) camera.position.y = floor;
+    updateSun();
+  }
+
+  function render() {
+    if (composer) composer.render();
+    else renderer.render(scene, camera);
+  }
+
+  return { renderer, scene, camera, controls, update, render, sunDir, lightDir, sky, sun, hemi, refreshEnv, setFreeTarget: (v) => { freeTarget = v; } };
+}

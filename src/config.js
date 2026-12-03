@@ -1,0 +1,128 @@
+// All balance numbers. Units: metres, seconds, m/s.
+// Ranges are shortened versus real life so every system fits a town-sized map.
+export const CONFIG = {
+  startMoney: 12000,
+  waveReward: 3000,
+  rewardPerSafePercent: 40,
+  losePopulationPercent: 50,
+  mapHalfSize: 3800,
+  minDefenseSpacing: 20,
+  sellRefund: 0.5, // share of the price returned when a unit is sold after the first attack
+  redeployTime: 20, // s to pack up and deploy again (plus driving at ~15 m/s)
+  spawnRadius: 5200,
+  spawnInterval: 2.2,
+  gravity: 9.81,
+
+  // kind: gun (ballistic rounds) | missile (guided interceptors) | drone (interceptor drones) | ew (jamming)
+  // sensor: eye (naked eye) | thermal (thermal sight) | ir (heat-seeking missile) | radar | fpv (operator camera)
+  // Imperfections: reaction (s from detection to first shot), jamChance per burst/launch (stoppage, jamTime s),
+  // mag/magReload for guns, missile.failChance (motor/guidance failure: it falls on the city).
+  // ttx: real-world figures shown to the player; game ranges are scaled down to fit the town.
+  defenses: {
+    rifle: {
+      kind: 'gun', name: 'Стрілець з АК-47', short: 'АК', model: 'soldier', group: 'ППО', sensor: 'eye',
+      desc: '7,62×39. Найдешевше, але влучити в шахед майже неможливо. Вночі бачить лише впритул.',
+      ttx: ['Калібр 7,62×39 мм', 'Темп 600 постр./хв', 'Поч. швидкість 715 м/с', 'Ефективно по повітрю до 400 м', 'Магазин 30 набоїв'],
+      cost: 150, range: 400, maxAlt: 400, muzzleSpeed: 715, fireInterval: 0.1, burst: 5, burstPause: 1.3,
+      spread: 0.012, damage: 1, turnRate: 3, tracerEvery: 3, sound: [1, 0.7],
+      reaction: 2, jamChance: 0.02, jamTime: 4, mag: 30, magReload: 3.5,
+    },
+    mg: {
+      kind: 'gun', name: 'Мобільна вогнева група', short: 'МВГ', model: 'mgTruck', group: 'ППО', sensor: 'thermal',
+      desc: 'Спарений 12,7-мм кулемет на пікапі з тепловізором і прожектором. Основа нічної ППО.',
+      ttx: ['2 × M2 Browning 12,7×99 мм', 'Темп 2 × 500 постр./хв', 'Поч. швидкість 890 м/с', 'Ефективно по повітрю до 1,5 км', 'Стрічка 2 × 100', 'Тепловізор — працює вночі'],
+      cost: 900, range: 1300, maxAlt: 1200, muzzleSpeed: 890, fireInterval: 0.06, burst: 14, burstPause: 0.9,
+      spread: 0.004, damage: 1.5, turnRate: 2.2, tracerEvery: 2, sound: [1.15, 0.8],
+      reaction: 1.5, jamChance: 0.015, jamTime: 6, mag: 200, magReload: 12,
+    },
+    zu23: {
+      kind: 'gun', name: 'ЗУ-23-2', short: 'ЗУ', model: 'zu23', group: 'ППО', sensor: 'eye',
+      desc: 'Спарена 23-мм зенітка з оптичним прицілом. Щільний вогонь удень, вночі майже сліпа.',
+      ttx: ['2 × 23×152 мм', 'Темп 2 × 1000 постр./хв', 'Поч. швидкість 970 м/с', 'Похила дальність 2,5 км, висота 1,5 км', 'БК 2 × 50 у коробах', 'Оптичний приціл ЗАП-23'],
+      cost: 2400, range: 2200, maxAlt: 1500, muzzleSpeed: 970, fireInterval: 0.03, burst: 24, burstPause: 1.4,
+      spread: 0.005, damage: 2, turnRate: 1.6, tracerEvery: 2, sound: [0.72, 1],
+      reaction: 2.5, jamChance: 0.03, jamTime: 8, mag: 100, magReload: 15,
+    },
+    gepard: {
+      kind: 'gun', name: 'Gepard', short: 'GPD', model: 'gepard', group: 'ППО', sensor: 'radar',
+      desc: '35-мм гармати з радаром. Найкращий проти шахедів у будь-яку погоду, але БК швидко закінчується.',
+      ttx: ['2 × Oerlikon KDA 35×228 мм', 'Темп 2 × 550 постр./хв', 'Поч. швидкість 1175 м/с', 'Дальність 3,5–4 км, висота 3 км', 'БК 640 пострілів', 'Радар виявлення 15 км + радар супроводу'],
+      cost: 9000, range: 3500, maxAlt: 3000, muzzleSpeed: 1175, fireInterval: 0.055, burst: 16, burstPause: 0.5,
+      spread: 0.0022, damage: 3, turnRate: 2.8, tracerEvery: 2, sound: [0.6, 1.1], radar: true,
+      reaction: 1, jamChance: 0.008, jamTime: 10, mag: 640, magReload: 60,
+    },
+    interceptors: {
+      kind: 'drone', name: 'Група з дронами-перехоплювачами', short: 'ДП', model: 'interceptorVan', group: 'ППО', sensor: 'fpv',
+      desc: 'Розрахунок запускає одноразові перехоплювачі типу P1-SUN / Sting: вони не повертаються — таранять ціль або самоліквідуються. Не літають у сильний вітер і грозу.',
+      ttx: ['Тип: P1-SUN (SkyFall), Sting (Wild Hornets)', 'Швидкість до 310 км/год', 'Стеля до 5 км', 'Радіус 15–23 км (у грі 3,2 км)', 'БЧ ~800 г', 'Одноразові: назад не повертаються', 'Ліміт вітру 14 м/с'],
+      cost: 1800, range: 3200, maxAlt: 5000, stock: 6, rebuild: 18, launchInterval: 2.5, reaction: 4,
+      drone: { speed: 86, accel: 30, turnRate: 3.2, killChance: 0.7, battery: 300, radius: 4 },
+    },
+    manpads: {
+      kind: 'missile', name: 'ПЗРК', short: 'ПЗРК', model: 'manpadsTeam', group: 'ППО', sensor: 'ir',
+      desc: 'Stinger з тепловою ГСН. Шахед гріється слабко — захоплює його лише зблизька. Хмари й дощ заважають.',
+      ttx: ['FIM-92 Stinger', 'Дальність 4–5 км, висота до 3,8 км', 'Швидкість ~2,2 Маха (750 м/с)', 'Охолоджувана пасивна ІЧ-ГСН', 'Готовність до пуску кілька секунд', 'Не дістає високих цілей'],
+      cost: 2600, range: 4000, maxAlt: 3500, salvo: 1, reload: 14, turnRate: 2.5, launchSize: 0.5,
+      reaction: 5, jamChance: 0.05, jamTime: 6, irVsShahed: 0.55,
+      missile: { accel: 420, maxSpeed: 750, navGain: 4, maxG: 22, life: 9, fuse: 4, damage: 8, size: 0.6, failChance: 0.15 },
+    },
+    sam: {
+      kind: 'missile', name: 'IRIS-T SLM', short: 'IRIS', model: 'sam', group: 'ППО', sensor: 'radar',
+      desc: 'ЗРК середньої дальності: радар + ракети з тепловою ГСН. Далеко й точно, але ракети дорогі.',
+      ttx: ['Ракета IRIS-T SL', 'Дальність 40 км (у грі 6 км)', 'Висота до 20 км', 'Швидкість 3 Маха', '8 ракет на пусковій', 'Радар TRML-4D, 250 км'],
+      cost: 6000, range: 6000, minAlt: 30, salvo: 8, reload: 40, turnRate: 1.2, launchSize: 1, radar: true,
+      reaction: 6, jamChance: 0.02, jamTime: 15,
+      missile: { accel: 300, maxSpeed: 1000, navGain: 4, maxG: 40, life: 14, fuse: 12, damage: 10, size: 1, failChance: 0.05 },
+    },
+    patriot: {
+      kind: 'missile', name: 'Patriot', short: 'PAC', model: 'patriot', group: 'ППО', sensor: 'radar',
+      desc: 'Найпотужніший. Збиває крилаті ракети на всю карту. Шахедів не чіпає — ракети надто дорогі.',
+      ttx: ['Ракета PAC-3 MSE', 'Дальність 35+ км (у грі 14 км)', 'Висота до 24 км', 'Швидкість 5 Махів', 'Пускова M903: до 12 ракет', 'Радар AN/MPQ-65'],
+      cost: 30000, range: 14000, minAlt: 20, salvo: 8, reload: 60, turnRate: 0.8, launchSize: 1.5, radar: true,
+      targets: ['missile'], reaction: 9, jamChance: 0.01, jamTime: 20,
+      missile: { accel: 600, maxSpeed: 1700, navGain: 5, maxG: 60, life: 22, fuse: 5, damage: 30, size: 1.6, failChance: 0.04 },
+    },
+    ewGnss: {
+      kind: 'ew', name: 'РЕБ: подавлення навігації', short: 'GNSS', model: 'ewStation', group: 'РЕБ', sensor: 'none',
+      desc: 'Глушить і підміняє GPS. Шахеди без захисту збиваються з курсу. Шахеди з CRPA — значно менше.',
+      ttx: ['Діапазони GPS/ГЛОНАСС/Galileo L1–L5', 'Глушіння + спуфінг', 'Радіус 2,5 км', 'Не діє на інерціальну навігацію ракет'],
+      cost: 3200, range: 2500, jam: 'gnss', color: '#b48cff',
+    },
+    ewMesh: {
+      kind: 'ew', name: 'РЕБ: подавлення mesh-зв’язку', short: 'MESH', model: 'ewStation', group: 'РЕБ', sensor: 'none',
+      desc: 'Рве mesh-мережу між шахедами й оператором. Без неї вони вразливі до глушіння GPS.',
+      ttx: ['Діапазони LTE/mesh-модемів', 'Радіус 3,5 км', 'Без зв’язку оператор не перенацілить шахед'],
+      cost: 4500, range: 3500, jam: 'mesh', color: '#5ad1c8',
+    },
+  },
+
+  drones: {
+    shahed: { name: 'Шахед-136', speed: 52, hp: 4, altitude: 140, diveDist: 600, blastRadius: 30, blastDamage: 260, radius: 2.6, turnRate: 0.5, reward: 60, nav: 'gnss' },
+    missile: { name: 'Крилата ракета', speed: 230, hp: 6, altitude: 60, diveDist: 400, blastRadius: 55, blastDamage: 700, radius: 2, turnRate: 0.9, reward: 200, nav: 'ins' },
+  },
+
+  // navigation under jamming
+  jamming: {
+    driftSpeed: 7, // m/s of position error growth for an unprotected drone
+    crpaDriftSpeed: 1.5, // with an anti-jam antenna ("Kometa"-like)
+    insDriftSpeed: 0.6, // cruise missiles: inertial + terrain matching
+    operatorRetarget: 0.45, // chance a mesh-linked drone is redirected onto a nearby AD unit
+  },
+
+  /** Automatic attacks get bigger and smarter every wave. */
+  autoAttack(n) {
+    const dir = (n * 47 + 20) % 360; // a different approach every wave
+    return {
+      shahed: 3 + Math.round(n * 2.5),
+      missile: Math.max(0, n - 2),
+      altitude: [140, 90, 300, 60, 600][n % 5],
+      direction: dir,
+      spread: 40 + Math.min(80, n * 6),
+      interval: Math.max(0.6, 2.2 - n * 0.12),
+      meshShare: Math.min(0.6, Math.max(0, (n - 2) * 0.1)),
+      crpaShare: Math.min(0.5, Math.max(0, (n - 3) * 0.08)),
+      transitShare: Math.min(0.3, n * 0.04),
+      targets: [],
+    };
+  },
+};

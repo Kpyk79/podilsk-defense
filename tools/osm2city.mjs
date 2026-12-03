@@ -1,0 +1,221 @@
+// Converts Overpass JSON (`out geom`) into public/city.json used by the game.
+// Usage: node tools/osm2city.mjs tools/.cache/osm.json public/city.json
+// Coordinates: metres, origin = town centre, +x east, +z south (three.js ground plane).
+import { readFileSync, writeFileSync } from 'node:fs';
+
+const LAT0 = 47.7497, LON0 = 29.5305;
+const KX = 111320 * Math.cos((LAT0 * Math.PI) / 180);
+const KZ = 110540;
+
+const ROAD_W = {
+  motorway: 16, trunk: 14, primary: 12, secondary: 10, tertiary: 9, residential: 7, unclassified: 7,
+  living_street: 6, service: 4.5, pedestrian: 5, track: 3.5, footway: 2,
+};
+// links take their parent's class; all walking paths are footways
+const ROAD_ALIAS = {
+  motorway_link: 'motorway', trunk_link: 'trunk', primary_link: 'primary', secondary_link: 'secondary', tertiary_link: 'tertiary',
+  path: 'footway', steps: 'footway', pedestrian: 'footway', cycleway: 'footway',
+};
+const UNPAVED = new Set(['unpaved', 'dirt', 'ground', 'gravel', 'compacted', 'fine_gravel', 'sand', 'grass', 'earth', 'mud']);
+const H_BY_TYPE = {
+  apartments: 15, industrial: 9, warehouse: 8, commercial: 9, retail: 6, school: 10, hospital: 12,
+  church: 14, cathedral: 18, bleachers: 5, garage: 2.8, garages: 2.8, shed: 2.6, hut: 3, kindergarten: 7, train_station: 9,
+};
+const GREEN = {
+  forest: 'forest', wood: 'forest', scrub: 'scrub', grass: 'grass', grassland: 'grass', meadow: 'grass',
+  farmland: 'farm', orchard: 'orchard', vineyard: 'orchard', park: 'park', garden: 'park', pitch: 'pitch',
+  stadium: 'stadium', track: 'track', sports_centre: 'stadium', cemetery: 'cemetery', allotments: 'orchard', residential: 'yard', industrial: 'industrial',
+  recreation_ground: 'park', village_green: 'park', playground: 'park',
+};
+
+/** Outer rings of an Overpass multipolygon relation (`out geom`): member ways joined end to end. */
+export function relationRings(members) {
+  const key = (p) => `${p.lat},${p.lon}`;
+  const parts = members.filter((m) => m.type === 'way' && m.role !== 'inner' && m.geometry?.length > 1).map((m) => [...m.geometry]);
+  const rings = [];
+  while (parts.length) {
+    let cur = parts.shift();
+    for (let guard = 0; key(cur[0]) !== key(cur[cur.length - 1]) && guard < 500; guard++) {
+      const end = key(cur[cur.length - 1]);
+      const i = parts.findIndex((p) => key(p[0]) === end || key(p[p.length - 1]) === end);
+      if (i < 0) break; // open ring in the data: close it as is
+      const next = parts.splice(i, 1)[0];
+      cur = cur.concat(key(next[0]) === end ? next.slice(1) : next.reverse().slice(1));
+    }
+    if (cur.length >= 4) rings.push(cur);
+  }
+  return rings;
+}
+
+const r1 = (v) => Math.round(v * 10) / 10;
+const toXZ = (p) => [r1((p.lon - LON0) * KX), r1(-(p.lat - LAT0) * KZ)];
+
+function signedArea(flat) {
+  let a = 0;
+  for (let i = 0; i < flat.length; i += 2) {
+    const j = (i + 2) % flat.length;
+    a += flat[i] * flat[j + 1] - flat[j] * flat[i + 1];
+  }
+  return a / 2;
+}
+
+function ring(geom) {
+  const pts = geom.map(toXZ);
+  if (pts.length > 1) {
+    const [a, b] = [pts[0], pts[pts.length - 1]];
+    if (a[0] === b[0] && a[1] === b[1]) pts.pop();
+  }
+  let flat = pts.flat();
+  if (signedArea(flat) < 0) {
+    const rev = [];
+    for (let i = flat.length - 2; i >= 0; i -= 2) rev.push(flat[i], flat[i + 1]);
+    flat = rev;
+  }
+  return flat;
+}
+
+function height(t, id) {
+  const lv = parseFloat(t['building:levels']);
+  if (Number.isFinite(lv) && lv > 0) return r1(lv * 3.1 + 1);
+  const h = parseFloat(t.height);
+  if (Number.isFinite(h) && h > 0) return r1(h);
+  return H_BY_TYPE[t.building] ?? 4 + (id % 5) * 0.7;
+}
+
+export function convert(osm) {
+  const out = { buildings: [], roads: [], rails: [], water: [], rivers: [], greens: [] };
+  for (const e of osm.elements) {
+    const t = e.tags ?? {};
+    if (e.type === 'relation') {
+      const kind = GREEN[t.landuse] ?? GREEN[t.leisure] ?? GREEN[t.natural];
+      for (const r of e.members ? relationRings(e.members) : []) {
+        const flat = ring(r);
+        if (flat.length < 6) continue;
+        if (t.building) out.buildings.push([height(t, e.id), t.building, flat]);
+        else if (t.natural === 'water') out.water.push(flat);
+        else if (kind) out.greens.push([kind, flat]);
+      }
+      continue;
+    }
+    const g = e.geometry;
+    if (!g || g.length < 2) continue;
+    const closed = g.length >= 4 && g[0].lat === g[g.length - 1].lat && g[0].lon === g[g.length - 1].lon;
+    if (t.leisure === 'bleachers' && closed) { // stands: drawn as low buildings
+      const flat = ring(g);
+      if (flat.length >= 6) out.buildings.push([H_BY_TYPE.bleachers, 'bleachers', flat]);
+    } else if (t.building && closed) {
+      const flat = ring(g);
+      if (flat.length >= 6) out.buildings.push([height(t, e.id), t.building, flat]);
+    } else if (t.natural === 'water' && closed) {
+      out.water.push(ring(g));
+    } else if (t.waterway) {
+      out.rivers.push([t.waterway === 'river' ? 22 : 5, g.map(toXZ).flat()]);
+    } else if (t.railway === 'rail') {
+      out.rails.push(g.map(toXZ).flat());
+    } else if (t.highway && ROAD_W[ROAD_ALIAS[t.highway] ?? t.highway] && t.area !== 'yes') {
+      const kind = ROAD_ALIAS[t.highway] ?? t.highway;
+      const road = [kind, ROAD_W[kind], g.map(toXZ).flat()];
+      if (UNPAVED.has(t.surface)) road.push(1); // 4th field: unpaved
+      out.roads.push(road);
+    } else if (closed) {
+      const kind = GREEN[t.landuse] ?? GREEN[t.leisure] ?? GREEN[t.natural];
+      if (kind) out.greens.push(kind === 'pitch' && t.sport ? [kind, ring(g), t.sport] : [kind, ring(g)]);
+    }
+  }
+  if (!out.buildings.length || !out.roads.length) throw new Error('No buildings/roads parsed — wrong input?');
+  return out;
+}
+
+function centroidOf(flat) {
+  let x = 0, z = 0;
+  for (let i = 0; i < flat.length; i += 2) { x += flat[i]; z += flat[i + 1]; }
+  return [x / (flat.length / 2), z / (flat.length / 2)];
+}
+
+function inside(x, z, flat) {
+  let c = false;
+  for (let i = 0, j = flat.length - 2; i < flat.length; j = i, i += 2) {
+    const xi = flat[i], zi = flat[i + 1], xj = flat[j], zj = flat[j + 1];
+    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
+  }
+  return c;
+}
+
+/**
+ * Adds Microsoft ML building footprints (ODbL) that OSM is missing, mostly private houses.
+ * Input: the quadkey .csv.gz from https://github.com/microsoft/GlobalMLBuildingFootprints.
+ */
+export function addMicrosoftBuildings(out, lines, bounds) {
+  const CELL = 30, grid = new Map();
+  const key = (x, z) => `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
+  for (const [, , flat] of out.buildings) {
+    for (let i = 0; i < flat.length; i += 2) {
+      const k = key(flat[i], flat[i + 1]);
+      if (!grid.has(k)) grid.set(k, []);
+      grid.get(k).push(flat);
+    }
+  }
+  const overlapsOsm = (flat) => {
+    const [cx, cz] = centroidOf(flat);
+    const seen = new Set();
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+      for (const o of grid.get(`${Math.floor(cx / CELL) + dx},${Math.floor(cz / CELL) + dz}`) ?? []) {
+        if (seen.has(o)) continue;
+        seen.add(o);
+        if (inside(cx, cz, o)) return true;
+        const [ox, oz] = centroidOf(o);
+        if (inside(ox, oz, flat)) return true;
+      }
+    }
+    return false;
+  };
+  let added = 0;
+  for (const line of lines) {
+    if (!line.trim()) continue;
+    const f = JSON.parse(line);
+    const conf = f.properties.confidence;
+    if (conf >= 0 && conf < 0.6) continue; // -1 means "not scored", keep those
+    const ring = f.geometry.coordinates[0];
+    const [lon, lat] = ring[0];
+    if (lat < bounds.s || lat > bounds.n || lon < bounds.w || lon > bounds.e) continue;
+    const flat = ringFromLonLat(ring);
+    if (flat.length < 6 || overlapsOsm(flat)) continue;
+    const area = Math.abs(signedArea(flat));
+    if (area < 8) continue;
+    const id = Math.round(Math.abs(flat[0] * 7 + flat[1] * 13));
+    const h = f.properties.height > 0 ? r1(f.properties.height)
+      : area < 25 ? 2.7 // sheds, summer kitchens, garages
+      : area > 300 ? 7 + (id % 4) // farm buildings / small workshops
+      : 3.6 + (id % 5) * 0.6; // one-storey private houses
+    out.buildings.push([h, area < 25 ? 'shed' : 'house', flat]);
+    added++;
+  }
+  return added;
+}
+
+const ringFromLonLat = (ring) => reorder(ring.map(([lon, lat]) => toXZ({ lat, lon })));
+
+function reorder(pts) {
+  const [a, b] = [pts[0], pts[pts.length - 1]];
+  if (pts.length > 1 && a[0] === b[0] && a[1] === b[1]) pts.pop();
+  let flat = pts.flat();
+  if (signedArea(flat) < 0) {
+    const rev = [];
+    for (let i = flat.length - 2; i >= 0; i -= 2) rev.push(flat[i], flat[i + 1]);
+    flat = rev;
+  }
+  return flat;
+}
+
+if (process.argv[1]?.endsWith('osm2city.mjs')) {
+  const [src, dst, ...msFiles] = process.argv.slice(2);
+  const out = convert(JSON.parse(readFileSync(src, 'utf8')));
+  if (msFiles.length) {
+    const { gunzipSync } = await import('node:zlib');
+    const lines = msFiles.flatMap((f) => gunzipSync(readFileSync(f)).toString('utf8').split('\n'));
+    const added = addMicrosoftBuildings(out, lines, { s: 47.7043, n: 47.7812, w: 29.4868, e: 29.5727 });
+    console.log(`Microsoft footprints added: ${added}`);
+  }
+  writeFileSync(dst, JSON.stringify(out));
+  console.log(Object.fromEntries(Object.entries(out).map(([k, v]) => [k, v.length])));
+}

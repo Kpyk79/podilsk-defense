@@ -1,0 +1,86 @@
+// Instanced trees: forests, parks and gardens around private houses.
+import * as THREE from 'three';
+import { pointInPolygon, polygonArea, bbox, mulberry32 } from '../lib/geo.js';
+import { QUALITY } from '../quality.js';
+import { heightAt } from '../world/height.js';
+import { roadDepth } from './roadClear.js';
+
+const DENSITY = { forest: 1 / 45, park: 1 / 55, cemetery: 1 / 90, orchard: 1 / 70, scrub: 1 / 200 };
+const TOWN = new Set(['park', 'cemetery']); // in-town greens always get full density, outside the shared budget
+
+export function buildTrees(data, city, scene) {
+  const rnd = mulberry32(7);
+  // gardens: fruit trees around private houses and a few around blocks; these are what the
+  // player sees in town, so they are always kept and the forests share the remaining budget
+  const onRoad = roadDepth(data.roads, () => true);
+  const gardens = [];
+  // ~3 trees per house wanted; gardens may use up to 75% of the device budget
+  const perHouse = Math.min(3, (QUALITY.trees * 0.75) / Math.max(1, city.buildings.length));
+  for (const b of city.buildings) {
+    const want = b.isApt ? perHouse * 0.4 : perHouse;
+    const count = Math.floor(want) + (rnd() < want % 1 ? 1 : 0);
+    for (let k = 0; k < count; k++) {
+      const a = rnd() * Math.PI * 2, r = b.radius + 3 + rnd() * 10;
+      const x = b.cx + Math.cos(a) * r, z = b.cz + Math.sin(a) * r;
+      if (onRoad(x, z) > -1.5 || city.near(x, z, 3).some((o) => pointInPolygon(x, z, o.flat))) continue;
+      gardens.push([x, z, 0.8 + rnd() * 0.6, false]);
+    }
+  }
+
+  // town greens first, then forests etc. scaled down to the rest of the budget (forests alone want ~10^5 trees)
+  const areas = data.greens.filter(([k]) => DENSITY[k]).map(([kind, flat]) => [kind, flat, polygonArea(flat) * DENSITY[kind]]);
+  const town = areas.filter(([k]) => TOWN.has(k));
+  const townTrees = town.reduce((s, a) => s + a[2], 0);
+  const wanted = areas.reduce((s, a) => s + (TOWN.has(a[0]) ? 0 : a[2]), 0);
+  const scale = Math.min(1, Math.max(0, QUALITY.trees - gardens.length - townTrees) / Math.max(1, wanted));
+  const spots = []; // [x, z, scale, conifer]
+  for (const [kind, flat, want] of areas) {
+    const inTown = TOWN.has(kind);
+    const n = Math.round(want * (inTown ? 1 : scale));
+    const bb = bbox(flat);
+    for (let i = 0, tries = 0; i < n && tries < n * 4; tries++) {
+      const x = bb.minX + rnd() * (bb.maxX - bb.minX), z = bb.minZ + rnd() * (bb.maxZ - bb.minZ);
+      if (!pointInPolygon(x, z, flat)) continue;
+      // keep alleys and roads clear, and no trees inside buildings
+      if (inTown && (onRoad(x, z) > -2 || city.near(x, z, 4).some((o) => pointInPolygon(x, z, o.flat)))) continue;
+      spots.push([x, z, 1 + rnd() * 0.7, kind === 'forest' && rnd() < 0.45]);
+      i++;
+    }
+  }
+  const chosen = [...gardens, ...spots];
+  const broad = chosen.filter((s) => !s[3]), conif = chosen.filter((s) => s[3]);
+
+  const trunkGeo = new THREE.CylinderGeometry(0.18, 0.3, 3, 5).translate(0, 1.5, 0);
+  const broadGeo = new THREE.IcosahedronGeometry(2.6, QUALITY.name === 'high' ? 1 : 0).scale(1, 0.9, 1).translate(0, 4.6, 0);
+  const conifGeo = new THREE.ConeGeometry(2.2, 8, 7).translate(0, 6, 0);
+  const trunkMat = new THREE.MeshStandardMaterial({ color: '#4a3826', roughness: 1 });
+  const leafMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.85, flatShading: true });
+
+  const greens = ['#4f6b2a', '#5d7a30', '#3f5a24', '#6b7f35', '#55702c', '#7a8a3a'];
+  const dummy = new THREE.Object3D();
+  const color = new THREE.Color();
+
+  // trunk and crown must share each tree's random rotation/scale, so draw them up front
+  const all = [...broad, ...conif];
+  const seedState = all.map(() => [rnd(), rnd(), rnd()]);
+  const place = (geo, mat, list, offset, tint) => {
+    const mesh = new THREE.InstancedMesh(geo, mat, list.length);
+    list.forEach(([x, z, s], i) => {
+      const [r0, r1, r2] = seedState[offset + i];
+      dummy.position.set(x, heightAt(x, z) - 0.2, z);
+      dummy.rotation.y = r0 * Math.PI * 2;
+      dummy.scale.set(s * (0.85 + r1 * 0.3), s, s * (0.85 + r2 * 0.3));
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+      if (tint) mesh.setColorAt(i, color.set(tint(i)));
+    });
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.computeBoundingSphere();
+    scene.add(mesh);
+    return mesh;
+  };
+  place(trunkGeo, trunkMat, all, 0);
+  place(broadGeo, leafMat, broad, 0, (i) => greens[i % greens.length]);
+  place(conifGeo, leafMat, conif, broad.length, (i) => ['#2f4a26', '#36522a', '#2a4222'][i % 3]);
+  return chosen.length;
+}
