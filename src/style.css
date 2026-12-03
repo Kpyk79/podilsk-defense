@@ -70,6 +70,10 @@ body { touch-action: none; -webkit-user-select: none; user-select: none; -webkit
 .telemetry dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; }
 .telemetry dt { color: var(--muted); }
 .telemetry dd { margin: 0; font-variant-numeric: tabular-nums; }
+.telemetry .head { gap: 8px; }
+.telemetry .head b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.telemetry .more-btn { flex: none; }
+.telemetry.compact .more { display: none; }
 
 .actions { position: absolute; right: 12px; bottom: calc(12px + var(--safe-b)); display: flex; gap: 8px; align-items: stretch; }
 .btn { font: inherit; color: var(--text); padding: 0 18px; min-height: 52px; cursor: pointer; font-weight: 700; font-size: 15px; transition: transform 0.12s, opacity 0.2s; }

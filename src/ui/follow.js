@@ -5,16 +5,27 @@ import { CONFIG } from '../config.js';
 
 const STATE = { cruise: 'Крейсерський політ', dive: 'Атака (пікірування)', falling: 'Падіння' };
 
+const KEY_ROWS = new Set(['Стан', 'Висота', 'Швидкість', 'До цілі', 'Дальність', 'Збито', 'Набоїв', 'Ракет у пакеті', 'Дронів на базі']);
+
 export function createFollow({ camera, controls, game, hud, setFreeTarget = () => {}, onMove = () => {} }) {
   const panel = document.createElement('div');
   panel.className = 'telemetry panel';
   panel.hidden = true;
-  panel.innerHTML = `<div class="row head"><b data-title></b><button class="x" aria-label="Перестати стежити">✕</button></div>
+  panel.innerHTML = `<div class="row head"><b data-title></b><button class="small more-btn" aria-expanded="false"></button><button class="x" aria-label="Перестати стежити">✕</button></div>
     <div class="row unit-actions" hidden><button class="small" data-act="move">Перемістити</button><button class="small danger" data-act="sell"></button></div><dl></dl>`;
   hud.root.appendChild(panel);
   const title = panel.querySelector('[data-title]');
   const dl = panel.querySelector('dl');
   panel.querySelector('.x').addEventListener('click', () => stop());
+  // on a phone the full card covers half the map: show the key rows, the rest on demand
+  const moreBtn = panel.querySelector('.more-btn');
+  const setCompact = (on) => {
+    panel.classList.toggle('compact', on);
+    moreBtn.textContent = on ? 'Більше ▾' : 'Менше ▴';
+    moreBtn.setAttribute('aria-expanded', String(!on));
+  };
+  setCompact(matchMedia('(max-width: 900px)').matches);
+  moreBtn.addEventListener('click', () => setCompact(!panel.classList.contains('compact')));
   const actions = panel.querySelector('.unit-actions');
   const sellBtn = actions.querySelector('[data-act="sell"]');
   actions.querySelector('[data-act="move"]').addEventListener('click', () => { if (sel?.type === 'unit') onMove(sel.ref); });
@@ -61,7 +72,7 @@ export function createFollow({ camera, controls, game, hud, setFreeTarget = () =
   }
 
   function rows(list) {
-    dl.innerHTML = list.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+    dl.innerHTML = list.map(([k, v]) => { const c = KEY_ROWS.has(k) ? '' : ' class="more"'; return `<dt${c}>${k}</dt><dd${c}>${v}</dd>`; }).join('');
   }
 
   function render() {
