@@ -53,7 +53,7 @@ export function createPlacement({ camera, dom, scene, game, hud, onPick = () => 
   // a tap is one finger only: lifting a finger after a pinch or twist must not place or pick anything
   dom.addEventListener('pointerdown', (e) => {
     fingers.add(e.pointerId);
-    down = fingers.size === 1 ? { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId } : null;
+    down = fingers.size === 1 && !e.mapGesture ? { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId } : null;
   });
   const lift = (e) => fingers.delete(e.pointerId);
   dom.addEventListener('pointercancel', (e) => { lift(e); down = null; });
@@ -69,6 +69,7 @@ export function createPlacement({ camera, dom, scene, game, hud, onPick = () => 
   });
   dom.addEventListener('pointerup', (e) => {
     lift(e);
+    if (e.mapGesture) { down = null; return; } // double tap / two-finger tap zoom the map
     if (!down || down.id !== e.pointerId) return;
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
     const quick = performance.now() - down.t < 350;

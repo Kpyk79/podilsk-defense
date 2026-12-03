@@ -36,7 +36,7 @@ export function createRenderer(container) {
   controls.maxPolarAngle = 1.32;
   controls.zoomToCursor = true;
   controls.target.set(0, 0, 0);
-  attachTouchGestures(camera, controls, renderer.domElement);
+  const touch = attachTouchGestures(camera, controls, renderer.domElement);
 
   // sky + image-based lighting from the same sky, so reflections match
   const sky = new Sky();
@@ -116,11 +116,15 @@ export function createRenderer(container) {
   const lim = CONFIG.mapHalfSize;
   let freeTarget = false; // while following a target the camera may leave the map and the ground
   function update() {
+    touch.update();
     controls.update();
     if (!freeTarget) {
       controls.target.x = THREE.MathUtils.clamp(controls.target.x, -lim, lim);
       controls.target.z = THREE.MathUtils.clamp(controls.target.z, -lim, lim);
-      controls.target.y = heightAt(controls.target.x, controls.target.z);
+      // follow the ground with the camera too, so the view (and the point under a finger) does not drift
+      const dy = heightAt(controls.target.x, controls.target.z) - controls.target.y;
+      controls.target.y += dy;
+      camera.position.y += dy;
     }
     // never let the camera dive into a hillside
     const floor = heightAt(camera.position.x, camera.position.z) + 15;

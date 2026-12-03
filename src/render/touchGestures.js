@@ -1,5 +1,8 @@
-// Two-finger map gestures as in map apps: twist to turn the map (it follows the fingers),
-// drag both fingers up to tilt towards the horizon, down to look straight down. Pinch-zoom stays with MapControls.
+// Touch controls as in map apps. MapControls keeps the mouse; every touch goes through here.
+//  · one finger drags the map: the ground point under the finger stays under it; a flick keeps it gliding
+//  · two fingers pinch-zoom around their midpoint, move the map, and turn it once the twist passes ~10°
+//  · two fingers moved up/down together tilt the view
+//  · double tap zooms in, a two-finger tap zooms out, double-tap-and-drag zooms smoothly (down = in)
 import * as THREE from 'three';
 
 /** Signed change of the angle between two fingers, wrapped to (-π, π]; clockwise on screen is positive. */
@@ -10,72 +13,177 @@ export function twistDelta(prev, next) {
   return d;
 }
 
-const fingerAngle = ([a, b]) => Math.atan2(b.y - a.y, b.x - a.x);
-const midY = ([a, b]) => (a.y + b.y) / 2;
-const spread = ([a, b]) => Math.hypot(b.x - a.x, b.y - a.y);
-
 /**
- * Which gesture two fingers have started, judged from the start of the touch; null while it is still unclear.
- * Fingers always turn and drift a little in a pinch, so the first clear sign wins and stays for the whole gesture.
+ * Which two-finger gesture has started, judged from the start of the touch; null while it is still unclear.
+ * 'tilt' needs both fingers going the same way vertically before any pinch or twist shows up.
  */
 export function classifyGesture(start, now) {
-  if (Math.abs(twistDelta(start.angle, now.angle)) > 0.2) return 'rotate'; // ~11°
+  if (Math.abs(twistDelta(start.angle, now.angle)) > 0.2) return 'rotate';
   if (Math.abs(now.spread / start.spread - 1) > 0.08) return 'zoom';
   const dy0 = now.y0 - start.y0, dy1 = now.y1 - start.y1;
-  if (Math.sign(dy0) === Math.sign(dy1) && Math.min(Math.abs(dy0), Math.abs(dy1)) > 20) return 'tilt';
+  if (Math.sign(dy0) === Math.sign(dy1) && Math.min(Math.abs(dy0), Math.abs(dy1)) > 12) return 'tilt';
   return null;
 }
 
-export function attachTouchGestures(camera, controls, dom) {
-  const touches = new Map(); // pointerId → {x, y}
-  let angle = 0, mid = 0, mode = null, start = null;
-  const offset = new THREE.Vector3();
-  const sph = new THREE.Spherical();
-  const UP = new THREE.Vector3(0, 1, 0);
+const TAP_MS = 250, TAP_PX = 10, DOUBLE_MS = 300, DOUBLE_PX = 40;
+const ROTATE_UNLOCK = 0.17; // rad of twist before the map starts turning, so pinches stay straight
+const FRICTION = 3.2; // fling decay, 1/s
 
-  const pair = () => [...touches.values()].slice(0, 2);
-  const shape = (p) => ({ angle: fingerAngle(p), spread: Math.max(1, spread(p)), y0: p[0].y, y1: p[1].y });
-  function reset() {
-    mode = null;
-    if (touches.size < 2) return;
-    angle = fingerAngle(pair());
-    mid = midY(pair());
-    start = shape(pair());
+export function attachTouchGestures(camera, controls, dom) {
+  const pts = new Map(); // pointerId → {x, y, x0, y0, t0}
+  const ray = new THREE.Raycaster();
+  const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const ndc = new THREE.Vector2(), tmp = new THREE.Vector3(), d = new THREE.Vector3(), sph = new THREE.Spherical();
+  let one = null, two = null, quick = null, lastTap = null, twoTap = null, vel = null, anim = null;
+  const history = [];
+
+  function ground(x, y, out) {
+    const r = dom.getBoundingClientRect();
+    ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    plane.constant = -controls.target.y;
+    return ray.ray.intersectPlane(plane, out);
+  }
+  function shift(v) { v.y = 0; camera.position.add(v); controls.target.add(v); }
+  /** Keeps the world point `anchor` under screen point (x, y). */
+  function pin(anchor, x, y) { if (anchor && ground(x, y, tmp)) shift(d.subVectors(anchor, tmp)); }
+  const clampR = (r) => THREE.MathUtils.clamp(r, controls.minDistance, controls.maxDistance);
+  function orbit(r, phi, theta) {
+    sph.set(clampR(r), THREE.MathUtils.clamp(phi, 0.05, controls.maxPolarAngle), theta);
+    camera.position.copy(controls.target).add(tmp.setFromSpherical(sph));
+    camera.lookAt(controls.target);
+  }
+  const current = () => new THREE.Spherical().setFromVector3(tmp.subVectors(camera.position, controls.target));
+  const pair = () => [...pts.values()].slice(0, 2);
+  const mid = ([a, b]) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  const shape = ([a, b]) => ({ angle: Math.atan2(b.y - a.y, b.x - a.x), spread: Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)), y0: a.y, y1: b.y });
+
+  /** Animated zoom by `factor` around screen point (x, y), as double tap / two-finger tap do. */
+  function zoomAt(x, y, factor) {
+    const r = current().radius;
+    anim = { anchor: ground(x, y, new THREE.Vector3()), x, y, from: r, to: clampR(r * factor), t0: performance.now() };
+  }
+
+  function restart() {
+    one = two = null;
+    const p = pair();
+    if (p.length === 1) one = { anchor: ground(p[0].x, p[0].y, new THREE.Vector3()) };
+    if (p.length === 2) {
+      const m = mid(p), s = current();
+      two = { start: shape(p), mid0: m, anchor: ground(m.x, m.y, new THREE.Vector3()), r: s.radius, phi: s.phi, theta: s.theta, mode: null, rot: null };
+    }
   }
 
   dom.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'touch') return;
-    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    controls.enableRotate = touches.size < 2; // MapControls' own two-finger rotate turns the wrong way
-    reset();
-  });
+    try { dom.setPointerCapture(e.pointerId); } catch { /* synthetic events */ }
+    controls.enabled = false;
+    controls._sphericalDelta?.set(0, 0, 0); // stop any leftover MapControls glide
+    controls._panOffset?.set(0, 0, 0);
+    vel = anim = null;
+    const now = performance.now();
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: now });
+    if (pts.size === 1 && lastTap && now - lastTap.t < DOUBLE_MS && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < DOUBLE_PX) {
+      // second tap: zoom in on release, or zoom with the finger while it is held and dragged
+      quick = { x: e.clientX, y: e.clientY, anchor: ground(e.clientX, e.clientY, new THREE.Vector3()), r: current().radius, moved: false };
+      e.mapGesture = true; // not a tap for placement
+    } else quick = null;
+    lastTap = null;
+    if (pts.size === 2) twoTap = { t: now, moved: false };
+    else if (pts.size > 2) twoTap = null;
+    history.length = 0;
+    restart();
+  }, { capture: true });
 
   dom.addEventListener('pointermove', (e) => {
-    const t = touches.get(e.pointerId);
-    if (!t) return;
-    t.x = e.clientX; t.y = e.clientY;
-    if (touches.size < 2) return;
-    const p = pair(), a = fingerAngle(p), m = midY(p);
-    const turn = mode === 'rotate' ? twistDelta(angle, a) : 0;
-    const tilt = mode === 'tilt' ? m - mid : 0;
-    angle = a; mid = m; // the gesture picks up from where the fingers are once it is recognised
-    if (!mode) mode = classifyGesture(start, shape(p));
-    if (!turn && !tilt) return;
-    offset.subVectors(camera.position, controls.target);
-    // map follows the fingers: a clockwise twist turns the camera the other way round the target
-    offset.applyAxisAngle(UP, turn);
-    sph.setFromVector3(offset);
-    sph.phi = THREE.MathUtils.clamp(sph.phi - tilt * 0.004, 0.05, controls.maxPolarAngle);
-    offset.setFromSpherical(sph);
-    camera.position.copy(controls.target).add(offset);
-    camera.lookAt(controls.target);
-  });
+    const p = pts.get(e.pointerId);
+    if (!p) return;
+    p.x = e.clientX; p.y = e.clientY;
+    if (twoTap && Math.hypot(p.x - p.x0, p.y - p.y0) > TAP_PX) twoTap.moved = true;
+    if (quick) {
+      const dy = p.y - quick.y;
+      if (Math.abs(dy) > TAP_PX) quick.moved = true;
+      if (!quick.moved) return;
+      const s = current();
+      orbit(quick.r * Math.exp(-dy * 0.008), s.phi, s.theta);
+      pin(quick.anchor, quick.x, quick.y);
+      return;
+    }
+    if (pts.size === 1 && one) {
+      pin(one.anchor, p.x, p.y);
+      history.push({ t: performance.now(), x: controls.target.x, z: controls.target.z });
+      if (history.length > 8) history.shift();
+      return;
+    }
+    if (pts.size < 2 || !two) return;
+    const pp = pair(), m = mid(pp), sh = shape(pp);
+    if (!two.mode) {
+      const kind = classifyGesture(two.start, sh);
+      if (kind === 'tilt') two.mode = 'tilt';
+      else if (kind || Math.hypot(m.x - two.mid0.x, m.y - two.mid0.y) > 30) two.mode = 'pinch';
+      else return;
+    }
+    if (two.mode === 'tilt') {
+      orbit(two.r, two.phi - (m.y - two.mid0.y) * 0.004, two.theta);
+      return;
+    }
+    // pinch: zoom by spread, turn by twist (after the unlock), and keep the starting midpoint under the fingers
+    const twist = twistDelta(two.start.angle, sh.angle);
+    if (two.rot == null && Math.abs(twist) > ROTATE_UNLOCK) two.rot = twist;
+    orbit(two.r * (two.start.spread / sh.spread), two.phi, two.theta + (two.rot == null ? 0 : twist - two.rot));
+    pin(two.anchor, m.x, m.y);
+  }, { capture: true });
 
-  const up = (e) => {
-    if (!touches.delete(e.pointerId)) return;
-    controls.enableRotate = true;
-    reset();
+  function up(e) {
+    const p = pts.get(e.pointerId);
+    if (!p) return;
+    pts.delete(e.pointerId);
+    const now = performance.now();
+    if (quick) {
+      e.mapGesture = true;
+      if (!quick.moved && e.type === 'pointerup') zoomAt(quick.x, quick.y, 0.5);
+      quick = null;
+    } else if (pts.size === 0 && e.type === 'pointerup') {
+      const tap = now - p.t0 < TAP_MS && Math.hypot(p.x - p.x0, p.y - p.y0) < TAP_PX;
+      if (twoTap && !twoTap.moved && now - twoTap.t < TAP_MS) {
+        e.mapGesture = true;
+        zoomAt(p.x, p.y, 2); // two-finger tap: zoom out
+      } else if (tap && !twoTap) lastTap = { t: now, x: p.x, y: p.y };
+      else if (one && history.length > 1) {
+        // fling: keep the map moving with the finger's last speed
+        const a = history[0], b = history[history.length - 1], dt = (b.t - a.t) / 1000;
+        if (dt > 0 && now - b.t < 80) {
+          vel = new THREE.Vector3((b.x - a.x) / dt, 0, (b.z - a.z) / dt);
+          const max = current().radius * 4;
+          if (vel.length() > max) vel.setLength(max);
+        }
+      }
+    }
+    if (pts.size === 0) { twoTap = null; controls.enabled = true; }
+    history.length = 0;
+    restart();
+  }
+  dom.addEventListener('pointerup', up, { capture: true });
+  dom.addEventListener('pointercancel', up, { capture: true });
+
+  let last = performance.now();
+  return {
+    /** Call every frame: fling glide and tap-zoom animation. */
+    update() {
+      const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      if (vel && !pts.size) {
+        shift(d.copy(vel).multiplyScalar(dt));
+        vel.multiplyScalar(Math.exp(-FRICTION * dt));
+        if (vel.length() < 2) vel = null;
+      }
+      if (anim) {
+        const k = Math.min(1, (now - anim.t0) / 260), ease = 1 - (1 - k) ** 3;
+        const s = current();
+        orbit(anim.from + (anim.to - anim.from) * ease, s.phi, s.theta);
+        pin(anim.anchor, anim.x, anim.y);
+        if (k >= 1) anim = null;
+      }
+    },
   };
-  dom.addEventListener('pointerup', up);
-  dom.addEventListener('pointercancel', up);
 }
