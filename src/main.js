@@ -26,6 +26,7 @@ import { QUALITY } from './quality.js';
 import { clearRoads } from './city/roadClear.js';
 import { createPois } from './game/poi.js';
 import { createMapLabels } from './city/mapLabels.js';
+import { createStreaming } from './render/streaming.js';
 import { createMapEditor } from './ui/mapEditor.js';
 
 const bar = document.getElementById('loading-bar');
@@ -72,6 +73,7 @@ async function start() {
   buildTrees(data, city, view.scene);
   buildParks(data, view.scene);
   buildStadiums(data, view.scene);
+
   const labels = createMapLabels({ scene: view.scene, data, camera: view.camera, controls: view.controls });
   await step(82, 'Виводимо людей на вулиці…');
   const carGraph = buildRoadGraph(data.roads, ROAD_KINDS.car);
@@ -116,6 +118,10 @@ async function start() {
   timer.connect(document); // pauses cleanly when the tab is hidden
   const shakeOffset = new THREE.Vector3();
   const MAX_STEP = 1 / 60;
+  // everything is built: cut the town into streaming tiles
+  const streaming = createStreaming({ scene: view.scene, camera: view.camera, controls: view.controls });
+  streaming.collect();
+  if (import.meta.env.DEV) window.__dbg.streaming = streaming;
   view.renderer.setAnimationLoop((t) => {
     timer.update(t);
     const frame = Math.min(timer.getDelta(), 0.1) * game.state.speed;
@@ -126,6 +132,7 @@ async function start() {
     environment.update(frame, view.controls.target);
     traffic.update(frame, { daylight: environment.env.daylight, alarmOn: game.state.waveActive, hour: environment.state.hour, view: view.controls.target });
     labels.update();
+    streaming.update();
     lights.update(1 - Math.min(1, environment.env.daylight / 0.45));
     view.camera.position.sub(shakeOffset);
     follow.update(Math.min(timer.getDelta(), 0.1));

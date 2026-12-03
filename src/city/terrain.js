@@ -97,8 +97,9 @@ function ribbonGeometry(lines, y, vScale) {
   return upNormals(g);
 }
 
-function flatMesh(scene, geo, mat) {
+function flatMesh(scene, geo, mat, stream = true) {
   const m = new THREE.Mesh(geo, mat);
+  m.userData.stream = stream; // cut into tiles by render/streaming.js
   m.receiveShadow = true;
   m.matrixAutoUpdate = false;
   scene.add(m);
@@ -132,7 +133,7 @@ export function buildTerrain(data, scene) {
   const groundTex = T.ground('meadow');
   groundTex.repeat.set(1200, 1200);
   const ground = flatMesh(scene, groundGeometry(),
-    new THREE.MeshStandardMaterial({ map: groundTex, roughness: 1, color: '#e6dfb8' }));
+    new THREE.MeshStandardMaterial({ map: groundTex, roughness: 1, color: '#e6dfb8' }), false);
   ground.name = 'ground';
 
   // landuse areas grouped by texture

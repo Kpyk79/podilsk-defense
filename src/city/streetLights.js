@@ -65,7 +65,10 @@ export function createStreetLights({ scene, roads, city }) {
     heads.setMatrixAt(i, dummy.matrix);
     pools.setMatrixAt(i, dummy.matrix);
   });
-  for (const m of [poles, heads, pools, halos]) { m.frustumCulled = false; scene.add(m); }
+  const lampGroup = new THREE.Group();
+  lampGroup.userData.lod = 2200; // render/streaming.js hides them when zoomed far out
+  for (const m of [poles, heads, pools, halos]) { m.frustumCulled = false; lampGroup.add(m); }
+  scene.add(lampGroup);
   poles.castShadow = true;
   pools.renderOrder = 4;
 

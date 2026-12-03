@@ -118,6 +118,7 @@ export function buildStadiums(data, scene) {
   const lineMesh = new THREE.Mesh(lineGeometry(lines, 0.14, 0.62),
     new THREE.MeshBasicMaterial({ color: '#f4f4ee', side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -9, polygonOffsetUnits: -36 }));
   lineMesh.renderOrder = 3;
+  lineMesh.userData.stream = true;
   scene.add(lineMesh);
 
   // floodlight masts at the corners of real stadiums (big enough to have them)

@@ -18,7 +18,10 @@ export function createBuses({ scene, graph }) {
   mesh.castShadow = true;
   mesh.frustumCulled = false;
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  scene.add(mesh);
+  const busGroup = new THREE.Group();
+  busGroup.userData.lod = 2600; // render/streaming.js hides them when zoomed far out
+  busGroup.add(mesh);
+  scene.add(busGroup);
   const dummy = new THREE.Object3D(), color = new THREE.Color(), P = { x: 0, z: 0, yaw: 0 };
   const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
   const wreckColor = new THREE.Color('#1a1714');

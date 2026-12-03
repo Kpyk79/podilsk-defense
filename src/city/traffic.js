@@ -103,8 +103,14 @@ export function createTraffic({ scene, carGraph, walkGraph, buses = null }) {
   for (const m of all) {
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     m.frustumCulled = false;
-    scene.add(m);
   }
+  // level of detail: people vanish past ~900 m of zoom, cars past ~2.6 km (render/streaming.js toggles the groups)
+  const peopleGroup = new THREE.Group(), carGroup = new THREE.Group();
+  peopleGroup.userData.lod = 900;
+  carGroup.userData.lod = 2600;
+  peopleGroup.add(bodyMesh, legL, legR);
+  carGroup.add(...variants.map((v) => v.mesh), lampMesh, beamMesh);
+  scene.add(peopleGroup, carGroup);
 
   /** Random start on the network; busier (wider) streets get more cars. */
   let hot = []; // walk-graph nodes by shops and transit stops (map editor)

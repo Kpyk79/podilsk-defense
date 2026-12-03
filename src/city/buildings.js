@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { polygonArea, bbox, centroid, mulberry32 } from '../lib/geo.js';
 import * as T from '../render/textures.js';
 import { heightAt } from '../world/height.js';
+import { tileKey } from '../render/streaming.js';
 
 const APT_TYPES = new Set(['apartments', 'commercial', 'retail', 'school', 'hospital', 'office', 'public', 'kindergarten', 'train_station']);
 const HOUSE_WALLS = ['#f3efe6', '#efe2c4', '#e8d9b5', '#dfe6ea', '#f0d8c4', '#dfe6cf', '#ece6f0', '#e9e2d6'];
@@ -94,17 +95,23 @@ function gableRoof(roofB, wallB, flat, h, roofColor, wallColor, wallUV) {
 
 export function buildBuildings(data, scene) {
   const rnd = mulberry32(99);
-  const B = { apt: new Bucket(), house: new Bucket(), tile: new Bucket(), flat: new Bucket() };
+  const tiles = new Map(); // tile key → buckets, so each streaming tile gets its own meshes
+  const bucketsAt = (key) => {
+    if (!tiles.has(key)) tiles.set(key, { apt: new Bucket(), house: new Bucket(), tile: new Bucket(), flat: new Bucket() });
+    return tiles.get(key);
+  };
   const buildings = [];
 
   for (const [h, type, flat] of data.buildings) {
     const area = polygonArea(flat);
     if (area < 6) continue;
     const isApt = APT_TYPES.has(type) || h >= 9;
+    const [cx, cz] = centroid(flat);
+    const tile = tileKey(cx, cz), B = bucketsAt(tile);
     const pick = (arr) => new THREE.Color(arr[Math.floor(rnd() * arr.length)]);
     const wallColor = pick(isApt ? APT_WALLS : HOUSE_WALLS);
     const ranges = [];
-    const mark = (key, fn) => { const s = B[key].count; fn(); ranges.push({ key, start: s, count: B[key].count - s }); };
+    const mark = (key, fn) => { const s = B[key].count; fn(); ranges.push({ tile, key, start: s, count: B[key].count - s }); };
     let roofTop = h;
 
     if (isApt) {
@@ -130,7 +137,6 @@ export function buildBuildings(data, scene) {
       const p = B[key].pos;
       for (let i = start * 3 + 1; i < (start + count) * 3; i += 3) p[i] += base;
     }
-    const [cx, cz] = centroid(flat);
     const bb = bbox(flat);
     const floors = Math.max(1, Math.round(h / 3.1));
     const hp = Math.round(Math.min(2000, 60 + area * floors * 0.5));
@@ -150,16 +156,18 @@ export function buildBuildings(data, scene) {
     flat: new THREE.MeshStandardMaterial({ map: T.flatRoof(), vertexColors: true, roughness: 0.95 }),
   };
 
-  const meshes = {};
+  const meshes = {}; // `${tile}|${key}` → mesh
   const original = {};
-  for (const key of Object.keys(B)) {
+  for (const [tile, B] of tiles) for (const key of Object.keys(B)) {
+    if (!B[key].count) continue;
     const geo = B[key].geometry();
     const mesh = new THREE.Mesh(geo, mats[key]);
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.matrixAutoUpdate = false;
+    mesh.userData.tile = tile;
     scene.add(mesh);
-    meshes[key] = mesh;
-    original[key] = { pos: geo.attributes.position.array.slice(), col: geo.attributes.color.array.slice() };
+    meshes[`${tile}|${key}`] = mesh;
+    original[`${tile}|${key}`] = { pos: geo.attributes.position.array.slice(), col: geo.attributes.color.array.slice() };
   }
 
   // spatial hash for blast / placement queries
@@ -187,7 +195,8 @@ export function buildBuildings(data, scene) {
     const char = Math.min(1, b.damage * 0.85 + b.collapse * 0.3);
     const squash = 1 - b.collapse * 0.8;
     const dirty = new Set();
-    for (const { key, start, count } of b.ranges) {
+    for (const { tile, key: kind, start, count } of b.ranges) {
+      const key = `${tile}|${kind}`;
       const geo = meshes[key].geometry;
       const pos = geo.attributes.position.array, col = geo.attributes.color.array;
       const o = original[key];

@@ -4,6 +4,7 @@ import { pointInPolygon, polygonArea, bbox, mulberry32 } from '../lib/geo.js';
 import { QUALITY } from '../quality.js';
 import { heightAt } from '../world/height.js';
 import { roadDepth } from './roadClear.js';
+import { tileKey } from '../render/streaming.js';
 
 const DENSITY = { treerow: 1 / 28, forest: 1 / 45, park: 1 / 55, cemetery: 1 / 90, orchard: 1 / 70, scrub: 1 / 200 };
 const TOWN = new Set(['park', 'cemetery', 'treerow']); // in-town greens always get full density, outside the shared budget
@@ -63,21 +64,31 @@ export function buildTrees(data, city, scene) {
   // trunk and crown must share each tree's random rotation/scale, so draw them up front
   const all = [...broad, ...conif];
   const seedState = all.map(() => [rnd(), rnd(), rnd()]);
+  // one instanced mesh per streaming tile, so trees off screen or far away cost nothing
   const place = (geo, mat, list, offset, tint) => {
-    const mesh = new THREE.InstancedMesh(geo, mat, list.length);
-    list.forEach(([x, z, s], i) => {
-      const [r0, r1, r2] = seedState[offset + i];
-      dummy.position.set(x, heightAt(x, z) - 0.2, z);
-      dummy.rotation.y = r0 * Math.PI * 2;
-      dummy.scale.set(s * (0.85 + r1 * 0.3), s, s * (0.85 + r2 * 0.3));
-      dummy.updateMatrix();
-      mesh.setMatrixAt(i, dummy.matrix);
-      if (tint) mesh.setColorAt(i, color.set(tint(i)));
+    const groups = new Map();
+    list.forEach((t, i) => {
+      const key = tileKey(t[0], t[1]);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(i);
     });
-    mesh.castShadow = mesh.receiveShadow = true;
-    mesh.computeBoundingSphere();
-    scene.add(mesh);
-    return mesh;
+    for (const [key, ids] of groups) {
+      const mesh = new THREE.InstancedMesh(geo, mat, ids.length);
+      ids.forEach((i, j) => {
+        const [x, z, sc] = list[i];
+        const [r0, r1, r2] = seedState[offset + i];
+        dummy.position.set(x, heightAt(x, z) - 0.2, z);
+        dummy.rotation.y = r0 * Math.PI * 2;
+        dummy.scale.set(sc * (0.85 + r1 * 0.3), sc, sc * (0.85 + r2 * 0.3));
+        dummy.updateMatrix();
+        mesh.setMatrixAt(j, dummy.matrix);
+        if (tint) mesh.setColorAt(j, color.set(tint(i)));
+      });
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.computeBoundingSphere();
+      mesh.userData.tile = key;
+      scene.add(mesh);
+    }
   };
   place(trunkGeo, trunkMat, all, 0);
   place(broadGeo, leafMat, broad, 0, (i) => greens[i % greens.length]);
