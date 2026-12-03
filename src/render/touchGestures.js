@@ -12,19 +12,35 @@ export function twistDelta(prev, next) {
 
 const fingerAngle = ([a, b]) => Math.atan2(b.y - a.y, b.x - a.x);
 const midY = ([a, b]) => (a.y + b.y) / 2;
+const spread = ([a, b]) => Math.hypot(b.x - a.x, b.y - a.y);
+
+/**
+ * Which gesture two fingers have started, judged from the start of the touch; null while it is still unclear.
+ * Fingers always turn and drift a little in a pinch, so the first clear sign wins and stays for the whole gesture.
+ */
+export function classifyGesture(start, now) {
+  if (Math.abs(twistDelta(start.angle, now.angle)) > 0.2) return 'rotate'; // ~11°
+  if (Math.abs(now.spread / start.spread - 1) > 0.08) return 'zoom';
+  const dy0 = now.y0 - start.y0, dy1 = now.y1 - start.y1;
+  if (Math.sign(dy0) === Math.sign(dy1) && Math.min(Math.abs(dy0), Math.abs(dy1)) > 20) return 'tilt';
+  return null;
+}
 
 export function attachTouchGestures(camera, controls, dom) {
   const touches = new Map(); // pointerId → {x, y}
-  let angle = 0, mid = 0;
+  let angle = 0, mid = 0, mode = null, start = null;
   const offset = new THREE.Vector3();
   const sph = new THREE.Spherical();
   const UP = new THREE.Vector3(0, 1, 0);
 
   const pair = () => [...touches.values()].slice(0, 2);
+  const shape = (p) => ({ angle: fingerAngle(p), spread: Math.max(1, spread(p)), y0: p[0].y, y1: p[1].y });
   function reset() {
+    mode = null;
     if (touches.size < 2) return;
     angle = fingerAngle(pair());
     mid = midY(pair());
+    start = shape(pair());
   }
 
   dom.addEventListener('pointerdown', (e) => {
@@ -40,9 +56,11 @@ export function attachTouchGestures(camera, controls, dom) {
     t.x = e.clientX; t.y = e.clientY;
     if (touches.size < 2) return;
     const p = pair(), a = fingerAngle(p), m = midY(p);
-    const turn = twistDelta(angle, a);
-    const tilt = m - mid;
-    angle = a; mid = m;
+    const turn = mode === 'rotate' ? twistDelta(angle, a) : 0;
+    const tilt = mode === 'tilt' ? m - mid : 0;
+    angle = a; mid = m; // the gesture picks up from where the fingers are once it is recognised
+    if (!mode) mode = classifyGesture(start, shape(p));
+    if (!turn && !tilt) return;
     offset.subVectors(camera.position, controls.target);
     // map follows the fingers: a clockwise twist turns the camera the other way round the target
     offset.applyAxisAngle(UP, turn);
