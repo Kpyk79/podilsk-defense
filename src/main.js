@@ -38,7 +38,7 @@ const step = async (pct, text) => {
 };
 
 async function loadCity() {
-  const res = await fetch(`${import.meta.env.BASE_URL}city.json`);
+  const res = await fetch(`${import.meta.env.BASE_URL}city.json?v=${__BUILD_ID__}`);
   if (!res.ok) throw new Error(`city.json: HTTP ${res.status}`);
   return res.json();
 }
@@ -46,7 +46,7 @@ async function loadCity() {
 /** Relief grid (public/heights.json, made by tools/heights.mjs). The game still runs flat without it. */
 async function loadHeights() {
   try {
-    const res = await fetch(`${import.meta.env.BASE_URL}heights.json`);
+    const res = await fetch(`${import.meta.env.BASE_URL}heights.json?v=${__BUILD_ID__}`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const g = await res.json();
     const bytes = Uint8Array.from(atob(g.dm), (c) => c.charCodeAt(0));

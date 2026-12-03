@@ -29,7 +29,8 @@ self.addEventListener('fetch', (e) => {
   // scripts, data, sounds: cached copy at once, refreshed in the background
   e.respondWith(caches.open(CACHE).then(async (c) => {
     const hit = await c.match(req);
-    const net = fetch(req).then((res) => { if (res.ok) c.put(req, res.clone()); return res; });
+    // revalidate with the server, not the 10-minute HTTP cache
+    const net = fetch(req, { cache: 'no-cache' }).then((res) => { if (res.ok) c.put(req, res.clone()); return res; });
     if (hit) { net.catch(() => {}); return hit; }
     return net;
   }));

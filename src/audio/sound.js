@@ -30,7 +30,7 @@ export function createAudio(camera) {
   const buffers = {};
   function loadSamples() {
     for (const name of SAMPLES) {
-      fetch(`${import.meta.env.BASE_URL}sfx/${name}.mp3`)
+      fetch(`${import.meta.env.BASE_URL}sfx/${name}.mp3?v=${__BUILD_ID__}`)
         .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); })
         .then((b) => ctx.decodeAudioData(b))
         .then((buf) => { buffers[name] = buf; })
