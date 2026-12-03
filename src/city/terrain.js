@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { ribbon } from '../lib/geo.js';
 import * as T from '../render/textures.js';
-import { heightAt } from '../world/height.js';
+import { heightAt, rawHeightAt } from '../world/height.js';
 import { QUALITY } from '../quality.js';
 
 const MAX_EDGE = 30; // metres: flat layers are split this fine so they follow the relief
@@ -115,7 +115,7 @@ function groundGeometry() {
   const n = axis.length, pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2), idx = [];
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const k = j * n + i, x = axis[i], z = axis[j];
-    pos.set([x, heightAt(x, z) - 0.05, z], k * 3);
+    pos.set([x, rawHeightAt(x, z) - 0.05, z], k * 3);
     uv.set([x / 36000 + 0.5, 0.5 - z / 36000], k * 2);
     if (i < n - 1 && j < n - 1) idx.push(k, k + n, k + 1, k + 1, k + n, k + n + 1);
   }

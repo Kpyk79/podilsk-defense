@@ -21,7 +21,8 @@ import { createBuses } from './city/buses.js';
 import { createStreetLights } from './city/streetLights.js';
 import { createEmergency } from './game/emergency.js';
 import { createEnvironment } from './world/environment.js';
-import { setHeightGrid } from './world/height.js';
+import { setHeightGrid, setSurfaceGrid } from './world/height.js';
+import { QUALITY } from './quality.js';
 import { clearRoads } from './city/roadClear.js';
 import { createPois } from './game/poi.js';
 import { createMapLabels } from './city/mapLabels.js';
@@ -52,6 +53,7 @@ async function loadHeights() {
     const dm = new Int16Array(bytes.buffer);
     if (dm.length !== g.nx * g.nz) throw new Error('bad grid size');
     setHeightGrid({ ...g, h: Float32Array.from(dm, (v) => v / 10) });
+    setSurfaceGrid(QUALITY.terrainStep);
   } catch (err) {
     console.warn('No relief data, using flat ground:', err.message);
   }
