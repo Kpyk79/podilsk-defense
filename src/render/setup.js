@@ -7,6 +7,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { attachTouchGestures } from './touchGestures.js';
 import { QUALITY } from '../quality.js';
 import { CONFIG } from '../config.js';
 
@@ -35,6 +36,7 @@ export function createRenderer(container) {
   controls.maxPolarAngle = 1.32;
   controls.zoomToCursor = true;
   controls.target.set(0, 0, 0);
+  attachTouchGestures(camera, controls, renderer.domElement);
 
   // sky + image-based lighting from the same sky, so reflections match
   const sky = new Sky();

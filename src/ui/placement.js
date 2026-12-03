@@ -49,7 +49,14 @@ export function createPlacement({ camera, dom, scene, game, hud, onPick = () => 
   }
 
   let down = null;
-  dom.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId }; });
+  const fingers = new Set();
+  // a tap is one finger only: lifting a finger after a pinch or twist must not place or pick anything
+  dom.addEventListener('pointerdown', (e) => {
+    fingers.add(e.pointerId);
+    down = fingers.size === 1 ? { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId } : null;
+  });
+  const lift = (e) => fingers.delete(e.pointerId);
+  dom.addEventListener('pointercancel', (e) => { lift(e); down = null; });
   dom.addEventListener('pointermove', (e) => {
     if (!ghost || e.pointerType !== 'mouse') return;
     const p = groundAt(e.clientX, e.clientY);
@@ -61,6 +68,7 @@ export function createPlacement({ camera, dom, scene, game, hud, onPick = () => 
     }
   });
   dom.addEventListener('pointerup', (e) => {
+    lift(e);
     if (!down || down.id !== e.pointerId) return;
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
     const quick = performance.now() - down.t < 350;
