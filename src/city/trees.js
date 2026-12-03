@@ -5,8 +5,8 @@ import { QUALITY } from '../quality.js';
 import { heightAt } from '../world/height.js';
 import { roadDepth } from './roadClear.js';
 
-const DENSITY = { forest: 1 / 45, park: 1 / 55, cemetery: 1 / 90, orchard: 1 / 70, scrub: 1 / 200 };
-const TOWN = new Set(['park', 'cemetery']); // in-town greens always get full density, outside the shared budget
+const DENSITY = { treerow: 1 / 28, forest: 1 / 45, park: 1 / 55, cemetery: 1 / 90, orchard: 1 / 70, scrub: 1 / 200 };
+const TOWN = new Set(['park', 'cemetery', 'treerow']); // in-town greens always get full density, outside the shared budget
 
 export function buildTrees(data, city, scene) {
   const rnd = mulberry32(7);

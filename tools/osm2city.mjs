@@ -23,6 +23,7 @@ const PAVED_STREETS = new Set(['Одеська вулиця', 'Львівськ�
 const EXTRA_GREENS = [
   // sports ground between Sportyvna and Pivnichna streets: grass field with a football pitch
   ['stadium', [[47.735399, 29.559839], [47.735471, 29.560668], [47.733315, 29.561563], [47.733126, 29.560467]]],
+  ['treerow', [[47.735866, 29.560534], [47.735911, 29.560855], [47.733126, 29.561737], [47.733081, 29.561429]]], // tree belt along its east side
   ['pitch', [[47.734591, 29.560126], [47.734712, 29.560909], [47.733835, 29.561209], [47.733714, 29.560427]], 'soccer'],
 ];
 const H_BY_TYPE = {
