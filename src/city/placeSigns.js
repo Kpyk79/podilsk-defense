@@ -33,6 +33,15 @@ const STREET_SHOPS = [
 const MAIN = new Set(['primary', 'secondary', 'tertiary']);
 const MAX_STREET = 70;
 
+// long official names don't fit a shop board: a district police office is just «Поліція» on the street
+const SHORT = { police: 'Поліція', health: 'Лікарня', school: 'Школа', kindergarten: 'Дитсадок', hotel: 'Готель', post: 'Пошта', pharmacy: 'Аптека', food: 'Кафе', office: 'Офіс', bank: 'Банк', fuel: 'АЗС' };
+export function shortName(kind, name) {
+  const n = name.replace(/["«»„“”]/g, '').trim();
+  if (n.length <= 16) return n;
+  if (SHORT[kind]) return SHORT[kind];
+  return n.split(/\s+/).reduce((out, w) => (out.length + w.length < 16 ? `${out} ${w}`.trim() : out), '') || n.slice(0, 16);
+}
+
 const hash = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 function colours(kind, name) {
   for (const [re, bg, fg] of BRANDS) if (re.test(name)) return [bg, fg];
@@ -44,7 +53,7 @@ const texCache = new Map();
 function faceTexture(bg, fg, text, cross) {
   const key = `${bg}|${fg}|${text}|${cross}`;
   if (texCache.has(key)) return texCache.get(key);
-  const W = 512, H = 96, c = document.createElement('canvas');
+  const W = 512, H = 128, c = document.createElement('canvas'); // 4:1, the board's shape
   c.width = W; c.height = H;
   const g = c.getContext('2d');
   g.fillStyle = bg; g.fillRect(0, 0, W, H);
@@ -55,13 +64,13 @@ function faceTexture(bg, fg, text, cross) {
   let x0 = 0;
   if (cross) { // the pharmacy cross
     g.fillStyle = fg;
-    g.fillRect(34, 22, 18, 52); g.fillRect(17, 39, 52, 18);
-    x0 = 70;
+    g.fillRect(44, 24, 26, 80); g.fillRect(17, 51, 80, 26);
+    x0 = 100;
   }
   const label = text.toUpperCase();
-  let size = 54;
+  let size = 92;
   g.font = `800 ${size}px "Arial Narrow","Roboto Condensed",system-ui,sans-serif`;
-  while (g.measureText(label).width > W - 40 - x0 && size > 16) g.font = `800 ${(size -= 2)}px "Arial Narrow","Roboto Condensed",system-ui,sans-serif`;
+  while (g.measureText(label).width > W - 40 - x0 && size > 30) g.font = `800 ${(size -= 2)}px "Arial Narrow","Roboto Condensed",system-ui,sans-serif`;
   g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText(label, x0 + (W - x0) / 2, H / 2 + 3);
   const t = new THREE.CanvasTexture(c);
@@ -107,11 +116,12 @@ const sideMats = new Map();
 function addSign(scene, b, wall, kind, name) {
   const [bg, fg] = colours(kind, name);
   const pharmacy = kind === 'pharmacy' || /аптек/i.test(name);
-  const w = Math.min(wall.len * 0.8, 9), h = Math.max(0.7, w / 5.3), D = 0.25;
+  // big enough to read on a phone from the closest the camera comes (~60 m)
+  const w = Math.min(wall.len * 0.95, Math.max(4.5, Math.min(wall.len * 0.85, 11))), h = w / 4, D = 0.25;
   const group = new THREE.Group();
   if (!sideMats.has(bg)) sideMats.set(bg, new THREE.MeshStandardMaterial({ color: new THREE.Color(bg).multiplyScalar(0.55), roughness: 0.6, metalness: 0.3 }));
   group.add(new THREE.Mesh(new THREE.BoxGeometry(w, h, D).translate(0, 0, D / 2), sideMats.get(bg)));
-  const tex = faceTexture(bg, fg, name, pharmacy);
+  const tex = faceTexture(bg, fg, shortName(kind, name), pharmacy);
   const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h).translate(0, 0, D + 0.01),
     new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: '#ffffff', emissiveIntensity: 0.35, roughness: 0.35 }));
   group.add(face);
@@ -123,9 +133,9 @@ function addSign(scene, b, wall, kind, name) {
   if (pharmacy) { // the green cross on a bracket, side-on to the street, lit both ways
     const ct = faceTexture('#11883f', '#ffffff', '', true);
     const m = new THREE.MeshStandardMaterial({ map: ct, emissiveMap: ct, emissive: '#ffffff', emissiveIntensity: 0.35, side: THREE.DoubleSide });
-    const blade = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), m);
-    blade.material.map.repeat.set(96 / 512, 1); // just the cross from the face texture
-    blade.position.set(-w / 2 - 0.7, 0, 0.6);
+    const blade = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), m);
+    blade.material.map.repeat.set(128 / 512, 1); // just the cross from the face texture
+    blade.position.set(-w / 2 - 0.8, 0, 0.75);
     blade.rotation.y = Math.PI / 2;
     group.add(blade);
   }

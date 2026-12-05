@@ -380,9 +380,12 @@ export function stationFacade(sign = 'ВОКЗАЛ', len = 75) {
   ex.fillStyle = '#8a6a36';
   ex.beginPath(); ex.arc(cx, 66, 1.3 * m, Math.PI, 0); ex.fill();
   ex.fillRect(cx - 1.3 * m, 66, 2.6 * m, 26);
-  for (const [g, color] of [[ctx, '#c0392b'], [ex, '#fff4d8']]) {
-    g.fillStyle = color; g.font = 'bold 19px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  // station letters as on Ukrzaliznytsia stations: blue by day, glowing blue with a halo at night
+  for (const [g, color, glow] of [[ctx, '#1d4f9c', 0], [ex, '#4fb0ff', 8]]) {
+    g.fillStyle = color; g.font = 'bold 23px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.shadowColor = color; g.shadowBlur = glow;
     g.fillText(sign, cx, 22);
+    g.shadowBlur = 0;
   }
   return { map: tex(c, { repeat: false }), emissive: tex(e, { repeat: false }) };
 }
