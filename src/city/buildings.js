@@ -6,6 +6,7 @@ import * as T from '../render/textures.js';
 import { heightAt } from '../world/height.js';
 import { tileKey } from '../render/streaming.js';
 import { kiosks, hangarBox, barrelHangar } from './kiosks.js';
+import { createFracture } from './fracture.js';
 
 const APT_TYPES = new Set(['apartments', 'commercial', 'retail', 'school', 'hospital', 'office', 'public', 'kindergarten', 'train_station']);
 const HOUSE_WALLS = ['#f3efe6', '#efe2c4', '#e8d9b5', '#dfe6ea', '#f0d8c4', '#dfe6cf', '#ece6f0', '#e9e2d6'];
@@ -13,7 +14,10 @@ const APT_WALLS = ['#f0ede6', '#dcd8d0', '#e6dccb', '#d2d6d8', '#e9e1d3'];
 // market kiosks: painted walls, mostly grey/white sheet-metal roofs, a few painted blue, red, green
 const KIOSK_WALLS = ['#e8e4da', '#f0f0ea', '#d9d2c0', '#3f7cc0', '#2f8f5b', '#d9a12b', '#c0392b', '#e07b2e', '#7a8a99', '#8a5ab0'];
 const MARKET_ROOFS = ['#c9cdd0', '#d8d8d4', '#b8bcbf', '#9aa0a5', '#c8c0b0', '#d0ccc4', '#4a73b8', '#a8473a', '#5f7d5a'];
-const TILE_ROOFS = ['#8e3b2c', '#6f2f26', '#3f5a4a', '#4b5866', '#7a5a42', '#9a4a33', '#5b5f63'];
+// private houses of Podillia: asbestos slate (шифер) on the older ones, metal tile and profiled sheet on the newer
+const SLATE_ROOFS = ['#a9a79f', '#9b9a94', '#b4b0a5', '#8f8f8a', '#a39d90'];
+const TILE_ROOFS = ['#6b2a22', '#7d3326', '#4a3328', '#5a3a2c', '#2f4a3a', '#344a66', '#5b5f63', '#8e3b2c'];
+const SHEET_ROOFS = ['#8a8f93', '#7a2e26', '#3d5a45', '#c9cdd0', '#3a4f6e', '#5a4636'];
 const CHAR = new THREE.Color('#1d1814');
 
 class Bucket {
@@ -70,29 +74,59 @@ function flatRoof(bucket, flat, h, color) {
   }
 }
 
-/** Gable roof over a 4-corner footprint; walls of the gable ends go to the house-wall bucket. */
-function gableRoof(roofB, wallB, flat, h, roofColor, wallColor, wallUV) {
+const mid = (a, b) => a.clone().add(b).multiplyScalar(0.5);
+const EAVE = 0.5; // roofs overhang the walls
+
+/** UV for a roof face with eave a→b: u along the eave, v up the slope (4 m per texture). */
+function slopeUV(a, b) {
+  const e = b.clone().sub(a).setY(0).normalize();
+  return (v) => {
+    const d = v.clone().sub(a), along = d.x * e.x + d.z * e.z;
+    return [along / 4, (Math.hypot(d.x - e.x * along, d.z - e.z * along) + d.y) / 4];
+  };
+}
+
+/** Pitched roof over a 4-corner footprint: gable (hip = false; the gable walls go to the house bucket) or hip. */
+function pitchedRoof(roofB, wallB, flat, h, hip, roofColor, wallColor, wallUV) {
   const p = [0, 1, 2, 3].map((i) => v3(flat[i * 2], h, flat[i * 2 + 1]));
-  const long01 = p[0].distanceTo(p[1]) >= p[1].distanceTo(p[2]);
-  // rotate so p0-p1 is a long side
-  const q = long01 ? p : [p[1], p[2], p[3], p[0]];
-  const width = q[1].distanceTo(q[2]);
-  const rise = THREE.MathUtils.clamp(width * 0.35, 1, 3.5);
-  const R1 = q[3].clone().add(q[0]).multiplyScalar(0.5).setY(h + rise);
-  const R2 = q[1].clone().add(q[2]).multiplyScalar(0.5).setY(h + rise);
-  const center = q[0].clone().add(q[2]).multiplyScalar(0.5);
-  const ridge = R2.clone().sub(R1).setY(0).normalize();
-  const uv = (v) => [v.dot(ridge) / 4, (v.clone().sub(center).cross(ridge).y + v.y) / 4];
-  const outRef = (...pts) => pts.reduce((s, v) => s.add(v), v3(0, 0, 0)).multiplyScalar(1 / pts.length).sub(center).setY(0);
-  for (const [a, b] of [[q[0], q[1]], [q[2], q[3]]]) {
-    const [Ra, Rb] = a === q[0] ? [R1, R2] : [R2, R1];
-    const ref = outRef(a, b).normalize().add(v3(0, 1, 0));
-    roofB.tri(a, b, Rb, uv(a), uv(b), uv(Rb), roofColor, ref);
-    roofB.tri(a, Rb, Ra, uv(a), uv(Rb), uv(Ra), roofColor, ref);
+  const q0 = p[0].distanceTo(p[1]) >= p[1].distanceTo(p[2]) ? p : [p[1], p[2], p[3], p[0]]; // q0-q1 a long side
+  const center = mid(q0[0], q0[2]);
+  const width = q0[1].distanceTo(q0[2]), len = q0[0].distanceTo(q0[1]);
+  const rise = THREE.MathUtils.clamp(width * 0.4, 1.2, 3.8);
+  const M1 = mid(q0[3], q0[0]).setY(h + rise), M2 = mid(q0[1], q0[2]).setY(h + rise); // ridge ends over the gables
+  const ridge = M2.clone().sub(M1).setY(0).normalize();
+  const along = (v, d) => v.clone().addScaledVector(ridge, d);
+  const inset = hip ? Math.min(width * 0.5, len * 0.5 - 0.3) : -EAVE;
+  const R1 = along(M1, inset), R2 = along(M2, -inset);
+  // eaves: corners pushed out past the walls and a little down
+  const side = (v) => { const d = v.clone().sub(center).setY(0), a = d.dot(ridge); return d.addScaledVector(ridge, -a).normalize(); };
+  const q = q0.map((v) => v.clone().addScaledVector(side(v), EAVE).addScaledVector(ridge, Math.sign(v.clone().sub(center).dot(ridge)) * EAVE).setY(h - 0.2));
+  const up = v3(0, 1, 0);
+  const face = (pts, out) => {
+    const uv = slopeUV(pts[0], pts[1]), ref = out.clone().setY(0).normalize().add(up);
+    for (let i = 1; i < pts.length - 1; i++) roofB.tri(pts[0], pts[i], pts[i + 1], uv(pts[0]), uv(pts[i]), uv(pts[i + 1]), roofColor, ref);
+  };
+  face([q[0], q[1], R2, R1], side(q[0]));
+  face([q[2], q[3], R1, R2], side(q[2]));
+  if (hip) {
+    face([q[1], q[2], R2], ridge);
+    face([q[3], q[0], R1], ridge.clone().negate());
+  } else {
+    for (const [a, b, R, out] of [[q0[1], q0[2], M2, ridge], [q0[3], q0[0], M1, ridge.clone().negate()]]) {
+      wallB.tri(a, b, R, [0, wallUV(h)], [width / 8, wallUV(h)], [width / 16, wallUV(h + rise)], wallColor, out);
+    }
   }
-  for (const [a, b, R] of [[q[1], q[2], R2], [q[3], q[0], R1]]) {
-    const ref = outRef(a, b);
-    wallB.tri(a, b, R, [0, wallUV(h)], [width / 8, wallUV(h)], [width / 16, wallUV(h + rise)], wallColor, ref);
+  return rise;
+}
+
+/** Tent roof (all slopes meet at one peak) over a small house of any shape. */
+function tentRoof(roofB, flat, h, cx, cz, area, color) {
+  const rise = THREE.MathUtils.clamp(Math.sqrt(area) * 0.3, 1.2, 3.5);
+  const P = v3(cx, h + rise, cz), n = flat.length / 2, up = v3(0, 1, 0);
+  const eave = (i) => { const x = flat[i * 2], z = flat[i * 2 + 1], l = Math.hypot(x - cx, z - cz) || 1; return v3(x + ((x - cx) / l) * EAVE, h - 0.2, z + ((z - cz) / l) * EAVE); };
+  for (let i = 0; i < n; i++) {
+    const a = eave(i), b = eave((i + 1) % n), uv = slopeUV(a, b);
+    roofB.tri(a, b, P, uv(a), uv(b), uv(P), color, mid(a, b).sub(P).setY(0).normalize().add(up));
   }
   return rise;
 }
@@ -102,7 +136,7 @@ export function buildBuildings(data, scene, { modelled = () => false } = {}) {
   const rnd = mulberry32(99);
   const tiles = new Map(); // tile key → buckets, so each streaming tile gets its own meshes
   const bucketsAt = (key) => {
-    if (!tiles.has(key)) tiles.set(key, { apt: new Bucket(), house: new Bucket(), tile: new Bucket(), flat: new Bucket(), kiosk: new Bucket(), metal: new Bucket() });
+    if (!tiles.has(key)) tiles.set(key, { apt: new Bucket(), house: new Bucket(), tile: new Bucket(), slate: new Bucket(), flat: new Bucket(), kiosk: new Bucket(), metal: new Bucket() });
     return tiles.get(key);
   };
   const buildings = [];
@@ -122,7 +156,7 @@ export function buildBuildings(data, scene, { modelled = () => false } = {}) {
     const wallColor = station ? new THREE.Color('#e6cf8a') : picked;
     const ranges = [];
     const mark = (key, fn) => { const s = B[key].count; fn(); ranges.push({ tile, key, start: s, count: B[key].count - s }); };
-    let roofTop = h;
+    let roofTop = h, wallSpec = null;
 
     const own = modelled([h, type, flat]);
     if (own) { /* drawn by its model, which follows damage through onRedraw */ } else if (stall) {
@@ -137,15 +171,21 @@ export function buildBuildings(data, scene, { modelled = () => false } = {}) {
         }
       }
     } else if (isApt) {
-      mark('apt', () => walls(B.apt, flat, h, wallColor, 12, (y) => y / 12.4));
+      wallSpec = { key: 'apt', uScale: 12, vFn: (y) => y / 12.4 };
+      mark('apt', () => walls(B.apt, flat, h, wallColor, 12, wallSpec.vFn));
       mark('flat', () => flatRoof(B.flat, flat, h, ((g) => (station ? new THREE.Color('#a4483a') : g))(new THREE.Color().setScalar(0.85 + rnd() * 0.3))));
     } else {
       const wallUV = (y) => Math.min(y / h, 1) * 0.86 + (y > h ? (y - h) / h : 0);
+      wallSpec = { key: 'house', uScale: 8, vFn: wallUV };
       mark('house', () => walls(B.house, flat, h, wallColor, 8, wallUV));
+      const r = rnd(), [key, colors] = r < 0.35 ? ['slate', SLATE_ROOFS] : r < 0.8 ? ['tile', TILE_ROOFS] : ['metal', SHEET_ROOFS];
       if (flat.length === 8 && area < 400) {
-        mark('tile', () => {
-          mark('house', () => { roofTop += gableRoof(B.tile, B.house, flat, h, pick(TILE_ROOFS), wallColor, wallUV); });
+        const hip = rnd() < 0.6; // hipped four-slope roofs are the usual here, gables the rest
+        mark(key, () => {
+          mark('house', () => { roofTop += pitchedRoof(B[key], B.house, flat, h, hip, pick(colors), wallColor, wallUV); });
         });
+      } else if (flat.length <= 20 && area < 250 && pointInPolygon(cx, cz, flat)) {
+        mark(key, () => { roofTop += tentRoof(B[key], flat, h, cx, cz, area, pick(colors)); });
       } else {
         mark('flat', () => flatRoof(B.flat, flat, h, new THREE.Color().setScalar(0.75 + rnd() * 0.3)));
       }
@@ -167,7 +207,7 @@ export function buildBuildings(data, scene, { modelled = () => false } = {}) {
     const floors = Math.max(1, Math.round(h / 3.1));
     const hp = Math.round(Math.min(2000, 60 + area * floors * 0.5));
     buildings.push({
-      id: buildings.length, flat, h: roofTop, base, top: base + roofTop, cx, cz, bb, isApt, stall, ranges,
+      id: buildings.length, flat, h: roofTop, wall: wallColor, wallSpec, wallH: h, low, base, top: base + roofTop, cx, cz, bb, isApt, stall, ranges,
       radius: Math.hypot(bb.maxX - bb.minX, bb.maxZ - bb.minZ) / 2,
       pop: isApt ? Math.max(4, Math.round((area * floors) / 30)) : 3 + (buildings.length % 3),
       hp, maxHp: hp, destroyed: false, damage: 0, collapse: 0,
@@ -179,6 +219,7 @@ export function buildBuildings(data, scene, { modelled = () => false } = {}) {
     apt: new THREE.MeshStandardMaterial({ map: facadeA.map, emissiveMap: facadeA.emissive, emissive: 0xffffff, emissiveIntensity: 0.45, vertexColors: true, roughness: 0.85 }),
     house: new THREE.MeshStandardMaterial({ map: facadeH.map, emissiveMap: facadeH.emissive, emissive: 0xffffff, emissiveIntensity: 0.35, vertexColors: true, roughness: 0.9 }),
     tile: new THREE.MeshStandardMaterial({ map: T.tileRoof(), vertexColors: true, roughness: 0.6, metalness: 0.15 }),
+    slate: new THREE.MeshStandardMaterial({ map: T.slateRoof(), vertexColors: true, roughness: 0.95 }),
     flat: new THREE.MeshStandardMaterial({ map: T.flatRoof(), vertexColors: true, roughness: 0.95 }),
     kiosk: new THREE.MeshStandardMaterial({ map: facadeK.map, emissiveMap: facadeK.emissive, emissive: 0xffffff, emissiveIntensity: 0.35, vertexColors: true, roughness: 0.8 }),
     metal: new THREE.MeshStandardMaterial({ map: T.corrugatedMetal(), vertexColors: true, roughness: 0.55, metalness: 0.35 }),
@@ -218,9 +259,32 @@ export function buildBuildings(data, scene, { modelled = () => false } = {}) {
     return [...found];
   }
 
-  /** Re-draws a building from its originals: char by damage, squash by collapse (0..1). */
+  // pieces of destroyed buildings: same textures, no lit windows
+  const pieceMats = Object.fromEntries(Object.entries(mats).map(([k, m]) => [k, new THREE.MeshStandardMaterial({ map: m.map, vertexColors: true, roughness: 0.9, metalness: m.metalness })]));
+  const fracture = createFracture(scene, pieceMats);
+
+  /**
+   * Building b breaks into pieces (fracture.js) that replace its box. blast { x, z } | null, power 0..1,
+   * delay s; settle: a ruin restored from a save, laid down at once. False if it has nothing to break.
+   */
+  function shatter(b, blast, power, delay = 0, settle = false) {
+    if (b.shattered || !b.ranges.length) return false;
+    const tris = [];
+    b.ranges.forEach((r, i) => {
+      if (i === 0 && b.wallSpec) return; // the plain walls are cut into panels instead
+      const g = meshes[`${r.tile}|${r.key}`].geometry, o = original[`${r.tile}|${r.key}`];
+      const s = r.start * 3, e = (r.start + r.count) * 3;
+      tris.push({ key: r.key, pos: o.pos.slice(s, e), col: o.col.slice(s, e), nrm: g.attributes.normal.array.slice(s, e), uv: g.attributes.uv.array.slice(r.start * 2, (r.start + r.count) * 2) });
+    });
+    if (!fracture.shatter(b, { walls: b.wallSpec, low: b.low, tris }, blast, power, delay, settle)) return false;
+    b.shattered = true;
+    redraw(b);
+    return true;
+  }
+
+  /** Re-draws a building from its originals: char by damage, squash by collapse (0..1); hidden once shattered. */
   function redraw(b) {
-    const char = Math.min(1, b.damage * 0.85 + b.collapse * 0.3);
+    const char = Math.min(0.5, b.damage * 0.55 + b.collapse * 0.2); // soot, not a black box
     const squash = 1 - b.collapse * 0.8;
     const dirty = new Set();
     for (const { tile, key: kind, start, count } of b.ranges) {
@@ -228,11 +292,10 @@ export function buildBuildings(data, scene, { modelled = () => false } = {}) {
       const geo = meshes[key].geometry;
       const pos = geo.attributes.position.array, col = geo.attributes.color.array;
       const o = original[key];
-      const lx = (b.lean?.x ?? 0) * b.collapse, lz = (b.lean?.z ?? 0) * b.collapse; // toppling away from the blast
       for (let i = start * 3; i < (start + count) * 3; i += 3) {
-        const up = Math.max(0, o.pos[i + 1] - b.base) / Math.max(1, b.h);
-        pos[i] = o.pos[i] + lx * up;
-        pos[i + 2] = o.pos[i + 2] + lz * up;
+        if (b.shattered) { pos[i] = b.cx; pos[i + 1] = b.base - 5; pos[i + 2] = b.cz; continue; } // its pieces stand in for it
+        pos[i] = o.pos[i];
+        pos[i + 2] = o.pos[i + 2];
         pos[i + 1] = b.base + (o.pos[i + 1] - b.base) * squash;
         col[i] = o.col[i] + (CHAR.r - o.col[i]) * char;
         col[i + 1] = o.col[i + 1] + (CHAR.g - o.col[i + 1]) * char;
@@ -247,5 +310,5 @@ export function buildBuildings(data, scene, { modelled = () => false } = {}) {
     b.onRedraw?.(char, squash); // buildings with their own model (the cathedral)
   }
 
-  return { buildings, meshes, near, redraw };
+  return { buildings, meshes, near, redraw, shatter, updateDebris: fracture.update };
 }

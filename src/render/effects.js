@@ -185,7 +185,7 @@ export function createEffects(scene, camera, renderer, audio = silentAudio) {
       const a = rnd() * Math.PI * 2, r = radius * (0.5 + rnd() * 0.6), s = 3 + rnd() * 6;
       particle(smoke, x + Math.cos(a) * r, y + 1 + rnd() * 4, z + Math.sin(a) * r, {
         vx: Math.cos(a) * s, vy: 1 + rnd() * 3, vz: Math.sin(a) * s, life: 5 + rnd() * 6, drag: 0.7, lift: 0.4,
-        s0: 5 + radius * 0.3, s1: 16 + radius * 1.2, a: 0.65, c0: DUST, c1: SMOKE1,
+        s0: 5 + radius * 0.3, s1: 16 + radius * 1.2, a: 0.45, c0: DUST, c1: SMOKE1,
       });
     }
   }

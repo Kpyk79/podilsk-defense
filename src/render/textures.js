@@ -143,18 +143,42 @@ export function houseFacade() {
 }
 
 // ---------------------------------------------------------------- roofs & ground
+/** Metal tile (металочерепиця), 4 m per tile: steps every ~35 cm, waves across, white base tinted by vertex colour. */
 export function tileRoof() {
   const W = 256, H = 256;
-  const [c, ctx] = base(W, H, '#b9b4ac');
-  for (let y = 0; y < H; y += 16) {
-    ctx.fillStyle = 'rgba(0,0,0,0.22)';
-    ctx.fillRect(0, y + 12, W, 4);
-    for (let x = (y / 16) % 2 ? 0 : 16; x < W; x += 32) {
-      ctx.fillStyle = 'rgba(0,0,0,0.1)';
-      ctx.fillRect(x, y, 2, 16);
+  const [c, ctx] = base(W, H, '#d8d4ce');
+  for (let x = 0; x < W; x += 12) { // the "Monterrey" waves
+    const g = ctx.createLinearGradient(x, 0, x + 12, 0);
+    g.addColorStop(0, 'rgba(255,255,255,0.28)'); g.addColorStop(0.5, 'rgba(0,0,0,0.05)'); g.addColorStop(1, 'rgba(0,0,0,0.3)');
+    ctx.fillStyle = g; ctx.fillRect(x, 0, 12, H);
+  }
+  for (let y = 0; y < H; y += 23) { // steps: lit lip, shadow under it
+    ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fillRect(0, y, W, 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(0, y + 2, W, 4);
+  }
+  grain(ctx, W, H, { blots: 30, size: 25, palette: ['#c4c0b8', '#e6e2da'], grainAmt: 8 });
+  return tex(c);
+}
+
+/** Asbestos slate (шифер): wavy grey sheets ~1.1 x 1.75 m in overlapping rows, weathered, lichen in spots. */
+export function slateRoof() {
+  const W = 256, H = 256;
+  const [c, ctx] = base(W, H, '#c9c7c0');
+  for (let x = 0; x < W; x += 9) {
+    const g = ctx.createLinearGradient(x, 0, x + 9, 0);
+    g.addColorStop(0, 'rgba(255,255,255,0.22)'); g.addColorStop(0.55, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.24)');
+    ctx.fillStyle = g; ctx.fillRect(x, 0, 9, H);
+  }
+  for (let row = 0; row < 3; row++) { // sheet rows, staggered seams
+    const y = Math.round((row * H) / 3);
+    ctx.fillStyle = 'rgba(0,0,0,0.32)'; ctx.fillRect(0, y, W, 3);
+    for (let x = (row % 2) * 36; x < W; x += 72) { ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(x, y, 2, H / 3); }
+    for (let i = 0; i < 4; i++) { // the odd replaced sheet, paler
+      if (rnd() < 0.5) continue;
+      ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fillRect(Math.floor(rnd() * 4) * 72, y + 3, 72, H / 3 - 3);
     }
   }
-  grain(ctx, W, H, { blots: 60, size: 25, palette: ['#8f8880', '#d0cbc2'], grainAmt: 14 });
+  grain(ctx, W, H, { blots: 90, size: 14, palette: ['#8a8a80', '#6f7a5a', '#b9b5a8', '#5f6650'], grainAmt: 16 }); // grime and lichen
   return tex(c);
 }
 
