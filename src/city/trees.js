@@ -1,5 +1,6 @@
 // Instanced trees: forests, parks and gardens around private houses.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pointInPolygon, polygonArea, bbox, mulberry32 } from '../lib/geo.js';
 import { QUALITY } from '../quality.js';
 import { heightAt } from '../world/height.js';
@@ -8,6 +9,27 @@ import { tileKey } from '../render/streaming.js';
 
 const DENSITY = { firs: 1 / 34, treerow: 1 / 28, forest: 1 / 45, park: 1 / 55, cemetery: 1 / 90, orchard: 1 / 70, scrub: 1 / 200 };
 const TOWN = new Set(['park', 'cemetery', 'treerow', 'firs']); // in-town greens always get full density, outside the shared budget
+
+/** Bare winter crown: a leader and splayed limbs with a twig each, sized like the leafy crown. */
+function branchesGeometry() {
+  const rnd = mulberry32(21), up = new THREE.Vector3(0, 1, 0), parts = [];
+  const limb = (from, dir, len, r) => {
+    parts.push(new THREE.CylinderGeometry(r * 0.35, r, len, 4).translate(0, len / 2, 0)
+      .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, dir.clone().normalize())).translate(from.x, from.y, from.z));
+    return from.clone().addScaledVector(dir.clone().normalize(), len);
+  };
+  limb(new THREE.Vector3(0, 2.8, 0), up, 4, 0.16);
+  for (let k = 0; k < 7; k++) {
+    const a = (k / 7) * Math.PI * 2 + rnd() * 0.5, tilt = 0.6 + rnd() * 0.5;
+    const dir = new THREE.Vector3(Math.cos(a) * Math.sin(tilt), Math.cos(tilt), Math.sin(a) * Math.sin(tilt));
+    const start = new THREE.Vector3(0, 2.6 + rnd() * 1.6, 0);
+    const len = 2.2 + rnd() * 1.2;
+    const mid = start.clone().addScaledVector(dir, len * 0.55);
+    limb(start, dir, len, 0.1);
+    for (const s of [-1, 1]) limb(mid, dir.clone().add(new THREE.Vector3(-dir.z * s, 0.7, dir.x * s)), 1 + rnd() * 0.8, 0.05);
+  }
+  return mergeGeometries(parts.map((g) => g.toNonIndexed()));
+}
 
 export function buildTrees(data, city, scene) {
   const rnd = mulberry32(7);
@@ -92,7 +114,9 @@ export function buildTrees(data, city, scene) {
   };
   place(trunkGeo, trunkMat, all, 0);
   place(broadGeo, leafMat, broad, 0, (i) => greens[i % greens.length]);
-  leafMat.userData.season = 'leaf'; // world/season.js: autumn colours, bare-looking winter
+  leafMat.userData.season = 'leaf'; // world/season.js: autumn colours, hidden in winter
+  // bare limbs, shown instead of the crowns in winter (world/season.js)
+  place(branchesGeometry(), Object.assign(trunkMat.clone(), { visible: false, userData: { season: 'bare' } }), broad, 0);
   const needleMat = Object.assign(leafMat.clone(), { userData: { season: 'conifer' } });
   place(conifGeo, needleMat, conif, broad.length, (i) => ['#2f4a26', '#36522a', '#2a4222'][i % 3]);
   return chosen.length;

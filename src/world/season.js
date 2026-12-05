@@ -1,6 +1,6 @@
 // The look of the land through the year, whatever the weather: fresh green in spring, full green in summer,
 // straw-yellow in autumn, dry grey-brown grass in a snowless winter, white under snow. Materials tagged
-// userData.season ('ground' | 'leaf' | 'conifer') are recoloured from their original colour and texture:
+// userData.season ('ground' | 'leaf' | 'bare' | 'conifer') are recoloured from their original colour and texture:
 // a green texture can't turn brown by tinting (colour multiplies), so ground textures are repainted per season.
 import * as THREE from 'three';
 
@@ -101,7 +101,11 @@ export function createSeasons(scene) {
           if (covered) m.color.copy(SNOW).multiplyScalar(0.8 + 0.2 * snow);
           else m.color.lerp(SNOW, snow * 0.85);
         } else m.color.lerp(SNOW, snow * 0.85);
+      } else if (role === 'bare') {
+        m.visible = season === 'winter';
+        m.color.copy(base).lerp(SNOW, snow * 0.3);
       } else if (role === 'leaf') {
+        m.visible = season !== 'winter'; // deciduous trees stand bare: their limbs ('bare') show instead
         const [to, f] = LEAF[season];
         m.color.copy(base).lerp(new THREE.Color(to), f).lerp(SNOW, snow * 0.45);
       } else {
