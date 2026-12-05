@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { heightAt } from '../world/height.js';
 import { QUALITY } from '../quality.js';
 import { buildRoadGraph } from './roads.js';
-import { mat } from '../render/models.js';
+import { trainTexture, PLAIN, DARK } from '../render/trainTextures.js';
 
 const LIFT = 0.45, GAP = 1.2;
 // car kinds: length, width, height, colours
@@ -26,29 +26,36 @@ const rnd = (n) => Math.floor(Math.random() * n);
 
 function carGeometry(k) {
   const { len, w, h } = CARS[k];
-  const parts = [new THREE.BoxGeometry(w, h - 1.1, len - 0.6).translate(0, 1.1 + (h - 1.1) / 2, 0)];
+  // [geometry, how it samples the texture]: 'side' = painted sides, plain roof and ends; 'all' = own UVs
+  const parts = [[new THREE.BoxGeometry(w, h - 1.1, len - 0.6).translate(0, 1.1 + (h - 1.1) / 2, 0), 'side']];
   if (k === 'tank') { // round tank on a flat frame
-    parts[0] = new THREE.BoxGeometry(w, 0.4, len - 0.6).translate(0, 1.3, 0);
-    parts.push(new THREE.CylinderGeometry(1.4, 1.4, len - 1.4, 14).rotateX(Math.PI / 2).translate(0, 2.9, 0));
+    parts[0] = [new THREE.BoxGeometry(w, 0.4, len - 0.6).translate(0, 1.3, 0), DARK];
+    parts.push([new THREE.CylinderGeometry(1.4, 1.4, len - 1.4, 14).rotateX(Math.PI / 2).translate(0, 2.9, 0), 'all']);
   }
-  if (k === 'hopper') parts.push(new THREE.BoxGeometry(w * 0.6, 0.8, len - 2).translate(0, 0.9, 0));
-  if (k === 'loco' || k === 'emu') parts.push(new THREE.BoxGeometry(w * 0.9, 0.5, len * 0.4).translate(0, h + 0.2, 0)); // roof gear
-  for (const z of [-len * 0.32, len * 0.32]) parts.push(new THREE.BoxGeometry(w * 0.8, 0.9, 2.6).translate(0, 0.55, z)); // bogies
-  const merged = mergeBoxes(parts);
-  return merged;
+  if (k === 'hopper') parts.push([new THREE.BoxGeometry(w * 0.6, 0.8, len - 2).translate(0, 0.9, 0), DARK]);
+  if (k === 'loco' || k === 'emu') parts.push([new THREE.BoxGeometry(w * 0.9, 0.5, len * 0.4).translate(0, h + 0.2, 0), PLAIN]); // roof gear
+  for (const z of [-len * 0.32, len * 0.32]) parts.push([new THREE.BoxGeometry(w * 0.8, 0.9, 2.6).translate(0, 0.55, z), DARK]); // bogies
+  return mergeParts(parts);
 }
 
-/** Joins non-indexed copies of simple geometries into one (positions and normals only). */
-function mergeBoxes(geos) {
-  const pos = [], nor = [];
-  for (const g of geos) {
+/** Joins non-indexed copies of simple geometries into one (positions, normals, UVs per part role). */
+function mergeParts(parts) {
+  const pos = [], nor = [], uv = [];
+  for (const [g, role] of parts) {
     const ng = g.toNonIndexed();
     pos.push(...ng.attributes.position.array);
     nor.push(...ng.attributes.normal.array);
+    const src = ng.attributes.uv.array;
+    for (let v = 0; v < src.length / 2; v++) {
+      // BoxGeometry faces in order +x, -x, +y, -y, +z, -z, six vertices each: the first twelve are the long sides
+      const own = role === 'all' || (role === 'side' && v < 12);
+      uv.push(...(own ? [src[v * 2], src[v * 2 + 1]] : role === 'side' ? PLAIN : role));
+    }
   }
   const out = new THREE.BufferGeometry();
   out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  out.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   return out;
 }
 
@@ -60,7 +67,7 @@ export function createTrains({ scene, rails }) {
   const group = new THREE.Group();
   group.userData.lod = 3500; // render/streaming.js hides them when zoomed far out
   for (const k of Object.keys(CARS)) {
-    const m = new THREE.InstancedMesh(carGeometry(k), mat('#ffffff', { roughness: 0.6, metalness: 0.3 }), count * maxCars);
+    const m = new THREE.InstancedMesh(carGeometry(k), new THREE.MeshStandardMaterial({ map: trainTexture(k), roughness: 0.6, metalness: 0.25 }), count * maxCars);
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     m.castShadow = true;
     m.frustumCulled = false;

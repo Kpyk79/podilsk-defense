@@ -2,9 +2,9 @@
 // the rails) and the earth embankments of the ramps, drawn with the ground's own material.
 import * as THREE from 'three';
 import { heightAt } from '../world/height.js';
-import { bridges, deckTop, RAMP, SKIRT } from '../world/bridges.js';
+import { bridges, deckTop, RAMP, SKIRT, STAIRS } from '../world/bridges.js';
 
-const STEP = 4, GIRDER_ROAD = 1.4, STAIRS = 14, PARAPET = 1.1, ROAD_Y = 0.35;
+const GIRDER_ROAD = 1.4, PARAPET = 1.1, ROAD_Y = 0.35;
 
 export function buildBridges(scene, rails, groundMaterial) {
   const list = bridges();
@@ -26,12 +26,11 @@ export function buildBridges(scene, rails, groundMaterial) {
     const at = (t, side) => {
       const x = b.ax + b.ux * t + nx * side, z = b.az + b.uz * t + nz * side;
       const g = heightAt(x, z);
-      return { x, z, g, top: deckTop(b, t) + ROAD_Y };
+      return { x, z, g, top: deckTop(b, t) + (b.foot ? 0 : ROAD_Y) }; // walkers step on a footbridge's own floor
     };
     const GIRDER = b.foot ? 0.7 : GIRDER_ROAD;
-    const steps = Math.max(1, Math.ceil(b.len / STEP));
-    for (let k = 0; k < steps; k++) {
-      const t = (k * b.len) / steps, t2 = ((k + 1) * b.len) / steps;
+    { // the deck runs straight (deckTop is linear), so one piece per side covers the whole span
+      const t = 0, t2 = b.len;
       for (const side of [-b.half, b.half]) { // girder and parapet on each edge of the deck
         const p = at(t, side), q = at(t2, side);
         quad([p.x, p.top - GIRDER, p.z], [q.x, q.top - GIRDER, q.z], [q.x, q.top, q.z], [p.x, p.top, p.z]);
@@ -39,7 +38,7 @@ export function buildBridges(scene, rails, groundMaterial) {
       }
       const l0 = at(t, -b.half), l1 = at(t2, -b.half), r0 = at(t, b.half), r1 = at(t2, b.half); // underside
       quad([l0.x, l0.top - GIRDER, l0.z], [r0.x, r0.top - GIRDER, r0.z], [r1.x, r1.top - GIRDER, r1.z], [l1.x, l1.top - GIRDER, l1.z]);
-      if (b.foot) quad([l0.x, l0.top, l0.z], [r0.x, r0.top, r0.z], [r1.x, r1.top, r1.z], [l1.x, l1.top, l1.z]); // walkway (a path ribbon is narrower)
+      if (b.foot) quad([l0.x, l0.top - 0.05, l0.z], [r0.x, r0.top - 0.05, r0.z], [r1.x, r1.top - 0.05, r1.z], [l1.x, l1.top - 0.05, l1.z]); // walkway (a path ribbon is narrower)
     }
     if (b.foot) { stairs(b, at, -1, quad); stairs(b, at, 1, quad); } else embankmentMesh(b, mound);
     // abutments at both ends and piers in between where no track runs
@@ -103,7 +102,7 @@ function stairs(b, at, dir, quad) {
 
 /** Grid of triangles over both ramps of bridge b, following heightAt (which includes the embankment). */
 function embankmentMesh(b, out) {
-  const nx = -b.uz, nz = b.ux, W = b.half + SKIRT, S = 3;
+  const nx = -b.uz, nz = b.ux, W = b.half + SKIRT, S = 4;
   const P = (t, o) => {
     const x = b.ax + b.ux * t + nx * o, z = b.az + b.uz * t + nz * o;
     return [x, heightAt(x, z) - 0.02, z];

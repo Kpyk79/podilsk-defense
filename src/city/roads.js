@@ -1,6 +1,6 @@
 // Road network as a graph: OSM ways share nodes at junctions, so identical coordinates join them.
 const CAR = new Set(['primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'living_street', 'service']);
-const WALK = new Set(['footway', 'primary', 'secondary', 'residential', 'living_street', 'unclassified', 'tertiary', 'service']);
+const WALK = new Set(['footway', 'stairs', 'primary', 'secondary', 'residential', 'living_street', 'unclassified', 'tertiary', 'service']);
 export const ROAD_KINDS = { car: CAR, walk: WALK };
 
 /** roads: [[kind, width, flat]] → { nodes: [{ x, z, adj: [{ to, w }] }], nearest(x, z), path(a, b) } */

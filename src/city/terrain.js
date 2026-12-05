@@ -187,6 +187,7 @@ export function buildTerrain(data, scene) {
   // streets tagged unpaved and tracks/paths are drawn as dirt
   const tier = { main: [], second: [], minor: [], dirt: [], path: [], walk: [] };
   for (const [kind, width, flat, unpaved] of data.roads) {
+    if (kind === 'stairs') continue; // footbridge walks: the bridge model is their surface
     const t = kind === 'track' || unpaved ? 'dirt' : kind === 'footway' ? 'path' : MAIN.has(kind) ? 'main' : kind === 'tertiary' ? 'second' : 'minor';
     tier[t].push([width, flat]);
     // sidewalks on both sides of paved town streets: pedestrians walk on them (traffic.js pedSide)

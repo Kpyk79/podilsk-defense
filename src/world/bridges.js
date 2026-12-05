@@ -7,6 +7,8 @@ export const DECK_HEIGHT = 7.5; // clearance over the rails
 export const RAMP = 80;
 const SIDE = 4; // beyond the carriageway edge: sidewalks and railings
 export const SKIRT = 30; // side slope of the embankments
+export const STAIRS = 14; // footbridge flights, running on along the deck
+const ZONE = 12; // footways this close to a footbridge are rerouted over its stairs
 
 let list = [];
 
@@ -79,11 +81,84 @@ export function bridgeLift(x, z, dx = 0, dz = 0) {
     if (x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ) continue;
     const px = x - b.ax, pz = z - b.az;
     const t = px * b.ux + pz * b.uz;
-    if (t < 0 || t > b.len || Math.abs(px * b.uz - pz * b.ux) > b.half) continue;
+    const reach = b.foot ? STAIRS : 0; // footbridge stairs carry walkers too
+    if (t < -reach || t > b.len + reach || Math.abs(px * b.uz - pz * b.ux) > b.half) continue;
     if ((dx || dz) && Math.abs(dx * b.ux + dz * b.uz) < 0.7 * Math.hypot(dx, dz)) continue;
+    if (t < 0 || t > b.len) return stairTop(b, t) - heightAt(x, z);
     return deckTop(b, t) - heightAt(x, z);
   }
   return 0;
+}
+
+/** Level on a footbridge flight at distance t along the bridge (t < 0 or t > len): straight from the deck to the ground. */
+export function stairTop(b, t) {
+  const end = t < 0 ? 0 : b.len, u = Math.min(1, Math.abs(t - end) / STAIRS);
+  const top = deckTop(b, end), foot = heightAt(b.ax + b.ux * (end + Math.sign(t - end) * STAIRS), b.az + b.uz * (end + Math.sign(t - end) * STAIRS));
+  return top + (foot - top) * u;
+}
+
+/**
+ * Footways near a footbridge cut out and replaced by one walk up the stairs, over the deck and down: the OSM
+ * ways there (deck, steps) rarely line up with the drawn flights. The new way has kind 'stairs': walked, not drawn.
+ */
+export function footbridgeRoads(roads) {
+  const foot = list.filter((b) => b.foot);
+  if (!foot.length) return roads;
+  let out = roads;
+  for (const b of foot) {
+    const t0 = -STAIRS - 2, t1 = b.len + STAIRS + 2;
+    const P = (t) => [b.ax + b.ux * t, b.az + b.uz * t].map((v) => Math.round(v * 10) / 10);
+    const ends = [P(t0), P(t1)];
+    const next = [];
+    for (const r of out) {
+      if (r[0] !== 'footway') { next.push(r); continue; }
+      for (const piece of clipOutside(r[2], b, t0, t1)) {
+        // a piece that stops at the zone walks on to the nearer end of the bridge way
+        const join = (x, z) => ends.reduce((a, e) => (Math.hypot(e[0] - x, e[1] - z) < Math.hypot(a[0] - x, a[1] - z) ? e : a));
+        const f = [...piece.flat];
+        if (piece.cutStart) f.unshift(...join(f[0], f[1]));
+        if (piece.cutEnd) f.push(...join(f.at(-2), f.at(-1)));
+        if (f.length >= 4) next.push([r[0], r[1], f, ...r.slice(3)]);
+      }
+    }
+    next.push(['stairs', b.width, [...P(t0), ...P(-STAIRS), ...P(0), ...P(b.len), ...P(b.len + STAIRS), ...P(t1)]]);
+    out = next;
+  }
+  return out;
+}
+
+/** Parts of polyline flat outside bridge b's zone (t0..t1 along it, ZONE across), each noting where it was cut. */
+function clipOutside(flat, b, t0, t1) {
+  const loc = (i) => { const px = flat[i] - b.ax, pz = flat[i + 1] - b.az; return [px * b.ux + pz * b.uz, px * b.uz - pz * b.ux]; };
+  const inside = ([t, o]) => t > t0 && t < t1 && Math.abs(o) < ZONE;
+  const pieces = [];
+  let cur = null;
+  for (let i = 0; i < flat.length; i += 2) {
+    const a = loc(i), inA = inside(a);
+    if (i > 0) {
+      const p = loc(i - 2), inP = inside(p);
+      if (inP !== inA) { // boundary crossing: find it by bisection (segments are short)
+        let lo = 0, hi = 1;
+        for (let k = 0; k < 20; k++) { const m = (lo + hi) / 2; (inside([p[0] + (a[0] - p[0]) * m, p[1] + (a[1] - p[1]) * m]) === inP ? (lo = m) : (hi = m)); }
+        const x = flat[i - 2] + (flat[i] - flat[i - 2]) * hi, z = flat[i - 1] + (flat[i + 1] - flat[i - 1]) * hi;
+        if (inP) cur = { flat: [x, z], cutStart: true, cutEnd: false };
+        else { cur.flat.push(x, z); cur.cutEnd = true; pieces.push(cur); cur = null; }
+      } else if (!inA && !inP && segmentHits(p, a, t0, t1)) { // passes straight through the zone between two vertices
+        cur.cutEnd = true; pieces.push(cur); cur = null; // shortcut: the far side is rejoined at its own vertex
+        cur = { flat: [], cutStart: true, cutEnd: false };
+      }
+    }
+    if (!inA) { if (!cur) cur = { flat: [], cutStart: false, cutEnd: false }; cur.flat.push(flat[i], flat[i + 1]); }
+  }
+  if (cur && cur.flat.length) pieces.push(cur);
+  return pieces.filter((x) => x.flat.length >= 2);
+}
+
+/** Does the segment p→a (in bridge coordinates) cross the zone's middle line? */
+function segmentHits(p, a, t0, t1) {
+  if ((p[1] > 0) === (a[1] > 0)) return false;
+  const m = p[1] / (p[1] - a[1]), t = p[0] + (a[0] - p[0]) * m;
+  return t > t0 && t < t1;
 }
 
 /** Road level on bridge b at distance t along it. */

@@ -25,7 +25,7 @@ import { createStreetLights } from './city/streetLights.js';
 import { createEmergency } from './game/emergency.js';
 import { createEnvironment } from './world/environment.js';
 import { setHeightGrid, setSurfaceGrid } from './world/height.js';
-import { setBridges } from './world/bridges.js';
+import { setBridges, footbridgeRoads } from './world/bridges.js';
 import { QUALITY } from './quality.js';
 import { clearRoads } from './city/roadClear.js';
 import { createPois } from './game/poi.js';
@@ -67,8 +67,8 @@ async function loadHeights() {
 async function start() {
   await step(5, 'Завантаження карти…');
   const [raw] = await Promise.all([loadCity(), loadHeights()]);
-  const data = { ...raw, buildings: clearRoads(raw.buildings, raw.roads, raw.rails), greens: completeTracks(raw.greens) };
   setBridges(raw.bridges, raw.rails); // before anything is laid on the roads
+  const data = { ...raw, roads: footbridgeRoads(raw.roads), buildings: clearRoads(raw.buildings, raw.roads, raw.rails), greens: completeTracks(raw.greens) };
   const view = createRenderer(document.getElementById('app'));
   await step(25, 'Будуємо вулиці…');
   const terrain = buildTerrain(data, view.scene);
