@@ -328,3 +328,15 @@ input[type='range']:active::-webkit-slider-thumb { transform: scale(1.15); }
 .telemetry.is-unit .unit-actions { margin-top: 10px; gap: 8px; }
 .telemetry.is-unit .unit-actions .small { flex: 1; min-height: 44px; font-size: 13px; }
 @media (max-width: 900px) { .telemetry.is-unit { width: auto; } .ucard .pic { width: 36px; height: 36px; font-size: 21px; } .ucard .tiles b { font-size: 14px; } }
+
+/* compass (compassRose.js): top-left on a computer, under the stats bar on a phone */
+.compass { position: absolute; left: 12px; top: calc(12px + var(--safe-t)); width: 48px; height: 48px; padding: 3px; border-radius: 50%; cursor: pointer; transition: transform 0.15s var(--ease), opacity 0.2s; }
+.compass:active { transform: scale(0.92); }
+.compass svg { display: block; width: 100%; height: 100%; }
+.compass text { font: 800 7px system-ui, sans-serif; fill: #fff; }
+.compass .needle { transform-origin: 20px 20px; }
+.compass { background: rgba(18, 20, 24, 0.82); }
+@media (max-width: 900px) {
+  .compass { left: auto; right: 10px; top: calc(66px + var(--safe-t)); width: 42px; height: 42px; }
+  .hud:has(.telemetry:not([hidden])) .compass { display: none; }
+}
