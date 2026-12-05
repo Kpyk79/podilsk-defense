@@ -10,6 +10,16 @@ export const CONFIG = {
   minDefenseSpacing: 20,
   sellRefund: 0.5, // share of the price returned when a unit is sold after the first attack
   redeployTime: 20, // s to pack up and deploy again (plus driving at ~15 m/s)
+  // arcade mode (game/arcade.js): endless quicker waves, combo, interest, fines, upgrades
+  arcade: {
+    startMoney: 8000,
+    breakSec: 12, // pause between waves before the next one starts by itself
+    density: 1.25, pace: 0.65, // more attackers, launched closer together
+    comboWindow: 4, comboStep: 3, comboMax: 5, // kills within 4 s chain; +x1 every 3 kills
+    interest: 0.1, interestCap: 2000,
+    fineHit: 150, fineDestroyed: 500, cleanBonus: 1500, // per building hit / brought down; a wave with no hits
+    upgradeShare: 0.6, maxLevel: 3, // level n -> n+1 costs 60% of the price times n
+  },
   spawnRadius: 5200,
   spawnInterval: 2.2,
   gravity: 9.81,

@@ -36,7 +36,7 @@ export function createFollow({ camera, controls, game, hud, setFreeTarget = () =
   panel.hidden = true;
   panel.innerHTML = `<div class="row head"><b data-title></b><button class="small more-btn" aria-expanded="false"></button><button class="x" aria-label="Перестати стежити">${ICON.x}</button></div>
     <div class="ucard" hidden><div class="u-top"></div><div class="live"></div><details class="ttx"><summary>Технічні характеристики</summary><ul></ul></details></div>
-    <div class="row unit-actions" hidden><button class="small" data-act="move">Перемістити</button><button class="small danger" data-act="sell"></button></div><dl></dl>`;
+    <div class="row unit-actions" hidden><button class="small up" data-act="up" hidden></button><button class="small" data-act="move">Перемістити</button><button class="small danger" data-act="sell"></button></div><dl></dl>`;
   hud.root.appendChild(panel);
   const title = panel.querySelector('[data-title]');
   const dl = panel.querySelector('dl');
@@ -53,6 +53,8 @@ export function createFollow({ camera, controls, game, hud, setFreeTarget = () =
   const actions = panel.querySelector('.unit-actions');
   const unitBox = panel.querySelector('.ucard'), live = unitBox.querySelector('.live');
   const sellBtn = actions.querySelector('[data-act="sell"]');
+  const upBtn = actions.querySelector('[data-act="up"]');
+  upBtn.addEventListener('click', () => { if (sel?.type === 'unit') { const err = game.upgrade(sel.ref); if (err) hud.toast(err); render(); } });
   actions.querySelector('[data-act="move"]').addEventListener('click', () => { if (sel?.type === 'unit') onMove(sel.ref); });
   sellBtn.addEventListener('click', () => {
     if (sel?.type !== 'unit') return;
@@ -130,9 +132,14 @@ export function createFollow({ camera, controls, game, hud, setFreeTarget = () =
         ['До цілі', r.distToTarget != null ? `${(r.distToTarget / 1000).toFixed(2)} км` : '—'],
       ]);
     } else {
-      title.textContent = `${r.spec.name} #${r.id}`;
+      title.textContent = `${r.spec.name} #${r.id}${r.level > 1 ? ` · рів. ${r.level}` : ''}`;
       const s = r.spec;
       actions.hidden = false;
+      // arcade: the next level's price; hidden in the defence mode
+      const up = game.nextUpgrade(r);
+      upBtn.hidden = game.state.mode !== 'arcade' || !r.alive;
+      upBtn.textContent = up === null ? 'Макс. рівень' : `Прокачати −${up.toLocaleString('uk-UA')}`;
+      upBtn.disabled = up === null || game.state.money < up;
       if (!sellBtn.dataset.confirm) {
         const refund = !r.alive ? 0 : Math.round(s.cost * (game.state.wave === 0 ? 1 : CONFIG.sellRefund));
         sellBtn.textContent = r.alive ? `Продати +${refund.toLocaleString('uk-UA')}` : 'Прибрати уламки';

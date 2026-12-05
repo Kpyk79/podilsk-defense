@@ -363,3 +363,16 @@ input[type='range']:active::-webkit-slider-thumb { transform: scale(1.15); }
   .favbtn { left: auto; right: 10px; top: calc(116px + var(--safe-t)); width: 42px; height: 42px; font-size: 20px; }
   .hud:has(.telemetry:not([hidden])) .favbtn { display: none; }
 }
+
+/* arcade mode: start-screen choice, score and combo, upgrade button */
+.start { max-width: 460px; }
+.start .mode { background: var(--raise); border-radius: 14px; padding: 12px 14px; margin-top: 10px; text-align: left; }
+.start .mode > b { font-size: 16px; }
+.start .mode p { margin: 4px 0 10px; font-size: 13px; color: var(--muted); }
+.start .mode.arcade { box-shadow: inset 0 0 0 1px rgba(255, 201, 74, 0.45); }
+.start .mode.arcade > b { color: #ffc94a; }
+.stat.score b { color: #ffc94a; }
+.stat.score small { color: #ff8a5b; font-weight: 800; }
+.hud.arcade .attackbtn { display: none; }
+.final b { color: #ffc94a; font-size: 18px; }
+.unit-actions .up:not(:disabled) { color: #ffc94a; }

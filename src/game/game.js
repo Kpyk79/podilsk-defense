@@ -6,6 +6,9 @@ import { pointInPolygon } from '../lib/geo.js';
 import { createDrones } from './drones.js';
 import { createDefenses } from './defenses.js';
 import { silentAudio } from '../audio/sound.js';
+import { comboMult, interestOn, upgradeCost, upgradedSpec, arcadePlan } from './arcade.js';
+
+const A = CONFIG.arcade;
 
 export function createGame({ scene, city, effects, audio = silentAudio, conditions, traffic = null, emergency = null }) {
   const listeners = new Set();
@@ -14,7 +17,11 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
     popTotal: city.buildings.reduce((s, b) => s + b.pop, 0), popLost: 0, buildingsLost: 0,
     attackMode: 'auto', // 'auto' | 'manual'
     killed: 0, injured: 0, escaped: 0, buildingsHit: 0,
+    mode: 'defense', // 'defense' | 'arcade'
+    score: 0, combo: 1, nextIn: 0, // arcade: points, current kill multiplier, seconds to the next wave
   };
+  const arcade = () => state.mode === 'arcade';
+  let clock = 0, lastKill = -1e9, streak = 0, waveHits = 0;
   const emit = (event) => listeners.forEach((fn) => fn(state, event));
   const set = (patch, event) => { Object.assign(state, patch); emit(event); };
 
@@ -23,7 +30,7 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
     scene, city, effects, audio,
     hooks: {
       damageBuilding,
-      killed: (d) => set({ kills: state.kills + 1, money: state.money + d.spec.reward }),
+      killed,
       blast: (pos, r) => defenses.blast(pos, r),
       impact,
       escaped: () => set({ escaped: state.escaped + 1 }),
@@ -46,6 +53,20 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
     scene, drones, effects, audio, conditions, groundRisk, surfaceAt: (x, z) => drones.surfaceAt(x, z),
     impact: (pos, r, dmg) => drones.blast(pos, r, dmg, 0.5), // our own missiles/drones falling in town
   });
+
+  function killed(d) {
+    if (!arcade()) return set({ kills: state.kills + 1, money: state.money + d.spec.reward });
+    streak = clock - lastKill <= A.comboWindow ? streak + 1 : 1;
+    lastKill = clock;
+    const combo = comboMult(streak, A), got = d.spec.reward * combo;
+    set({ kills: state.kills + 1, money: state.money + got, score: state.score + got, combo });
+  }
+
+  /** Arcade fine for a hit on the town; it also breaks the kill combo. */
+  function fine(amount) {
+    streak = 0;
+    set({ money: Math.max(0, state.money - amount), combo: 1 }, { type: 'fine', amount });
+  }
 
   /** 0 open ground .. 1 dense housing around (x, z): AD avoids downing targets over it. */
   function groundRisk(x, z) {
@@ -79,6 +100,7 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
     hit.injured += Math.round(inside * frac * 0.5 * Math.random());
     hit.killed += Math.round(inside * frac * 0.12 * Math.random());
     if (!hit.building || b.damage > hit.building.damage) hit.building = b;
+    if (arcade() && state.waveActive) { waveHits++; if (before === 0) fine(A.fineHit); if (b.hp <= 0) fine(A.fineDestroyed); }
     if (b.damage > 0.3 && !b.fire) b.fire = effects.addFire(b.cx, b.base + b.h * (1 - b.collapse * 0.8), b.cz, 0.5, Math.min(10, b.radius * 1.2));
     if (b.fire) b.fire.intensity = 0.3 + b.damage;
     if (b.hp <= 0) {
@@ -127,6 +149,27 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
   }
 
   /** Moves a unit to (x, z); it is out of action while redeploying. */
+  /** Arcade: pay to raise a placed unit's level (reach, rate of fire, ammo). */
+  function upgrade(u) {
+    if (!arcade()) return 'Прокачка є лише в аркаді';
+    if (!u.alive) return 'Знищений засіб не прокачати';
+    const level = u.level ?? 1, cost = upgradeCost(u.spec, level, A);
+    if (cost === null) return 'Найвищий рівень';
+    if (state.money < cost) return 'Не вистачає грошей';
+    u.level = level + 1;
+    u.spec = upgradedSpec(CONFIG.defenses[u.type], u.level);
+    set({ money: state.money - cost }, { type: 'upgraded', level: u.level });
+    return null;
+  }
+  const nextUpgrade = (u) => (arcade() && u.alive ? upgradeCost(CONFIG.defenses[u.type], u.level ?? 1, A) : null);
+
+  /** Starts an arcade run instead of the usual defence (only before the first wave). */
+  function startArcade() {
+    if (state.wave > 0 || state.waveActive) return 'Аркаду можна почати лише з нуля';
+    set({ mode: 'arcade', money: A.startMoney, attackMode: 'auto', score: 0, combo: 1 }, 'mode');
+    return null;
+  }
+
   function relocate(u, x, z) {
     if (!u.alive) return 'Знищений засіб не можна перемістити';
     const err = canPlace(u.type, x, z, u);
@@ -158,24 +201,35 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
   function startWave(manualPlan) {
     if (state.waveActive || state.gameOver) return 'Атака вже триває';
     const wave = state.wave + 1;
-    plan = manualPlan ? sanitizePlan(manualPlan) : CONFIG.autoAttack(wave);
+    plan = arcade() ? arcadePlan(CONFIG.autoAttack(wave), CONFIG.drones, A) : manualPlan ? sanitizePlan(manualPlan) : CONFIG.autoAttack(wave);
+    waveHits = 0;
     queue = Object.keys(CONFIG.drones).flatMap((k) => Array(plan[k] ?? 0).fill(k));
     if (!queue.length) return 'Немає жодного засобу атаки';
     for (let i = queue.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [queue[i], queue[j]] = [queue[j], queue[i]]; }
     spawnTimer = 0;
     audio.siren();
-    set({ wave, waveActive: true, lastPlan: plan }, 'waveStart');
+    set({ wave, waveActive: true, lastPlan: plan, nextIn: 0 }, 'waveStart');
     return null;
   }
 
   function endWave() {
     const safe = 100 - (state.popLost / state.popTotal) * 100;
-    const reward = CONFIG.waveReward + Math.round(safe * CONFIG.rewardPerSafePercent);
+    const base = CONFIG.waveReward + Math.round(safe * CONFIG.rewardPerSafePercent);
     audio.allClear();
-    set({ waveActive: false, money: state.money + reward }, { type: 'waveEnd', reward });
+    if (!arcade()) return set({ waveActive: false, money: state.money + base }, { type: 'waveEnd', reward: base });
+    // arcade: interest on what was saved (before this pay), a bonus for a wave with no hits, then a short break
+    const interest = interestOn(state.money, A), clean = waveHits ? 0 : A.cleanBonus, reward = base + interest + clean;
+    set({ waveActive: false, money: state.money + reward, score: state.score + clean + 100 * state.wave, nextIn: A.breakSec },
+      { type: 'waveEnd', reward, interest, clean });
   }
 
   function update(dt) {
+    clock += dt;
+    if (arcade() && !state.waveActive && state.nextIn > 0 && !state.gameOver) { // endless: the next wave comes by itself
+      const left = Math.max(0, state.nextIn - dt);
+      if (Math.ceil(left) !== Math.ceil(state.nextIn)) set({ nextIn: left }); else state.nextIn = left;
+      if (left === 0) startWave();
+    }
     if (state.waveActive && !state.gameOver) {
       spawnTimer -= dt;
       if (queue.length && spawnTimer <= 0) {
@@ -212,7 +266,7 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
   const SAVED_STATE = ['money', 'wave', 'kills', 'killed', 'injured', 'escaped', 'buildingsHit', 'buildingsLost', 'popLost', 'attackMode'];
   /** Everything needed to continue later; only between waves (no drones in the air). */
   function snapshot() {
-    if (state.waveActive) return null;
+    if (state.waveActive || arcade()) return null; // an arcade run is not saved: it is one go
     return {
       v: 1, buildings: city.buildings.length, at: Date.now(),
       state: Object.fromEntries(SAVED_STATE.map((k) => [k, state[k]])),
@@ -251,9 +305,9 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
 
   return {
     snapshot, restore,
-    state, update, place, canPlace, startWave, sell, relocate,
+    state, update, place, canPlace, startWave, sell, relocate, upgrade, nextUpgrade, startArcade,
     setSpeed: (speed) => set({ speed }),
-    setAttackMode: (attackMode) => set({ attackMode }),
+    setAttackMode: (attackMode) => { if (!arcade()) set({ attackMode }); },
     onChange: (fn) => { listeners.add(fn); fn(state); },
     units: defenses.units,
     drones: drones.list,

@@ -3,6 +3,7 @@ import { CONFIG } from '../config.js';
 import { compass } from './attackPanel.js';
 import { ICON } from './icons.js';
 import { createShop } from './shop.js';
+import { BEST_KEY } from './saveGame.js';
 
 const el = (tag, cls, html = '') => {
   const e = document.createElement(tag);
@@ -22,6 +23,7 @@ export function createHud(game, { onSelect, audio, getPlan = () => undefined }) 
     <div class="stat health"><b><span data-k="safe"></span><small data-k="hit"></small></b><span>Місто ціле</span><div class="track"><div class="fill"></div></div></div>
     <div class="stat"><b data-k="enemies"></b><span>У повітрі</span></div>
     <div class="stat kills"><b data-k="kills"></b><span>Збито</span></div>
+    <div class="stat score" hidden><b><span data-k="score"></span><small data-k="combo"></small></b><span>Очки</span></div>
     <div class="stat hurt"><b data-k="hurt"></b><span>Загиблі / поранені</span></div>`);
   root.appendChild(stats);
   const val = (k) => stats.querySelector(`[data-k="${k}"]`);
@@ -95,12 +97,17 @@ export function createHud(game, { onSelect, audio, getPlan = () => undefined }) 
     val('safe').parentElement.title = `Уражено будівель: ${s.buildingsHit}`;
     val('enemies').textContent = s.enemies;
     val('kills').textContent = s.kills;
+    const arc = s.mode === 'arcade';
+    root.classList.toggle('arcade', arc);
+    val('score').parentElement.parentElement.hidden = !arc;
+    val('score').textContent = fmt(s.score);
+    val('combo').textContent = s.combo > 1 ? ` ×${s.combo}` : '';
     val('hurt').textContent = `${s.killed} / ${s.injured}`;
     fill.style.width = `${safe}%`;
     fill.style.background = safe > 75 ? 'var(--ok)' : safe > 55 ? 'var(--accent)' : 'var(--danger)';
     shop.setMoney(s.money);
     waveBtn.disabled = s.waveActive || s.gameOver;
-    waveBtn.innerHTML = s.waveActive ? `${ICON.alert}<span class="t">Тривога…</span>` : `${ICON.play}<span class="t">${s.attackMode === 'manual' ? 'Атака' : 'Хвиля'} ${s.wave + 1}</span>`;
+    waveBtn.innerHTML = s.waveActive ? `${ICON.alert}<span class="t">Тривога…</span>` : `${ICON.play}<span class="t">${s.attackMode === 'manual' ? 'Атака' : 'Хвиля'} ${s.wave + 1}${s.nextIn > 0 ? ` · ${Math.ceil(s.nextIn)} с` : ''}</span>`;
     waveBtn.title = s.waveActive ? 'Повітряна тривога' : s.attackMode === 'manual' ? 'Запустити заплановану атаку' : 'Почати наступну хвилю';
     speedBtn.innerHTML = `${ICON.ff}<span class="t">×${s.speed}</span>`;
     if (event === 'waveStart') showHush(!audio?.muted);
@@ -108,10 +115,20 @@ export function createHud(game, { onSelect, audio, getPlan = () => undefined }) 
     if (event === 'waveStart') toast(`Хвиля ${s.wave}: ${Object.entries(CONFIG.drones).filter(([k]) => s.lastPlan[k]).map(([k, d]) => `${s.lastPlan[k]} ${d.short}`).join(', ')}; захід з ${compass(s.lastPlan.direction)}`, 3500);
     if (event?.type === 'casualties') log(`Влучання в місті: ${event.killed ? `загинуло ${event.killed}, ` : ''}поранено ${event.injured}`);
     if (event?.type === 'sold') toast(event.refund ? `Засіб продано: +${fmt(event.refund)}` : 'Уламки прибрано');
-    if (event?.type === 'waveEnd') toast(`Відбій тривоги. Бюджет +${fmt(event.reward)}`, 3000);
+    if (event?.type === 'waveEnd') toast(`Відбій тривоги. Бюджет +${fmt(event.reward)}${event.interest ? ` (відсотки +${fmt(event.interest)})` : ''}${event.clean ? ` · місто ціле +${fmt(event.clean)}` : ''}`, 3500);
+    if (event?.type === 'fine') log(`Штраф за влучання в місто: −${fmt(event.amount)} ₴`);
+    if (event?.type === 'upgraded') toast(`Засіб прокачано до ${event.level} рівня`);
+    if (event === 'mode') toast('Аркада: перша хвиля — коли будеш готовий, далі без пауз', 3500);
     if (s.gameOver && !shownGameOver) {
       shownGameOver = true;
+      let best = 0, record = false;
+      if (s.mode === 'arcade') {
+        best = Math.round(+localStorage.getItem(BEST_KEY)) || 0;
+        record = s.score > best;
+        if (record) { best = s.score; try { localStorage.setItem(BEST_KEY, String(best)); } catch { /* private mode */ } }
+      }
       const m = el('div', 'modal', `<div class="panel"><h2>Місто не втрималось</h2>
+        ${s.mode === 'arcade' ? `<p class="final">Очки: <b>${fmt(s.score)}</b> · ${record ? 'новий рекорд!' : `рекорд ${fmt(best)}`}</p>` : ''}
         <p>Хвиль відбито: ${Math.max(0, s.wave - 1)} · Збито: ${s.kills} · Зруйновано будинків: ${s.buildingsLost}<br>Загинуло: ${s.killed} · Поранено: ${s.injured}</p>
         <button class="btn panel primary">Спробувати ще</button></div>`);
       m.querySelector('button').addEventListener('click', () => location.reload());

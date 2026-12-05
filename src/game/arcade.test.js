@@ -1,0 +1,31 @@
+import { describe, it, expect } from 'vitest';
+import { comboMult, interestOn, upgradeCost, upgradedSpec, arcadePlan } from './arcade.js';
+
+const A = { comboStep: 3, comboMax: 5, interest: 0.1, interestCap: 2000, upgradeShare: 0.6, maxLevel: 3, density: 1.5, pace: 0.5 };
+
+describe('arcade economy', () => {
+  it('combo grows every 3 kills and caps at x5', () => {
+    expect([1, 3, 4, 6, 7, 40].map((s) => comboMult(s, A))).toEqual([1, 1, 2, 2, 3, 5]);
+  });
+  it('interest is 10% of savings, capped, never negative', () => {
+    expect(interestOn(5000, A)).toBe(500);
+    expect(interestOn(99999, A)).toBe(2000);
+    expect(interestOn(-50, A)).toBe(0);
+  });
+  it('upgrades cost more each level and stop at the top', () => {
+    expect(upgradeCost({ cost: 1000 }, 1, A)).toBe(600);
+    expect(upgradeCost({ cost: 1000 }, 2, A)).toBe(1200);
+    expect(upgradeCost({ cost: 1000 }, 3, A)).toBeNull();
+  });
+  it('an upgraded spec reaches further and fires faster without touching the original', () => {
+    const base = { range: 1000, fireInterval: 1, salvo: 4, name: 'x' };
+    const s = upgradedSpec(base, 3);
+    expect(s).toMatchObject({ range: 1400, fireInterval: 0.7, salvo: 6, name: 'x' });
+    expect(base.range).toBe(1000);
+    expect(upgradedSpec(base, 1)).toEqual(base);
+  });
+  it('arcade waves are denser and quicker, within each drone cap', () => {
+    const p = arcadePlan({ shahed: 10, fpv: 30, interval: 2 }, { shahed: { max: 80 }, fpv: { max: 40 } }, A);
+    expect(p).toMatchObject({ shahed: 15, fpv: 40, interval: 1 });
+  });
+});

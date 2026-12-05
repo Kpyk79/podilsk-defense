@@ -26,7 +26,7 @@ export function createAttackPanel({ game, hud, scene, placement }) {
   const markers = [];
 
   const btn = document.createElement('button');
-  btn.className = 'btn panel side-btn';
+  btn.className = 'btn panel side-btn attackbtn';
   btn.innerHTML = `${ICON.rocket}<span class="t">Атака</span>`;
   btn.title = 'Керування атакою: склад, напрямок, цілі';
   hud.actions.prepend(btn);
