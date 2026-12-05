@@ -8,6 +8,7 @@ import { buildTrees } from './city/trees.js';
 import { buildParks } from './city/parks.js';
 import { withStationSquare, buildStationSquare } from './city/stationSquare.js';
 import { isCathedral, buildCathedral } from './city/cathedral.js';
+import { shevchenkoGreens, buildShevchenko } from './city/shevchenko.js';
 import { buildStadiums, completeTracks } from './city/stadiums.js';
 import { createGame } from './game/game.js';
 import { createHud } from './ui/hud.js';
@@ -70,7 +71,7 @@ async function start() {
   await step(5, 'Завантаження карти…');
   const [raw] = await Promise.all([loadCity(), loadHeights()]);
   setBridges(raw.bridges, raw.rails); // before anything is laid on the roads
-  const data = { ...raw, roads: footbridgeRoads(raw.roads), buildings: clearRoads(raw.buildings, raw.roads, raw.rails), greens: withStationSquare(completeTracks(raw.greens)) };
+  const data = { ...raw, roads: footbridgeRoads(raw.roads), buildings: clearRoads(raw.buildings, raw.roads, raw.rails), greens: [...withStationSquare(completeTracks(raw.greens)), ...shevchenkoGreens()] };
   const view = createRenderer(document.getElementById('app'));
   await step(25, 'Будуємо вулиці…');
   const terrain = buildTerrain(data, view.scene);
@@ -80,6 +81,7 @@ async function start() {
   buildTrees(data, city, view.scene);
   buildParks(data, view.scene);
   buildStationSquare(view.scene, city);
+  buildShevchenko(view.scene);
   buildCathedral(view.scene, city.buildings.find((b) => isCathedral([0, 'cathedral', b.flat])));
   buildStadiums(data, view.scene);
 
