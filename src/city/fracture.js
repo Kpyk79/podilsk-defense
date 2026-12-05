@@ -137,6 +137,9 @@ function cut(b, src, rnd) {
   return P;
 }
 
+// push(...big) overflows the call stack on a large block's pieces, so copy in a loop
+const append = (dst, src) => { for (let i = 0; i < src.length; i++) dst.push(src[i]); };
+
 /** mats: material key → material for pieces. */
 export function createFracture(scene, mats) {
   const active = [];
@@ -158,7 +161,7 @@ export function createFracture(scene, mats) {
       offset.set(key, pos.length / 3);
       groups.push([pos.length / 3, A.pos.length / 3, matList.length]);
       matList.push(mats[key] ?? mats.flat);
-      pos.push(...A.pos); nrm.push(...A.nrm); uv.push(...A.uv); col.push(...A.col);
+      append(pos, A.pos); append(nrm, A.nrm); append(uv, A.uv); append(col, A.col);
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));

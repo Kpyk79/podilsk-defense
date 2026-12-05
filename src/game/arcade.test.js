@@ -1,11 +1,15 @@
 import { describe, it, expect } from 'vitest';
-import { fineDue, comboMult, interestOn, upgradeCost, upgradedSpec, arcadePlan } from './arcade.js';
+import { comboMoney, fineDue, comboMult, interestOn, upgradeCost, upgradedSpec, arcadePlan } from './arcade.js';
 
 const A = { comboStep: 3, comboMax: 5, interest: 0.1, interestCap: 2000, upgradeShare: 0.6, maxLevel: 3, density: 1.5, pace: 0.5 };
 
 describe('arcade economy', () => {
   it('combo grows every 3 kills and caps at x5', () => {
     expect([1, 3, 4, 6, 7, 40].map((s) => comboMult(s, A))).toEqual([1, 1, 2, 2, 3, 5]);
+  });
+  it('combo money grows slower than points', () => {
+    expect(comboMoney(100, 1, { comboMoney: 0.25 })).toBe(100);
+    expect(comboMoney(100, 5, { comboMoney: 0.25 })).toBe(200);
   });
   it('interest is 10% of savings, capped, never negative', () => {
     expect(interestOn(5000, A)).toBe(500);

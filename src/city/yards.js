@@ -4,6 +4,7 @@
 // Pure layout: rectangles { cx, cz, ux, uz, a, b } (half sizes a along u, b across), drawn by yardModels.js.
 import { pointInPolygon } from '../lib/geo.js';
 import { orientedBox } from './stadiums.js';
+import { PLAZA } from './stationSquare.js';
 
 const CELL = 40;
 const STALL = 2.7, LOT_DEPTH = 5.5, PLAY = 6; // parking stall width, lot depth, half size of a playground
@@ -71,6 +72,8 @@ export function layoutYards(city, onRoad, onRail, onDrive = onRoad) {
       }
     }
     if (onRoad(r.cx, r.cz) > -0.5) return false;
+    // the station square is paved and laid out by stationSquare.js: no garages or bins on it
+    if (pointInPolygon(r.cx, r.cz, PLAZA) || [0, 2, 4, 6].some((i) => pointInPolygon(cs[i], cs[i + 1], PLAZA))) return false;
     for (const o of city.near(r.cx, r.cz, Math.max(r.a, r.b) + 20)) {
       if (o === self) continue;
       for (let i = 0; i < o.flat.length; i += 2) if (inRect(r, o.flat[i], o.flat[i + 1])) return false;

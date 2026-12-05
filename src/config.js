@@ -16,8 +16,11 @@ export const CONFIG = {
     breakSec: 12, // pause between waves before the next one starts by itself
     density: 1.25, pace: 0.65, // more attackers, launched closer together
     comboWindow: 4, comboStep: 3, comboMax: 5, // kills within 4 s chain; +x1 every 3 kills
+    comboMoney: 0.25, // the combo multiplies points fully, money only by this share of it (x5 -> x2 money)
     interest: 0.1, interestCap: 2000,
-    fineHit: 150, fineDestroyed: 500, fineCap: 2000, cleanBonus: 1500, // per building hit / brought down (at most fineCap a wave); a wave with no hits
+    // fines follow the real harm: finePerPercent for each 1% of the town's homes lost, at most fineCap a wave;
+    // a wave that costs the town under cleanBelow % pays cleanBonus. The run is lost at losePercent of the town gone.
+    finePerPercent: 3000, fineCap: 3000, cleanBonus: 1500, cleanBelow: 0.1, losePercent: 10,
     upgradeShare: 0.6, maxLevel: 3, // level n -> n+1 costs 60% of the price times n
   },
   spawnRadius: 5200,

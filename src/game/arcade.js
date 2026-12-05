@@ -4,6 +4,9 @@
 /** Reward multiplier after `streak` kills in a row: x1, then +1 every comboStep kills, up to comboMax. */
 export const comboMult = (streak, a) => Math.min(a.comboMax, 1 + Math.floor(Math.max(0, streak - 1) / a.comboStep));
 
+/** Money for a kill worth `reward` at combo `combo`: the combo counts for money only in part. */
+export const comboMoney = (reward, combo, a) => Math.round(reward * (1 + (combo - 1) * a.comboMoney));
+
 /** Interest paid on unspent money at the end of a wave. */
 export const interestOn = (money, a) => Math.min(a.interestCap, Math.floor(Math.max(0, money) * a.interest));
 

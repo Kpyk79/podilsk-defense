@@ -6,7 +6,7 @@ import { pointInPolygon } from '../lib/geo.js';
 import { createDrones } from './drones.js';
 import { createDefenses } from './defenses.js';
 import { silentAudio } from '../audio/sound.js';
-import { fineDue, comboMult, interestOn, upgradeCost, upgradedSpec, arcadePlan } from './arcade.js';
+import { comboMoney, fineDue, comboMult, interestOn, upgradeCost, upgradedSpec, arcadePlan } from './arcade.js';
 
 const A = CONFIG.arcade;
 
@@ -21,7 +21,7 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
     score: 0, combo: 1, nextIn: 0, // arcade: points, current kill multiplier, seconds to the next wave
   };
   const arcade = () => state.mode === 'arcade';
-  let clock = 0, lastKill = -1e9, streak = 0, waveHits = 0, waveFined = 0;
+  let clock = 0, lastKill = -1e9, streak = 0, lostAtStart = 0, waveFined = 0;
   const emit = (event) => listeners.forEach((fn) => fn(state, event));
   const set = (patch, event) => { Object.assign(state, patch); emit(event); };
 
@@ -58,17 +58,15 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
     if (!arcade()) return set({ kills: state.kills + 1, money: state.money + d.spec.reward });
     streak = clock - lastKill <= A.comboWindow ? streak + 1 : 1;
     lastKill = clock;
-    const combo = comboMult(streak, A), got = d.spec.reward * combo;
-    set({ kills: state.kills + 1, money: state.money + got, score: state.score + got, combo });
+    const combo = comboMult(streak, A);
+    set({ kills: state.kills + 1, money: state.money + comboMoney(d.spec.reward, combo, A), score: state.score + d.spec.reward * combo, combo });
   }
 
-  /** Arcade fine for a hit on the town; it also breaks the kill combo. */
+  /** Arcade fine for harm to the town (charged in the 'damage' update that follows); summed up at the all-clear. */
   function fine(full) {
-    streak = 0;
     const amount = fineDue(full, waveFined, A);
     waveFined += amount;
-    if (!amount) return set({ combo: 1 });
-    set({ money: Math.max(0, state.money - amount), combo: 1 }, { type: 'fine', amount });
+    state.money = Math.max(0, state.money - amount);
   }
 
   /** 0 open ground .. 1 dense housing around (x, z): AD avoids downing targets over it. */
@@ -98,12 +96,15 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
     b.damage = b.hp <= 0 ? 1 : Math.min(1, 1 - b.hp / b.maxHp);
     // "city intact" counts homes lost: a building's people weighted by how badly it is damaged
     const popLost = state.popLost + b.pop * (b.damage - before);
+    if (arcade() && state.waveActive) {
+      fine(((popLost - state.popLost) / state.popTotal) * 100 * A.finePerPercent);
+      if (b.hp <= 0) { streak = 0; state.combo = 1; } // a building brought down breaks the kill combo
+    }
     // people at home: during an alarm most of them are in shelters
     const inside = b.pop * (state.waveActive ? 0.3 : 1);
     hit.injured += Math.round(inside * frac * 0.5 * Math.random());
     hit.killed += Math.round(inside * frac * 0.12 * Math.random());
     if (!hit.building || b.damage > hit.building.damage) hit.building = b;
-    if (arcade() && state.waveActive) { waveHits++; if (before === 0) fine(A.fineHit); if (b.hp <= 0) fine(A.fineDestroyed); }
     if (b.damage > 0.3 && !b.fire) b.fire = effects.addFire(b.cx, b.base + b.h * (1 - b.collapse * 0.8), b.cz, 0.5, Math.min(10, b.radius * 1.2));
     if (b.fire) b.fire.intensity = 0.3 + b.damage;
     if (b.hp <= 0) {
@@ -120,7 +121,7 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
       effects.chunks(new THREE.Vector3(b.cx, b.base + b.h * 0.6, b.cz), 10, 1);
       set({ popLost, buildingsLost: state.buildingsLost + 1, buildingsHit: state.buildingsHit + (before === 0 ? 1 : 0) }, 'damage');
     } else set({ popLost, buildingsHit: state.buildingsHit + (before === 0 ? 1 : 0) }, 'damage');
-    if ((state.popLost / state.popTotal) * 100 >= CONFIG.losePopulationPercent && !state.gameOver) set({ gameOver: true });
+    if ((state.popLost / state.popTotal) * 100 >= (arcade() ? A.losePercent : CONFIG.losePopulationPercent) && !state.gameOver) set({ gameOver: true });
     city.redraw(b);
   }
 
@@ -212,7 +213,7 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
     if (state.waveActive || state.gameOver) return 'Атака вже триває';
     const wave = state.wave + 1;
     plan = arcade() ? arcadePlan(CONFIG.autoAttack(wave), CONFIG.drones, A) : manualPlan ? sanitizePlan(manualPlan) : CONFIG.autoAttack(wave);
-    waveHits = 0; waveFined = 0;
+    lostAtStart = state.popLost; waveFined = 0;
     queue = Object.keys(CONFIG.drones).flatMap((k) => Array(plan[k] ?? 0).fill(k));
     if (!queue.length) return 'Немає жодного засобу атаки';
     for (let i = queue.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [queue[i], queue[j]] = [queue[j], queue[i]]; }
@@ -228,9 +229,9 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
     audio.allClear();
     if (!arcade()) return set({ waveActive: false, money: state.money + base }, { type: 'waveEnd', reward: base });
     // arcade: interest on what was saved (before this pay), a bonus for a wave with no hits, then a short break
-    const interest = interestOn(state.money, A), clean = waveHits ? 0 : A.cleanBonus, reward = base + interest + clean;
+    const interest = interestOn(state.money, A), clean = ((state.popLost - lostAtStart) / state.popTotal) * 100 < A.cleanBelow ? A.cleanBonus : 0, reward = base + interest + clean;
     set({ waveActive: false, money: state.money + reward, score: state.score + clean + 100 * state.wave, nextIn: A.breakSec },
-      { type: 'waveEnd', reward, interest, clean });
+      { type: 'waveEnd', reward, interest, clean, fines: Math.round(waveFined) });
   }
 
   function update(dt) {

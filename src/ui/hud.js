@@ -103,8 +103,10 @@ export function createHud(game, { onSelect, audio, getPlan = () => undefined }) 
     val('score').textContent = fmt(s.score);
     val('combo').textContent = s.combo > 1 ? ` ×${s.combo}` : '';
     val('hurt').textContent = `${s.killed} / ${s.injured}`;
-    fill.style.width = `${safe}%`;
-    fill.style.background = safe > 75 ? 'var(--ok)' : safe > 55 ? 'var(--accent)' : 'var(--danger)';
+    // the bar runs from a whole town to defeat: 50% lost in the defence, CONFIG.arcade.losePercent in the arcade
+    const left = Math.max(0, 1 - (100 - safe) / (arc ? CONFIG.arcade.losePercent : CONFIG.losePopulationPercent)) * 100;
+    fill.style.width = `${left}%`;
+    fill.style.background = left > 50 ? 'var(--ok)' : left > 10 ? 'var(--accent)' : 'var(--danger)';
     shop.setMoney(s.money);
     waveBtn.disabled = s.waveActive || s.gameOver;
     waveBtn.innerHTML = s.waveActive ? `${ICON.alert}<span class="t">Тривога…</span>` : `${ICON.play}<span class="t">${s.attackMode === 'manual' ? 'Атака' : 'Хвиля'} ${s.wave + 1}${s.nextIn > 0 ? ` · ${Math.ceil(s.nextIn)} с` : ''}</span>`;
@@ -115,10 +117,9 @@ export function createHud(game, { onSelect, audio, getPlan = () => undefined }) 
     if (event === 'waveStart') toast(`Хвиля ${s.wave}: ${Object.entries(CONFIG.drones).filter(([k]) => s.lastPlan[k]).map(([k, d]) => `${s.lastPlan[k]} ${d.short}`).join(', ')}; захід з ${compass(s.lastPlan.direction)}`, 3500);
     if (event?.type === 'casualties') log(`Влучання в місті: ${event.killed ? `загинуло ${event.killed}, ` : ''}поранено ${event.injured}`);
     if (event?.type === 'sold') toast(event.refund ? `Засіб продано: +${fmt(event.refund)}` : 'Уламки прибрано');
-    if (event?.type === 'waveEnd') toast(`Відбій тривоги. Бюджет +${fmt(event.reward)}${event.interest ? ` (відсотки +${fmt(event.interest)})` : ''}${event.clean ? ` · місто ціле +${fmt(event.clean)}` : ''}`, 3500);
-    if (event?.type === 'fine') log(`Штраф за влучання в місто: −${fmt(event.amount)} ₴`);
+    if (event?.type === 'waveEnd') toast(`Відбій тривоги. Бюджет +${fmt(event.reward)}${event.interest ? ` (відсотки +${fmt(event.interest)})` : ''}${event.clean ? ` · без руйнувань +${fmt(event.clean)}` : ''}${event.fines ? ` · штрафи −${fmt(event.fines)}` : ''}`, 4000);
     if (event?.type === 'upgraded') toast(`Засіб прокачано до ${event.level} рівня`);
-    if (event === 'mode') toast('Аркада: перша хвиля — коли будеш готовий, далі без пауз', 3500);
+    if (event === 'mode') toast(`Аркада: першу хвилю запускаєш сам, далі без пауз. Поразка — коли зруйновано ${CONFIG.arcade.losePercent}% міста`, 4500);
     if (s.gameOver && !shownGameOver) {
       shownGameOver = true;
       let best = 0, record = false;
