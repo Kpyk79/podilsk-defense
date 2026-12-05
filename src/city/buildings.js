@@ -307,7 +307,7 @@ export function buildBuildings(data, scene, { modelled = () => false } = {}) {
       meshes[key].geometry.attributes.position.needsUpdate = true;
       meshes[key].geometry.attributes.color.needsUpdate = true;
     }
-    b.onRedraw?.(char, squash); // buildings with their own model (the cathedral)
+    b.onRedraw?.(char, b.shattered ? 0 : squash); // buildings with their own model (the cathedral), signs on the wall
   }
 
   return { buildings, meshes, near, redraw, shatter, updateDebris: fracture.update };

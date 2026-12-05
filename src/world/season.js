@@ -1,6 +1,6 @@
 // The look of the land through the year, whatever the weather: fresh green in spring, full green in summer,
 // straw-yellow in autumn, dry grey-brown grass in a snowless winter, white under snow. Materials tagged
-// userData.season ('ground' | 'leaf' | 'bare' | 'conifer') are recoloured from their original colour and texture:
+// userData.season ('ground' | 'leaf' | 'bare' | 'conifer' | 'summer') are recoloured from their original colour and texture:
 // a green texture can't turn brown by tinting (colour multiplies), so ground textures are repainted per season.
 import * as THREE from 'three';
 
@@ -86,7 +86,7 @@ export function createSeasons(scene) {
   /** weather { kind, temp }, date: recolours only when the season or snow actually changed. */
   function apply(weather, date = new Date()) {
     const month = date.getMonth(), season = seasonOf(month), snow = snowCover(weather, month);
-    const k = `${season}|${snow}`;
+    const k = `${season}|${snow}|${month >= 4 && month <= 8}`;
     if (k === key.v) return;
     key.v = k;
     if (!mats) collect();
@@ -101,6 +101,8 @@ export function createSeasons(scene) {
           if (covered) m.color.copy(SNOW).multiplyScalar(0.8 + 0.2 * snow);
           else m.color.lerp(SNOW, snow * 0.85);
         } else m.color.lerp(SNOW, snow * 0.85);
+      } else if (role === 'summer') {
+        m.visible = month >= 4 && month <= 8; // café terraces and beach furniture: May to September
       } else if (role === 'bare') {
         m.visible = season === 'winter';
         m.color.copy(base).lerp(SNOW, snow * 0.3);

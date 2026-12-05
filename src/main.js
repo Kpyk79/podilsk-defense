@@ -15,6 +15,7 @@ import { buildBillboards } from './city/billboards.js';
 import { buildPlaceSigns } from './city/placeSigns.js';
 import { isFireStation, buildFireStation } from './city/fireStation.js';
 import { buildStadiums, completeTracks } from './city/stadiums.js';
+import { buildBeaches } from './city/beaches.js';
 import { createGame } from './game/game.js';
 import { createHud } from './ui/hud.js';
 import { createPlacement } from './ui/placement.js';
@@ -95,6 +96,7 @@ async function start() {
   buildPlaceSigns(view.scene, data.places ?? [], city, data.roads); // after the landmark models: they get no signs
   buildCathedral(view.scene, city.buildings.find((b) => isCathedral([0, 'cathedral', b.flat])));
   buildStadiums(data, view.scene);
+  buildBeaches(view.scene, data.water);
 
   const labels = createMapLabels({ scene: view.scene, data, camera: view.camera, controls: view.controls });
   await step(82, 'Виводимо людей на вулиці…');

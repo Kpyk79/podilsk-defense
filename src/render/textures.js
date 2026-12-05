@@ -485,3 +485,14 @@ export function softDot() {
   ctx.fillRect(0, 0, 64, 64);
   return tex(c, { repeat: false });
 }
+
+/** Beach sand: warm beige with grain, darker damp patches and footprints. */
+export function sand() {
+  const [c, ctx] = base(256, 256, '#d9c49a');
+  grain(ctx, 256, 256, { blots: 220, size: 18, palette: ['#cbb184', '#e6d3ad', '#bfa77c', '#efe0c0'], grainAmt: 26 });
+  for (let i = 0; i < 60; i++) { // footprints
+    ctx.fillStyle = 'rgba(120,95,60,0.12)';
+    ctx.beginPath(); ctx.ellipse(rnd() * 256, rnd() * 256, 2.5, 5, rnd() * 3, 0, Math.PI * 2); ctx.fill();
+  }
+  return tex(c);
+}
