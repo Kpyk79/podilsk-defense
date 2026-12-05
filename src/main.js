@@ -17,6 +17,7 @@ import { isFireStation, buildFireStation } from './city/fireStation.js';
 import { buildStadiums, completeTracks } from './city/stadiums.js';
 import { buildBeaches } from './city/beaches.js';
 import { buildNewYear } from './city/newYear.js';
+import { buildBusStops } from './city/busStops.js';
 import { createGame } from './game/game.js';
 import { createHud } from './ui/hud.js';
 import { createPlacement } from './ui/placement.js';
@@ -115,6 +116,7 @@ async function start() {
   ]);
   const lights = createStreetLights({ scene: view.scene, roads: data.roads, city });
   const newYear = buildNewYear(view.scene, lights.spots);
+  const busStops = buildBusStops(view.scene, data.roads).map(({ x, z }) => ({ type: 'stop', x, z })); // the town's real stops
   await step(90, 'Розгортаємо ППО…');
   const audio = createAudio(view.camera);
   const effects = createEffects(view.scene, view.camera, view.renderer, audio);
@@ -137,7 +139,7 @@ async function start() {
   createMapEditor({ pois, hud, placement });
   pois.onChange((list) => {
     emergency.setBases(list);
-    traffic.setHotspots(list.filter((p) => p.type === 'shop' || p.type === 'stop'));
+    traffic.setHotspots([...list.filter((p) => p.type === 'shop' || p.type === 'stop'), ...busStops]);
   });
   notify = (t) => hud.log(t);
 
