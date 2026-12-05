@@ -70,17 +70,17 @@ async function start() {
   await step(5, 'Завантаження карти…');
   const [raw] = await Promise.all([loadCity(), loadHeights()]);
   setBridges(raw.bridges, raw.rails); // before anything is laid on the roads
-  const data = { ...raw, roads: footbridgeRoads(raw.roads), buildings: clearRoads(raw.buildings, raw.roads, raw.rails).filter((b) => !isCathedral(b)), greens: withStationSquare(completeTracks(raw.greens)) };
+  const data = { ...raw, roads: footbridgeRoads(raw.roads), buildings: clearRoads(raw.buildings, raw.roads, raw.rails), greens: withStationSquare(completeTracks(raw.greens)) };
   const view = createRenderer(document.getElementById('app'));
   await step(25, 'Будуємо вулиці…');
   const terrain = buildTerrain(data, view.scene);
   await step(45, 'Зводимо будинки…');
-  const city = buildBuildings(data, view.scene);
+  const city = buildBuildings(data, view.scene, { modelled: isCathedral });
   await step(70, 'Садимо дерева…');
   buildTrees(data, city, view.scene);
   buildParks(data, view.scene);
   buildStationSquare(view.scene, city);
-  buildCathedral(view.scene);
+  buildCathedral(view.scene, city.buildings.find((b) => isCathedral([0, 'cathedral', b.flat])));
   buildStadiums(data, view.scene);
 
   const labels = createMapLabels({ scene: view.scene, data, camera: view.camera, controls: view.controls });

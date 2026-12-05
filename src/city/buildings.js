@@ -93,7 +93,8 @@ function gableRoof(roofB, wallB, flat, h, roofColor, wallColor, wallUV) {
   return rise;
 }
 
-export function buildBuildings(data, scene) {
+/** modelled(building): true for buildings drawn by their own model; they stay in the game but get no box here. */
+export function buildBuildings(data, scene, { modelled = () => false } = {}) {
   const rnd = mulberry32(99);
   const tiles = new Map(); // tile key → buckets, so each streaming tile gets its own meshes
   const bucketsAt = (key) => {
@@ -116,7 +117,8 @@ export function buildBuildings(data, scene) {
     const mark = (key, fn) => { const s = B[key].count; fn(); ranges.push({ tile, key, start: s, count: B[key].count - s }); };
     let roofTop = h;
 
-    if (isApt) {
+    const own = modelled([h, type, flat]);
+    if (own) { /* drawn by its model, which follows damage through onRedraw */ } else if (isApt) {
       mark('apt', () => walls(B.apt, flat, h, wallColor, 12, (y) => y / 12.4));
       mark('flat', () => flatRoof(B.flat, flat, h, ((g) => (station ? new THREE.Color('#a4483a') : g))(new THREE.Color().setScalar(0.85 + rnd() * 0.3))));
     } else {
@@ -218,6 +220,7 @@ export function buildBuildings(data, scene) {
       meshes[key].geometry.attributes.position.needsUpdate = true;
       meshes[key].geometry.attributes.color.needsUpdate = true;
     }
+    b.onRedraw?.(char, squash); // buildings with their own model (the cathedral)
   }
 
   return { buildings, meshes, near, redraw };

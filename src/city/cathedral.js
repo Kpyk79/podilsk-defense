@@ -1,6 +1,6 @@
 // St Nicholas cathedral on Soborna street, modelled after photos: a red-brick church under a big golden onion
 // dome with four small ones, a tall brick bell tower by the street and the older white church with silver domes.
-// It replaces the plain OSM footprint (see isCathedral). Local frame: x along the street, -z away from it.
+// It is drawn instead of the plain OSM box (see isCathedral) and chars and collapses with that building's damage. Local frame: x along the street, -z away from it.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pointInPolygon } from '../lib/geo.js';
@@ -42,7 +42,7 @@ function onion(r, h) {
   ]);
 }
 
-export function buildCathedral(scene) {
+export function buildCathedral(scene, building) {
   const brickTex = brickTexture();
   const brick = (w, h) => { // brick walls with one arched window every ~6 m
     const t = brickTex.clone();
@@ -97,5 +97,16 @@ export function buildCathedral(scene) {
   add(onion(3, 5.2), gold, 68, 36.4, -10);
 
   scene.add(group);
+  if (building) {
+    // the game draws damage as charring and collapse as squashing (buildings.js redraw): do the same to the model
+    const mats = [...new Set(group.children.map((m) => m.material))];
+    const base = mats.map((m) => m.color.clone());
+    const CHAR = new THREE.Color('#2a2622');
+    building.onRedraw = (char, squash) => {
+      mats.forEach((m, i) => m.color.lerpColors(base[i], CHAR, char));
+      group.scale.y = squash;
+      group.position.y = building.base + (y0 - building.base) * squash;
+    };
+  }
   return group;
 }
