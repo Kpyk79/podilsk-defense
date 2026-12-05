@@ -109,7 +109,7 @@ async function start() {
   const departures = yards.departures(carGraph);
   traffic.setVenues(data.places ?? []); // people run errands: shops, cafés, banks, offices, the station
   const lights = createStreetLights({ scene: view.scene, roads: data.roads, city });
-  const newYear = buildNewYear(view.scene, lights.spots, data.roads, (x, z) => city.near(x, z, 45).length >= 2);
+  const newYear = buildNewYear(view.scene, lights.spots);
   await step(90, 'Розгортаємо ППО…');
   const audio = createAudio(view.camera);
   const effects = createEffects(view.scene, view.camera, view.renderer, audio);

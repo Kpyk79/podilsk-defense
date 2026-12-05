@@ -23,7 +23,8 @@ export function lampSpots(roads, hasHouses, max) {
       for (let s = carry; s < len; s += SPACING) {
         const off = (width / 2 + 1.2) * side;
         const x = x0 + ux * s - uz * off, z = z0 + uz * s + ux * off;
-        if (hasHouses(x, z)) spots.push({ x, z, yaw: Math.atan2(uz * side, -ux * side) });
+        // kind, the point across the street and whether a corner is near: for the New Year garlands (newYear.js)
+        if (hasHouses(x, z)) spots.push({ x, z, yaw: Math.atan2(uz * side, -ux * side), kind, ox: x + uz * off * 2, oz: z - ux * off * 2, corner: s < 15 || len - s < 15 });
         side = -side;
       }
       carry = SPACING - ((len - carry) % SPACING);

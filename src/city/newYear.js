@@ -34,28 +34,19 @@ const glowPoints = (pos, colors, map, size) => {
   })));
 };
 
-const MAIN = new Set(['primary', 'secondary', 'tertiary']), SPAN_EVERY = 45, MAX_SPANS = 160;
+const MAIN = new Set(['primary', 'secondary', 'tertiary']), APART = 70;
 
-/** Light strings across main streets: every SPAN_EVERY m where there are houses, kerb to kerb + pavement. */
-export function garlandSpans(roads, hasHouses, max = MAX_SPANS) {
+/** Garlands across main streets, tied to a street lamp at one end, a post across the street at the other.
+ * Not at corners, and never two within APART m of each other. lamps: lampSpots() from streetLights.js. */
+export function garlandSpans(lamps) {
   const spans = [];
-  for (const [kind, width, flat] of roads) {
-    if (!MAIN.has(kind)) continue;
-    let carry = SPAN_EVERY / 2;
-    for (let i = 2; i < flat.length; i += 2) {
-      const x0 = flat[i - 2], z0 = flat[i - 1], dx = flat[i] - x0, dz = flat[i + 1] - z0, len = Math.hypot(dx, dz);
-      if (len < 0.01) continue;
-      const ux = dx / len, uz = dz / len, half = width / 2 + 1.5;
-      for (let s = carry; s < len; s += SPAN_EVERY) {
-        const x = x0 + ux * s, z = z0 + uz * s;
-        if (hasHouses(x, z)) spans.push({ ax: x + uz * half, az: z - ux * half, bx: x - uz * half, bz: z + ux * half });
-      }
-      carry = SPAN_EVERY - ((len - carry) % SPAN_EVERY);
-    }
+  for (const l of lamps) {
+    if (!MAIN.has(l.kind) || l.corner) continue;
+    const mx = (l.x + l.ox) / 2, mz = (l.z + l.oz) / 2;
+    if (spans.some((s) => Math.hypot(s.mx - mx, s.mz - mz) < APART)) continue;
+    spans.push({ ax: l.x, az: l.z, bx: l.ox, bz: l.oz, mx, mz });
   }
-  if (spans.length <= max) return spans;
-  const step = spans.length / max; // thin out evenly, as the lamps do
-  return Array.from({ length: max }, (_, i) => spans[Math.floor(i * step)]);
+  return spans;
 }
 
 /** Sagging strings of warm bulbs with a thin wire, 6.5 m up at the ends. */
@@ -77,16 +68,23 @@ function garlands(scene, spans) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(wire, 3));
   const wires = new THREE.LineSegments(geo, festive(new THREE.LineBasicMaterial({ color: '#2a2a2a' })));
+  // the post across the street from the lamp, as grey as the lamp poles
+  const posts = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.08, 6.8, 6).translate(0, 3.3, 0),
+    festive(new THREE.MeshStandardMaterial({ color: '#5d6266', roughness: 0.6, metalness: 0.6 })), Math.max(1, spans.length));
+  const d = new THREE.Object3D();
+  spans.forEach((s, i) => { d.position.set(s.bx, heightAt(s.bx, s.bz) - 0.1, s.bz); d.updateMatrix(); posts.setMatrixAt(i, d.matrix); });
+  posts.count = spans.length;
+  posts.castShadow = true;
   const g = new THREE.Group();
   g.userData.lod = 2200;
-  for (const o of [bulbs, wires]) { o.frustumCulled = false; g.add(o); }
+  for (const o of [bulbs, wires, posts]) { o.frustumCulled = false; g.add(o); }
   scene.add(g);
   return bulbs;
 }
 
-/** lamps: street-lamp spots [{ x, z, yaw }] from streetLights.js; roads, hasHouses(x, z) for the street garlands. */
-export function buildNewYear(scene, lamps, roads, hasHouses) {
-  const strings = garlands(scene, garlandSpans(roads, hasHouses));
+/** lamps: street-lamp spots from streetLights.js (lampSpots). */
+export function buildNewYear(scene, lamps) {
+  const strings = garlands(scene, garlandSpans(lamps));
   const pos = lamps.flatMap((s) => [s.x + Math.cos(s.yaw) * 0.25, heightAt(s.x, s.z) + 5.4, s.z - Math.sin(s.yaw) * 0.25]);
   const flakes = glowPoints(pos, null, snowflake(), 4);
   flakes.material.color.set('#cfe6ff');
