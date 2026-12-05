@@ -192,7 +192,10 @@ export function createTraffic({ scene, carGraph, walkGraph, buses = null }) {
   const carSide = (c) => (c.w ?? 6) * 0.25;
   const pedSide = (p) => p.side * ((p.w ?? 6) / 2 + 1.2);
 
+  // on the siren, those heading for a shelter run along the street for a few seconds before they are inside
+  const sheltered = (p) => alarm && p.shelterChance < 0.75 && !(p.rush > 0);
   function update(dt, { daylight, alarmOn, hour = 12, view = { x: 0, z: 0 } }) {
+    if (alarmOn !== alarm) for (const p of peds) p.rush = alarmOn && p.shelterChance < 0.75 ? 3 + Math.random() * 12 : 0;
     alarm = alarmOn;
     lastHour = hour;
     density = streetDensity(hour);
@@ -248,7 +251,9 @@ export function createTraffic({ scene, carGraph, walkGraph, buses = null }) {
         p.inside -= dt;
         if (p.inside <= 0 && p.travel) Object.assign(p, spawn(walkGraph, p.base, false), { travel: false });
       } else if (!p.goal && venues.length && Math.random() < dt / 90) startErrand(p);
-      const away = p.dead > 0 || p.inside > 0 || i >= activePeds || (alarm && p.shelterChance < 0.75);
+      const away = p.dead > 0 || p.inside > 0 || i >= activePeds || sheltered(p);
+      if (p.rush > 0) p.rush -= dt;
+      p.speed = p.rush > 0 ? p.base * 3 : p.base;
       if (!away) advance(p, walkGraph.nodes, dt, pedNext);
       placeAgent(p, walkGraph.nodes, pedSide(p), P);
       if (away || Math.abs(P.x - view.x) > PED_VIEW || Math.abs(P.z - view.z) > PED_VIEW) {
@@ -257,7 +262,7 @@ export function createTraffic({ scene, carGraph, walkGraph, buses = null }) {
       }
       const y = roadHeight(P.x, P.z, -Math.sin(P.yaw), -Math.cos(P.yaw)) + ROAD_LIFT;
       p.phase += dt * p.speed * 4.2;
-      const swing = Math.sin(p.phase) * 0.45;
+      const swing = Math.sin(p.phase) * (p.rush > 0 ? 0.8 : 0.45); // a run: longer strides
       dummy.position.set(P.x, y, P.z);
       dummy.rotation.set(0, P.yaw, 0);
       dummy.scale.setScalar(p.size);
@@ -282,7 +287,7 @@ export function createTraffic({ scene, carGraph, walkGraph, buses = null }) {
     let { killed, injured } = buses?.blast(pos, radius, lastHour) ?? { killed: 0, injured: 0 };
     const activePeds = nPeds * density;
     peds.forEach((p, i) => {
-      if (p.dead > 0 || p.inside > 0 || i >= activePeds || (alarm && p.shelterChance < 0.75)) return;
+      if (p.dead > 0 || p.inside > 0 || i >= activePeds || sheltered(p)) return;
       placeAgent(p, walkGraph.nodes, pedSide(p), P);
       const d = Math.hypot(P.x - pos.x, P.z - pos.z);
       if (d < radius * 0.5) { killed++; p.dead = 90; } else if (d < radius * 1.2) { injured++; p.dead = 90; }
