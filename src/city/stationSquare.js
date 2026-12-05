@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pointInPolygon } from '../lib/geo.js';
 import { heightAt } from '../world/height.js';
 import { carVariants, paintedMaterial } from '../render/streetModels.js';
+import { stationFacade } from '../render/textures.js';
 
 const O = [-107, -32], U = [0.41, 0.912], N = [0.912, -0.41];
 const at = (u, n) => [O[0] + U[0] * u + N[0] * n, O[1] + U[1] * u + N[1] * n];
@@ -13,7 +14,7 @@ const rect = (u0, u1, n0, n1) => [at(u0, n0), at(u1, n0), at(u1, n1), at(u0, n1)
 
 export const PLAZA = rect(-36, 36, 2, 57);
 const FIRS = [rect(-33, -11, 24, 50), rect(11, 33, 24, 50)];
-const MONUMENT = at(0, 27), FOUNTAIN = at(0, 41);
+const FOUNTAIN = at(0, 36);
 
 /** Greens with the square added; OSM park patches under it are dropped (the square replaces them). */
 export function withStationSquare(greens) {
@@ -27,8 +28,7 @@ function centroid(flat) {
   return [(x * 2) / flat.length, (z * 2) / flat.length];
 }
 
-const stone = new THREE.MeshStandardMaterial({ color: '#b8b2a6', roughness: 0.85 });
-const bronze = new THREE.MeshStandardMaterial({ color: '#4d4a3c', roughness: 0.45, metalness: 0.6 });
+const granite = new THREE.MeshStandardMaterial({ color: '#a8645a', roughness: 0.35, metalness: 0.1 });
 const water = new THREE.MeshStandardMaterial({ color: '#5d8fa8', roughness: 0.1, metalness: 0.2 });
 const wood = new THREE.MeshStandardMaterial({ color: '#6b4a2e', roughness: 0.8 });
 
@@ -43,32 +43,28 @@ function place(scene, geo, mat, [x, z], rot = yaw) {
   return m;
 }
 
-export function buildStationSquare(scene) {
-  // monument: stepped granite pedestal and a standing bronze figure
+export function buildStationSquare(scene, city) {
+  // the Birzula column standing in a round fountain: red granite basin, stepped platform, pedestal, column, flame
   place(scene, mergeGeometries([
-    new THREE.BoxGeometry(5, 0.5, 5).translate(0, 0.25, 0),
-    new THREE.BoxGeometry(3.6, 0.5, 3.6).translate(0, 0.75, 0),
-    new THREE.BoxGeometry(1.8, 3, 1.8).translate(0, 2.5, 0),
-  ]), stone, MONUMENT);
-  place(scene, mergeGeometries([
-    new THREE.CylinderGeometry(0.45, 0.6, 2.2, 8).translate(0, 5.1, 0), // coat
-    new THREE.CylinderGeometry(0.32, 0.4, 0.9, 8).translate(0, 6.6, 0), // shoulders
-    new THREE.SphereGeometry(0.3, 10, 8).translate(0, 7.3, 0), // head
-    new THREE.CylinderGeometry(0.12, 0.12, 1.1, 6).rotateX(0.5).translate(0.45, 6.3, 0.2), // arm
-  ]), bronze, MONUMENT);
+    new THREE.CylinderGeometry(7, 7.2, 0.8, 40, 1, true).translate(0, 0.4, 0), // basin wall
+    new THREE.TorusGeometry(7, 0.3, 6, 40).rotateX(Math.PI / 2).translate(0, 0.8, 0), // its rim
+    new THREE.BoxGeometry(6, 0.5, 6).translate(0, 0.45, 0), // stepped platform in the water
+    new THREE.BoxGeometry(4.6, 0.5, 4.6).translate(0, 0.95, 0),
+    new THREE.BoxGeometry(2.6, 2.4, 2.6).translate(0, 2.4, 0), // pedestal with the plaques
+    new THREE.BoxGeometry(3, 0.3, 3).translate(0, 3.7, 0),
+    new THREE.CylinderGeometry(0.75, 0.85, 1.6, 16).translate(0, 4.65, 0), // column base
+    new THREE.CylinderGeometry(0.55, 0.7, 6.5, 16).translate(0, 8.7, 0), // shaft
+    new THREE.CylinderGeometry(0.9, 0.6, 0.5, 16).translate(0, 12.2, 0), // capital
+    new THREE.CylinderGeometry(0.35, 0.5, 2.2, 12).translate(0, 13.5, 0),
+    new THREE.ConeGeometry(0.35, 0.6, 12).translate(0, 14.9, 0),
+  ]), granite, FOUNTAIN);
+  place(scene, new THREE.RingGeometry(3.2, 6.9, 40).rotateX(-Math.PI / 2).translate(0, 0.6, 0), water, FOUNTAIN);
+  place(scene, new THREE.ConeGeometry(0.28, 1, 8).translate(0, 15.7, 0), // gilded flame on top
+    new THREE.MeshStandardMaterial({ color: '#d0602a', emissive: '#6a2008', roughness: 0.4, metalness: 0.5 }), FOUNTAIN);
+  const plaque = new THREE.MeshStandardMaterial({ color: '#3a3a36', roughness: 0.5, metalness: 0.4 });
+  for (let k = 0; k < 4; k++) place(scene, new THREE.PlaneGeometry(1.8, 1.2).translate(0, 2.4, 1.31), plaque, FOUNTAIN, yaw + (k * Math.PI) / 2);
 
-  // fountain: round stone basin, water, a two-tier bowl in the middle
-  place(scene, mergeGeometries([
-    new THREE.CylinderGeometry(5, 5.2, 0.6, 32, 1, true).translate(0, 0.3, 0),
-    new THREE.TorusGeometry(5, 0.22, 6, 32).rotateX(Math.PI / 2).translate(0, 0.6, 0),
-    new THREE.CylinderGeometry(0.35, 0.5, 1.6, 10).translate(0, 1, 0),
-    new THREE.CylinderGeometry(1.6, 0.4, 0.4, 16).translate(0, 1.9, 0),
-    new THREE.CylinderGeometry(0.15, 0.2, 0.8, 8).translate(0, 2.4, 0),
-    new THREE.CylinderGeometry(0.7, 0.2, 0.25, 12).translate(0, 2.85, 0),
-  ]), stone, FOUNTAIN);
-  place(scene, new THREE.CircleGeometry(4.9, 32).rotateX(-Math.PI / 2).translate(0, 0.45, 0), water, FOUNTAIN);
-  place(scene, new THREE.CylinderGeometry(0.25, 0.9, 1.6, 10, 1, true).translate(0, 3.6, 0), // water jet
-    new THREE.MeshStandardMaterial({ color: '#d8eef8', transparent: true, opacity: 0.55, roughness: 0.1 }), FOUNTAIN);
+  stationFront(scene, city);
 
   // benches in a ring around the fountain, facing it
   const bench = mergeGeometries([
@@ -79,7 +75,7 @@ export function buildStationSquare(scene) {
   ]);
   for (let k = 0; k < 8; k++) {
     const a = (k / 8) * Math.PI * 2 + Math.PI / 8;
-    place(scene, bench, wood, [FOUNTAIN[0] + Math.cos(a) * 8, FOUNTAIN[1] + Math.sin(a) * 8], Math.atan2(Math.cos(a), Math.sin(a))); // backs outwards, seats facing the fountain
+    place(scene, bench, wood, [FOUNTAIN[0] + Math.cos(a) * 10, FOUNTAIN[1] + Math.sin(a) * 10], Math.atan2(Math.cos(a), Math.sin(a))); // backs outwards, seats facing the fountain
   }
 
   // parked cars along the avenue edge, nose to the square, gap opposite the monument
@@ -104,4 +100,32 @@ export function buildStationSquare(scene) {
     mesh.castShadow = true;
     scene.add(mesh);
   });
+}
+
+/** Station front: the painted facade over its long wall facing the square, a pediment over the portico and two gables. */
+function stationFront(scene, city) {
+  const st = city.buildings.find((b) => pointInPolygon(-110, -30, b.flat));
+  if (!st) return;
+  const A = [-122, -66.8], B = [-91.9, 1.8], len = Math.hypot(B[0] - A[0], B[1] - A[1]), h = st.h;
+  const rot = Math.atan2(N[0], N[1]);
+  const mid = [(A[0] + B[0]) / 2 + N[0] * 0.12, (A[1] + B[1]) / 2 + N[1] * 0.12];
+  const front = new THREE.Mesh(new THREE.PlaneGeometry(len, h).translate(0, h / 2, 0), new THREE.MeshStandardMaterial({ map: stationFacade(), roughness: 0.85 }));
+  front.position.set(mid[0], st.base, mid[1]);
+  front.rotation.y = rot;
+  front.receiveShadow = true;
+  scene.add(front);
+  // triangular gables standing on the cornice: a big one over the portico, small dormers either side
+  const gable = (w, gh, depth) => {
+    const sh = new THREE.Shape([new THREE.Vector2(-w / 2, 0), new THREE.Vector2(w / 2, 0), new THREE.Vector2(0, gh)]);
+    return new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false }).translate(0, 0, -depth);
+  };
+  const wall = new THREE.MeshStandardMaterial({ color: '#e3c98a', roughness: 0.85 });
+  const roof = new THREE.MeshStandardMaterial({ color: '#a4483a', roughness: 0.8 });
+  for (const [u, w, gh, mat] of [[0, 12, 2.6, wall], [-25, 4, 1.8, roof], [25, 4, 1.8, roof]]) {
+    const m = new THREE.Mesh(gable(w, gh, 4), mat);
+    m.position.set(mid[0] + U[0] * u, st.base + h, mid[1] + U[1] * u);
+    m.rotation.y = rot;
+    m.castShadow = true;
+    scene.add(m);
+  }
 }

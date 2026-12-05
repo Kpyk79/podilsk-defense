@@ -78,7 +78,7 @@ async function start() {
   await step(70, 'Садимо дерева…');
   buildTrees(data, city, view.scene);
   buildParks(data, view.scene);
-  buildStationSquare(view.scene);
+  buildStationSquare(view.scene, city);
   buildStadiums(data, view.scene);
 
   const labels = createMapLabels({ scene: view.scene, data, camera: view.camera, controls: view.controls });

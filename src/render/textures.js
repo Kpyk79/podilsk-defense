@@ -207,6 +207,53 @@ export function paving() {
   return tex(c);
 }
 
+/** Square paving: beige and terracotta pavers laid in a diamond pattern (one canvas tile ≈ 8 m). */
+export function plazaTiles() {
+  const W = 256, D = W / 8; // 8 diamonds across
+  const [c, ctx] = base(W, W, '#d9c3a0');
+  const colors = ['#e2cda8', '#cfb18a', '#b98a68', '#d6bf98'];
+  for (let i = -1; i <= 8; i++) for (let j = -1; j <= 8; j++) {
+    const x = i * D + ((j & 1) * D) / 2, y = (j * D) / 2;
+    ctx.fillStyle = colors[(((i + j * 3) % 4) + 4) % 4];
+    ctx.beginPath();
+    ctx.moveTo(x, y - D / 2); ctx.lineTo(x + D / 2, y); ctx.lineTo(x, y + D / 2); ctx.lineTo(x - D / 2, y);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(90,70,50,0.35)'; ctx.lineWidth = 1; ctx.stroke();
+  }
+  grain(ctx, W, W, { blots: 60, size: 14, palette: ['#c9b08a', '#e6d4b4'], grainAmt: 10 });
+  return tex(c);
+}
+
+/** Podilsk station facade (≈75 × 7.2 m): ochre walls, white trims, two floors of windows, central portico. */
+export function stationFacade() {
+  const W = 2048, H = 200, m = W / 75; // px per metre
+  const [c, ctx] = base(W, H, '#e3c98a');
+  grain(ctx, W, H, { blots: 300, size: 20, palette: ['#d9bf80', '#ead39a'], grainAmt: 8 });
+  ctx.fillStyle = '#f4efe4';
+  ctx.fillRect(0, 0, W, 14); ctx.fillRect(0, 96, W, 6); // cornice, floor band
+  ctx.fillStyle = '#9a9286'; ctx.fillRect(0, H - 14, W, 14); // plinth
+  const cx = W / 2, porch = 9 * m;
+  for (let x = 1.6 * m; x < W - m; x += 3.4 * m) {
+    if (Math.abs(x + 0.6 * m - cx) < porch / 2 + m) continue;
+    for (const y of [28, 118]) { // white trim, then the window
+      ctx.fillStyle = '#f4efe4'; ctx.fillRect(x - 5, y - 8, 1.2 * m + 10, 58);
+      ctx.fillRect(x - 9, y - 14, 1.2 * m + 18, 7); // sandrik over the window
+      drawWindow(ctx, x, y, 1.2 * m, 44, '#f4efe4');
+    }
+  }
+  // portico: pilasters, door, arched window, the sign
+  ctx.fillStyle = '#efe6d2'; ctx.fillRect(cx - porch / 2, 14, porch, H - 28);
+  ctx.fillStyle = '#f8f4ea';
+  for (const dx of [-porch / 2, porch / 2 - 18]) ctx.fillRect(cx + dx, 14, 18, H - 28);
+  drawWindow(ctx, cx - 1.1 * m, 120, 2.2 * m, 62, '#f4efe4'); // glazed doors
+  ctx.fillStyle = '#4d6b84';
+  ctx.beginPath(); ctx.arc(cx, 52, 1.3 * m, Math.PI, 0); ctx.fill();
+  ctx.fillRect(cx - 1.3 * m, 52, 2.6 * m, 34);
+  ctx.fillStyle = '#c0392b'; ctx.font = 'bold 22px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('ВОКЗАЛ', cx, 12);
+  return tex(c, { repeat: false });
+}
+
 /** Sidewalk: grey concrete tiles with a curb stone on each edge (u across ~2.2 m, v 8 m along). */
 export function sidewalk() {
   const W = 128, H = 256;
