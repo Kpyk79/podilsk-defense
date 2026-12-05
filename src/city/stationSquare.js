@@ -103,8 +103,8 @@ export function buildStationSquare(scene, city) {
 }
 
 /** Facade with a night glow: environment.js drives emissiveIntensity of every material with an emissiveMap. */
-function facadeMaterial() {
-  const { map, emissive } = stationFacade();
+function facadeMaterial(sign, len) {
+  const { map, emissive } = stationFacade(sign, len);
   return new THREE.MeshStandardMaterial({ map, emissiveMap: emissive, emissive: '#ffffff', emissiveIntensity: 0.5, roughness: 0.85 });
 }
 
@@ -115,11 +115,16 @@ function stationFront(scene, city) {
   const A = [-122, -66.8], B = [-91.9, 1.8], len = Math.hypot(B[0] - A[0], B[1] - A[1]), h = st.h;
   const rot = Math.atan2(N[0], N[1]);
   const mid = [(A[0] + B[0]) / 2 + N[0] * 0.12, (A[1] + B[1]) / 2 + N[1] * 0.12];
-  const front = new THREE.Mesh(new THREE.PlaneGeometry(len, h).translate(0, h / 2, 0), facadeMaterial());
-  front.position.set(mid[0], st.base, mid[1]);
-  front.rotation.y = rot;
-  front.receiveShadow = true;
-  scene.add(front);
+  const wallPlane = (a, b, dir, sign) => { // painted wall over edge a→b, facing dir (±1 along N)
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(l, h).translate(0, h / 2, 0), facadeMaterial(sign, l));
+    p.position.set((a[0] + b[0]) / 2 + N[0] * 0.12 * dir, st.base, (a[1] + b[1]) / 2 + N[1] * 0.12 * dir);
+    p.rotation.y = Math.atan2(N[0] * dir, N[1] * dir);
+    p.receiveShadow = true;
+    scene.add(p);
+  };
+  wallPlane(A, B, 1, 'ВОКЗАЛ');
+  wallPlane([-132.3, -40.9], [-116.3, -3.7], -1, 'ПОДІЛЬСЬК'); // platform side, facing the tracks
   // triangular gables standing on the cornice: a big one over the portico, small dormers either side
   const gable = (w, gh, depth) => {
     const sh = new THREE.Shape([new THREE.Vector2(-w / 2, 0), new THREE.Vector2(w / 2, 0), new THREE.Vector2(0, gh)]);
@@ -127,6 +132,12 @@ function stationFront(scene, city) {
   };
   const wall = new THREE.MeshStandardMaterial({ color: '#e3c98a', roughness: 0.85 });
   const roof = new THREE.MeshStandardMaterial({ color: '#a4483a', roughness: 0.8 });
+  const back = new THREE.Mesh(gable(9, 2.2, 3), wall); // gable over the platform side's arched window
+  const bm = [(-132.3 - 116.3) / 2 - N[0] * 0.12, (-40.9 - 3.7) / 2 - N[1] * 0.12];
+  back.position.set(bm[0], st.base + h, bm[1]);
+  back.rotation.y = Math.atan2(-N[0], -N[1]);
+  back.castShadow = true;
+  scene.add(back);
   for (const [u, w, gh, mat] of [[0, 12, 2.6, wall], [-25, 4, 1.8, roof], [25, 4, 1.8, roof]]) {
     const m = new THREE.Mesh(gable(w, gh, 4), mat);
     m.position.set(mid[0] + U[0] * u, st.base + h, mid[1] + U[1] * u);

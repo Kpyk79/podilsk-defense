@@ -225,11 +225,11 @@ export function plazaTiles() {
 }
 
 /**
- * Podilsk station facade (≈75 × 7.2 m): ochre walls, white trims, two floors of windows, central portico.
- * Returns { map, emissive }: at night the «ВОКЗАЛ» sign and the roofline lights glow, windows are warmly lit.
+ * Podilsk station facade (len × 7.2 m; the front is 75 m): ochre walls, white trims, two floors of windows, central portico.
+ * Returns { map, emissive }: at night the sign and the roofline lights glow, windows are warmly lit.
  */
-export function stationFacade() {
-  const W = 2048, H = 200, m = W / 75; // px per metre
+export function stationFacade(sign = 'ВОКЗАЛ', len = 75) {
+  const W = Math.round(len * 27.3), H = 200, m = W / len; // px per metre
   const [c, ctx] = base(W, H, '#e3c98a');
   const [e, ex] = base(W, H, '#000000');
   grain(ctx, W, H, { blots: 300, size: 20, palette: ['#d9bf80', '#ead39a'], grainAmt: 8 });
@@ -262,7 +262,7 @@ export function stationFacade() {
   ex.fillRect(cx - 1.3 * m, 66, 2.6 * m, 26);
   for (const [g, color] of [[ctx, '#c0392b'], [ex, '#fff4d8']]) {
     g.fillStyle = color; g.font = 'bold 19px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('ВОКЗАЛ', cx, 22);
+    g.fillText(sign, cx, 22);
   }
   return { map: tex(c, { repeat: false }), emissive: tex(e, { repeat: false }) };
 }
