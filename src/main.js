@@ -73,6 +73,7 @@ async function loadHeights() {
 }
 
 async function start() {
+  document.body.classList.toggle('lite', QUALITY.lite); // no frosted glass on weak devices
   await step(5, 'Завантаження карти…');
   const [raw] = await Promise.all([loadCity(), loadHeights()]);
   setBridges(raw.bridges, raw.rails); // before anything is laid on the roads

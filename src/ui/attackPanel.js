@@ -3,6 +3,7 @@
 import { heightAt } from '../world/height.js';
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
+import { ICON } from './icons.js';
 
 const COMPASS = ['Пн', 'Пн-Сх', 'Сх', 'Пд-Сх', 'Пд', 'Пд-Зх', 'Зх', 'Пн-Зх'];
 export const compass = (deg) => COMPASS[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
@@ -32,7 +33,7 @@ export function createAttackPanel({ game, hud, scene, placement }) {
 
   const btn = document.createElement('button');
   btn.className = 'btn panel side-btn';
-  btn.innerHTML = '🚀<span class="t">Атака</span>';
+  btn.innerHTML = `${ICON.rocket}<span class="t">Атака</span>`;
   btn.title = 'Керування атакою: склад, напрямок, цілі';
   hud.actions.prepend(btn);
 
@@ -40,7 +41,7 @@ export function createAttackPanel({ game, hud, scene, placement }) {
   panel.className = 'attack panel side';
   panel.hidden = true;
   panel.innerHTML = `
-    <div class="row head"><b>Керування атакою</b><button class="x" aria-label="Закрити">✕</button></div>
+    <div class="row head"><b>Керування атакою</b><button class="x" aria-label="Закрити">${ICON.x}</button></div>
     <div class="seg"><button data-mode="auto">Автоматична</button><button data-mode="manual">Ручна</button></div>
     <div class="auto-info"></div>
     <div class="manual">
@@ -88,7 +89,7 @@ export function createAttackPanel({ game, hud, scene, placement }) {
   const markBtn = document.createElement('button');
   markBtn.className = 'btn panel side-btn';
   markBtn.title = 'Позначити цілі на карті';
-  markBtn.innerHTML = '🎯<span class="t">Цілі</span>';
+  markBtn.innerHTML = `${ICON.target}<span class="t">Цілі</span>`;
   markBtn.addEventListener('click', togglePicking);
   hud.actions.prepend(markBtn);
 

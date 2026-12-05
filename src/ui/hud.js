@@ -1,6 +1,7 @@
 // HTML overlay: stats, build cards, wave controls, toasts, game-over dialog.
 import { CONFIG } from '../config.js';
 import { compass } from './attackPanel.js';
+import { ICON } from './icons.js';
 
 const el = (tag, cls, html = '') => {
   const e = document.createElement(tag);
@@ -26,7 +27,7 @@ export function createHud(game, { onSelect, audio, getPlan = () => undefined }) 
   const fill = stats.querySelector('.fill');
 
   const HINT_KEY = 'podilsk-hint-closed';
-  const hint = el('div', 'hint panel', '<button class="x" aria-label="Закрити підказку">✕</button>Перетягуй карту, щоб рухатись. Колесо або щипок — масштаб. Права кнопка або два пальці — поворот. Обери ППО/РЕБ і торкнись карти. Торкнись дрона чи техніки — стежити й бачити телеметрію.<br><small>Карта © учасники OpenStreetMap, будівлі © Microsoft (ODbL)</small>');
+  const hint = el('div', 'hint panel', `<button class="x" aria-label="Закрити підказку">${ICON.x}</button>Перетягуй карту, щоб рухатись. Колесо або щипок — масштаб. Права кнопка або два пальці — поворот. Обери ППО/РЕБ і торкнись карти. Торкнись дрона чи техніки — стежити й бачити телеметрію.<br><small>Карта © учасники OpenStreetMap, будівлі © Microsoft (ODbL)</small>`);
   if (localStorage.getItem(HINT_KEY) !== '1') root.appendChild(hint);
   hint.querySelector('.x').addEventListener('click', () => { hint.remove(); localStorage.setItem(HINT_KEY, '1'); });
 
@@ -103,9 +104,9 @@ export function createHud(game, { onSelect, audio, getPlan = () => undefined }) 
     fill.style.background = safe > 75 ? 'var(--ok)' : safe > 55 ? 'var(--accent)' : 'var(--danger)';
     for (const [k, c] of Object.entries(cards)) c.classList.toggle('poor', s.money < CONFIG.defenses[k].cost);
     waveBtn.disabled = s.waveActive || s.gameOver;
-    waveBtn.innerHTML = s.waveActive ? '🚨<span class="t">Тривога…</span>' : `▶<span class="t">${s.attackMode === 'manual' ? 'Атака' : 'Хвиля'} ${s.wave + 1}</span>`;
+    waveBtn.innerHTML = s.waveActive ? `${ICON.alert}<span class="t">Тривога…</span>` : `${ICON.play}<span class="t">${s.attackMode === 'manual' ? 'Атака' : 'Хвиля'} ${s.wave + 1}</span>`;
     waveBtn.title = s.waveActive ? 'Повітряна тривога' : s.attackMode === 'manual' ? 'Запустити заплановану атаку' : 'Почати наступну хвилю';
-    speedBtn.innerHTML = `⏩<span class="t">×${s.speed}</span>`;
+    speedBtn.innerHTML = `${ICON.ff}<span class="t">×${s.speed}</span>`;
     if (event === 'waveStart') toast(`Хвиля ${s.wave}: ${Object.entries(CONFIG.drones).filter(([k]) => s.lastPlan[k]).map(([k, d]) => `${s.lastPlan[k]} ${d.short}`).join(', ')}; захід з ${compass(s.lastPlan.direction)}`, 3500);
     if (event?.type === 'casualties') log(`Влучання в місті: ${event.killed ? `загинуло ${event.killed}, ` : ''}поранено ${event.injured}`);
     if (event?.type === 'sold') toast(event.refund ? `Засіб продано: +${fmt(event.refund)}` : 'Уламки прибрано');

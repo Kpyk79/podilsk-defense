@@ -1,5 +1,6 @@
 // Save / continue: one slot in localStorage. Saved by the button and after every wave;
 // on start the player chooses to continue or begin anew.
+import { ICON } from './icons.js';
 export const SAVE_KEY = 'podilsk-save';
 
 export function createSaveGame({ game, hud }) {
@@ -17,7 +18,7 @@ export function createSaveGame({ game, hud }) {
 
   const btn = document.createElement('button');
   btn.className = 'btn panel side-btn';
-  btn.innerHTML = '💾<span class="t">Зберегти</span>';
+  btn.innerHTML = `${ICON.save}<span class="t">Зберегти</span>`;
   btn.title = 'Зберегти гру (між хвилями)';
   btn.addEventListener('click', () => {
     if (game.state.waveActive) return hud.toast('Зберегти можна після відбою тривоги');

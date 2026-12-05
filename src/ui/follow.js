@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { compass } from './attackPanel.js';
 import { CONFIG } from '../config.js';
+import { ICON } from './icons.js';
 
 const STATE = { cruise: 'Крейсерський політ', dive: 'Атака (пікірування)', falling: 'Падіння' };
 
@@ -11,7 +12,7 @@ export function createFollow({ camera, controls, game, hud, setFreeTarget = () =
   const panel = document.createElement('div');
   panel.className = 'telemetry panel';
   panel.hidden = true;
-  panel.innerHTML = `<div class="row head"><b data-title></b><button class="small more-btn" aria-expanded="false"></button><button class="x" aria-label="Перестати стежити">✕</button></div>
+  panel.innerHTML = `<div class="row head"><b data-title></b><button class="small more-btn" aria-expanded="false"></button><button class="x" aria-label="Перестати стежити">${ICON.x}</button></div>
     <div class="row unit-actions" hidden><button class="small" data-act="move">Перемістити</button><button class="small danger" data-act="sell"></button></div><dl></dl>`;
   hud.root.appendChild(panel);
   const title = panel.querySelector('[data-title]');

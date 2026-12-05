@@ -1,10 +1,11 @@
 // Map editor: mark hospitals, fire/police stations, shops and transit stops by tapping the map.
 import { POI_TYPES } from '../game/poi.js';
+import { ICON } from './icons.js';
 
 export function createMapEditor({ pois, hud, placement }) {
   const btn = document.createElement('button');
   btn.className = 'btn panel side-btn';
-  btn.innerHTML = '🗺<span class="t">Редактор</span>';
+  btn.innerHTML = `${ICON.map}<span class="t">Редактор</span>`;
   btn.title = 'Позначити лікарні, пожежні, поліцію, магазини, зупинки';
   hud.actions.prepend(btn);
 
@@ -12,7 +13,7 @@ export function createMapEditor({ pois, hud, placement }) {
   panel.className = 'mapedit panel side';
   panel.hidden = true;
   panel.innerHTML = `
-    <div class="row head"><b>Редактор карти</b><button class="x" aria-label="Закрити">✕</button></div>
+    <div class="row head"><b>Редактор карти</b><button class="x" aria-label="Закрити">${ICON.x}</button></div>
     <div class="muted">Обери тип і торкнись карти. Служби виїжджають з найближчої позначеної бази.</div>
     <div class="kinds">${Object.entries(POI_TYPES).map(([k, t]) => `<button class="small" data-t="${k}" title="${t.hint}">${t.icon} ${t.name} <em data-n="${k}"></em></button>`).join('')}
       <button class="small danger" data-t="erase">✖ Стерти</button></div>
