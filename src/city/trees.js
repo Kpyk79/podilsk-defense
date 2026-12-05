@@ -6,8 +6,8 @@ import { heightAt } from '../world/height.js';
 import { roadDepth } from './roadClear.js';
 import { tileKey } from '../render/streaming.js';
 
-const DENSITY = { treerow: 1 / 28, forest: 1 / 45, park: 1 / 55, cemetery: 1 / 90, orchard: 1 / 70, scrub: 1 / 200 };
-const TOWN = new Set(['park', 'cemetery', 'treerow']); // in-town greens always get full density, outside the shared budget
+const DENSITY = { firs: 1 / 34, treerow: 1 / 28, forest: 1 / 45, park: 1 / 55, cemetery: 1 / 90, orchard: 1 / 70, scrub: 1 / 200 };
+const TOWN = new Set(['park', 'cemetery', 'treerow', 'firs']); // in-town greens always get full density, outside the shared budget
 
 export function buildTrees(data, city, scene) {
   const rnd = mulberry32(7);
@@ -44,7 +44,7 @@ export function buildTrees(data, city, scene) {
       if (!pointInPolygon(x, z, flat)) continue;
       // keep alleys and roads clear, and no trees inside buildings
       if (inTown && (onRoad(x, z) > -2 || city.near(x, z, 4).some((o) => pointInPolygon(x, z, o.flat)))) continue;
-      spots.push([x, z, 1 + rnd() * 0.7, kind === 'forest' && rnd() < 0.45]);
+      spots.push([x, z, 1 + rnd() * 0.7, kind === 'firs' || (kind === 'forest' && rnd() < 0.45)]);
       i++;
     }
   }

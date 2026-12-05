@@ -109,14 +109,16 @@ export function buildBuildings(data, scene) {
     const [cx, cz] = centroid(flat);
     const tile = tileKey(cx, cz), B = bucketsAt(tile);
     const pick = (arr) => new THREE.Color(arr[Math.floor(rnd() * arr.length)]);
-    const wallColor = pick(isApt ? APT_WALLS : HOUSE_WALLS);
+    const station = type === 'train_station'; // the Podilsk station: ochre classical facade, red roof
+    const picked = pick(isApt ? APT_WALLS : HOUSE_WALLS); // always drawn, so other buildings keep their colours
+    const wallColor = station ? new THREE.Color('#e6cf8a') : picked;
     const ranges = [];
     const mark = (key, fn) => { const s = B[key].count; fn(); ranges.push({ tile, key, start: s, count: B[key].count - s }); };
     let roofTop = h;
 
     if (isApt) {
       mark('apt', () => walls(B.apt, flat, h, wallColor, 12, (y) => y / 12.4));
-      mark('flat', () => flatRoof(B.flat, flat, h, new THREE.Color().setScalar(0.85 + rnd() * 0.3)));
+      mark('flat', () => flatRoof(B.flat, flat, h, ((g) => (station ? new THREE.Color('#a4483a') : g))(new THREE.Color().setScalar(0.85 + rnd() * 0.3))));
     } else {
       const wallUV = (y) => Math.min(y / h, 1) * 0.86 + (y > h ? (y - h) / h : 0);
       mark('house', () => walls(B.house, flat, h, wallColor, 8, wallUV));

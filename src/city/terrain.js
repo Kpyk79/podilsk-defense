@@ -41,7 +41,7 @@ const GREEN_STYLE = {
   forest: ['forest', '#ffffff', 40], scrub: ['meadow', '#d8d8b0', 30], grass: ['grass', '#ffffff', 25],
   park: ['grass', '#c8f0a8', 25], pitch: ['pitch', '#a8b496', 40], farm: ['farm', '#ffffff', 30],
   orchard: ['meadow', '#e0f0c0', 25], cemetery: ['forest', '#c8c8b8', 25], yard: ['meadow', '#ffffff', 25],
-  industrial: ['concrete', '#ffffff', 30],
+  industrial: ['concrete', '#ffffff', 30], plaza: ['paving', '#f2ece0', 8], firs: ['grass', '#c8eaa8', 25],
   stadium: ['grass', '#d0e8b8', 25], infield: ['pitch', '#c8d4b8', 40], track: ['track', '#ffffff', 20], court: ['court', '#ffffff', 20],
 };
 // sports surfaces overlap each other (pitch on a track inside a stadium): stack them, still below the roads
@@ -160,11 +160,11 @@ export function buildTerrain(data, scene) {
     byKind.get(kind).push(flat);
   }
   const texCache = {};
-  const order = ['farm', 'industrial', 'yard', 'grass', 'orchard', 'scrub', 'park', 'cemetery', 'stadium', 'track', 'infield', 'pitch', 'court', 'forest'];
+  const order = ['farm', 'industrial', 'yard', 'grass', 'orchard', 'scrub', 'park', 'plaza', 'firs', 'cemetery', 'stadium', 'track', 'infield', 'pitch', 'court', 'forest'];
   for (const kind of order) {
     if (!byKind.has(kind)) continue;
     const [texName, tint, scale] = GREEN_STYLE[kind];
-    texCache[texName] ??= T.ground(texName);
+    texCache[texName] ??= texName === 'paving' ? T.paving() : T.ground(texName);
     flatMesh(scene, polygonGeometry(byKind.get(kind), scale, SPORT_LIFT[kind] ?? 0.12),
       new THREE.MeshStandardMaterial({ map: texCache[texName], color: tint, roughness: 1, ...decal(1 + order.indexOf(kind) * 0.1) }));
   }
