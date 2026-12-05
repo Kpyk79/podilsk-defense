@@ -16,6 +16,10 @@ const SENSOR = {
   ir: 'Теплове наведення', fpv: 'Камера оператора', none: 'Глушить сигнал',
 };
 const catOf = (spec) => CATS.find((c) => c.kind === spec.kind) ?? CATS[0];
+/** Shared with the unit card (follow.js): the weapon's icon tile and its 'good against' tags. */
+export const picHtml = (spec) => `<div class="pic"${spec.color ? ` style="color:${spec.color}"` : ''}>${catOf(spec).icon}</div>`;
+export const vsHtml = (spec) => `<div class="vs">${(spec.vs ?? []).map((t) => `<span>${t}</span>`).join('')}</div>`;
+export { SENSOR };
 
 function card(kind, spec) {
   const c = document.createElement('button');
@@ -23,9 +27,9 @@ function card(kind, spec) {
   c.dataset.kind = kind;
   c.title = [spec.desc, '', ...(spec.ttx ?? [])].join('\n');
   c.innerHTML = `
-    <div class="pic"${spec.color ? ` style="color:${spec.color}"` : ''}>${catOf(spec).icon}</div>
+    ${picHtml(spec)}
     <div class="name">${spec.name}</div>
-    <div class="vs">${(spec.vs ?? []).map((t) => `<span>${t}</span>`).join('')}</div>
+    ${vsHtml(spec)}
     <div class="desc">${spec.desc}</div>
     <div class="meta"><span>${SENSOR[spec.sensor] ?? ''}</span><span>${(spec.range / 1000).toLocaleString('uk-UA')} км</span></div>
     <div class="price">${fmt(spec.cost)} ₴</div>`;

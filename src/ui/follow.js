@@ -3,16 +3,39 @@ import * as THREE from 'three';
 import { compass } from './attackPanel.js';
 import { CONFIG } from '../config.js';
 import { ICON } from './icons.js';
+import { picHtml, vsHtml, SENSOR } from './shop.js';
 
 const STATE = { cruise: 'Крейсерський політ', dive: 'Атака (пікірування)', falling: 'Падіння' };
 
 const KEY_ROWS = new Set(['Стан', 'Висота', 'Швидкість', 'До цілі', 'Дальність', 'Збито', 'Набоїв', 'Ракет у пакеті', 'Дронів на базі']);
+
+/** Bar 0..1 under a stat tile. */
+const bar = (f) => `<i class="bar"><i style="width:${Math.round(Math.max(0, Math.min(1, f)) * 100)}%"></i></i>`;
+const JAM = { gnss: 'GPS / ГНСС', mesh: 'mesh-зв’язок', rf: 'канали FPV' };
+
+/** The changing part of the unit card: status line and three stat tiles. */
+function unitLive(r, s) {
+  const tone = !r.alive ? 'bad' : /Вогонь|Пуск|Захоплення|Наведення/.test(r.status) ? 'fire' : /Затримка|Збій|неможливі|Передислокація|Перезаряджання/.test(r.status) ? 'warn' : 'ok';
+  const ammo = s.kind === 'gun' ? ['Набоїв', `${r.rounds} / ${s.mag}`, r.rounds / s.mag]
+    : s.kind === 'missile' ? ['Ракет', `${r.ammo} / ${s.salvo}`, r.ammo / s.salvo]
+      : s.kind === 'drone' ? ['Дронів', `${r.stock} / ${s.stock}`, r.stock / s.stock]
+        : ['Глушить', JAM[s.jam] ?? '—', null];
+  const reach = r.env?.grounded ? 'не працює' : `${((r.env?.range ?? s.range) / 1000).toLocaleString('uk-UA', { maximumFractionDigits: 1 })} км`;
+  const notes = [...(r.env?.notes ?? []), ...(r.misfires || r.failures ? [`відмов: ${r.misfires + r.failures}`] : [])];
+  return `<div class="u-status ${tone}">${r.status}</div>
+    <div class="tiles">
+      <div><b>${s.kind === 'ew' ? '—' : r.kills}</b><span>Збито</span></div>
+      <div><b>${ammo[1]}</b><span>${ammo[0]}</span>${ammo[2] == null ? '' : bar(ammo[2])}</div>
+      <div><b>${reach}</b><span>Дальність зараз</span>${bar((r.env?.range ?? s.range) / s.range)}</div>
+    </div>${notes.length ? `<div class="u-note">${notes.join(' · ')}</div>` : ''}`;
+}
 
 export function createFollow({ camera, controls, game, hud, setFreeTarget = () => {}, onMove = () => {} }) {
   const panel = document.createElement('div');
   panel.className = 'telemetry panel';
   panel.hidden = true;
   panel.innerHTML = `<div class="row head"><b data-title></b><button class="small more-btn" aria-expanded="false"></button><button class="x" aria-label="Перестати стежити">${ICON.x}</button></div>
+    <div class="ucard" hidden><div class="u-top"></div><div class="live"></div><details class="ttx"><summary>Технічні характеристики</summary><ul></ul></details></div>
     <div class="row unit-actions" hidden><button class="small" data-act="move">Перемістити</button><button class="small danger" data-act="sell"></button></div><dl></dl>`;
   hud.root.appendChild(panel);
   const title = panel.querySelector('[data-title]');
@@ -28,6 +51,7 @@ export function createFollow({ camera, controls, game, hud, setFreeTarget = () =
   setCompact(matchMedia('(max-width: 900px)').matches);
   moreBtn.addEventListener('click', () => setCompact(!panel.classList.contains('compact')));
   const actions = panel.querySelector('.unit-actions');
+  const unitBox = panel.querySelector('.ucard'), live = unitBox.querySelector('.live');
   const sellBtn = actions.querySelector('[data-act="sell"]');
   actions.querySelector('[data-act="move"]').addEventListener('click', () => { if (sel?.type === 'unit') onMove(sel.ref); });
   sellBtn.addEventListener('click', () => {
@@ -47,7 +71,15 @@ export function createFollow({ camera, controls, game, hud, setFreeTarget = () =
     lostAt = 0;
     since = 0;
     setFreeTarget(true);
-    actions.hidden = target.type !== 'unit';
+    const unit = target.type === 'unit';
+    actions.hidden = unitBox.hidden = !unit;
+    dl.hidden = moreBtn.hidden = unit;
+    panel.classList.toggle('is-unit', unit);
+    if (unit) { // the parts that do not change: icon, what it is good against, specs
+      const s = target.ref.spec;
+      unitBox.querySelector('.u-top').innerHTML = `${picHtml(s)}<div>${vsHtml(s)}<small>${SENSOR[s.sensor] ?? ''}</small></div>`;
+      unitBox.querySelector('.ttx ul').innerHTML = s.ttx.map((t) => `<li>${t}</li>`).join('');
+    }
     delete sellBtn.dataset.confirm;
     panel.hidden = false;
     render();
@@ -105,16 +137,7 @@ export function createFollow({ camera, controls, game, hud, setFreeTarget = () =
         const refund = !r.alive ? 0 : Math.round(s.cost * (game.state.wave === 0 ? 1 : CONFIG.sellRefund));
         sellBtn.textContent = r.alive ? `Продати +${refund.toLocaleString('uk-UA')}` : 'Прибрати уламки';
       }
-      const list = [['Стан', r.status], ['Дальність', `${(s.range / 1000).toFixed(1)} км`]];
-      if (s.kind !== 'ew') list.push(['Збито', r.kills]);
-      if (s.kind === 'missile') list.push(['Ракет у пакеті', `${r.ammo} / ${s.salvo}`]);
-      if (s.kind === 'drone') list.push(['Дронів на базі', `${r.stock} / ${s.stock}`]);
-      if (s.kind === 'ew') list.push(['Подавляє', { gnss: 'GPS/ГНСС', mesh: 'mesh-мережу', rf: 'радіоканали FPV' }[s.jam]]);
-      if (s.kind === 'gun') list.push(['Набоїв', `${r.rounds} / ${s.mag}`]);
-      if (r.misfires || r.failures) list.push(['Відмови', `затримок ${r.misfires}, ракет ${r.failures}`]);
-      if (r.env && s.kind !== 'ew') list.push(['Зараз бачить', r.env.grounded ? 'не працює' : `${(r.env.range / 1000).toFixed(1)} км${r.env.notes.length ? ` (${r.env.notes.join(', ')})` : ''}`]);
-      list.push(['ТТХ', s.ttx.join('<br>')]);
-      rows(list);
+      live.innerHTML = unitLive(r, s);
     }
   }
 
