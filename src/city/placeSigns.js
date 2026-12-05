@@ -117,7 +117,11 @@ function addSign(scene, b, wall, kind, name) {
   const [bg, fg] = colours(kind, name);
   const pharmacy = kind === 'pharmacy' || /аптек/i.test(name);
   // big enough to read on a phone from the closest the camera comes (~60 m)
-  const w = Math.min(wall.len * 0.95, Math.max(4.5, Math.min(wall.len * 0.85, 11))), h = w / 4, D = 0.25;
+  // big enough to read on a phone from the closest the camera comes (~60 m), but not over the windows:
+  // on a block of flats it sits on the band between the ground and first floors, on a low building it stands
+  // on the roof edge in front of the eaves, the way small shops put them up
+  const top = b.wallH ?? b.h, low = top < 6;
+  const h = Math.min(Math.min(wall.len * 0.95, Math.max(4.5, Math.min(wall.len * 0.85, 11))) / 4, low ? 1.5 : 2), w = h * 4, D = 0.25;
   const group = new THREE.Group();
   if (!sideMats.has(bg)) sideMats.set(bg, new THREE.MeshStandardMaterial({ color: new THREE.Color(bg).multiplyScalar(0.55), roughness: 0.6, metalness: 0.3 }));
   group.add(new THREE.Mesh(new THREE.BoxGeometry(w, h, D).translate(0, 0, D / 2), sideMats.get(bg)));
@@ -126,9 +130,9 @@ function addSign(scene, b, wall, kind, name) {
     new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: '#ffffff', emissiveIntensity: 0.35, roughness: 0.35 }));
   group.add(face);
   const stacked = (b.signs = (b.signs ?? 0) + 1) - 1; // several shops in one building: one sign above the other
-  const y = b.base + Math.min(b.h - h / 2 - 0.3, (b.isApt ? 3.4 : 2.7) + stacked * (h + 0.3));
-  const mx = (wall.ax + wall.bx) / 2, mz = (wall.az + wall.bz) / 2;
-  group.position.set(mx + wall.nx * 0.05, y, mz + wall.nz * 0.05);
+  const y = b.base + (low ? top + h / 2 - 0.25 + stacked * (h + 0.2) : Math.min(top - h / 2 - 0.3, 3.3 + stacked * (h + 0.3)));
+  const mx = (wall.ax + wall.bx) / 2, mz = (wall.az + wall.bz) / 2, out = low ? 0.6 : 0.05; // past the eaves
+  group.position.set(mx + wall.nx * out, y, mz + wall.nz * out);
   group.rotation.y = Math.atan2(wall.nx, wall.nz);
   if (pharmacy) { // the green cross on a bracket, side-on to the street, lit both ways
     const ct = faceTexture('#11883f', '#ffffff', '', true);

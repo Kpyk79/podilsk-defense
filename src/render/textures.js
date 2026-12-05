@@ -383,8 +383,9 @@ export function stationFacade(sign = 'ВОКЗАЛ', len = 75) {
   // station letters as on Ukrzaliznytsia stations: blue by day, glowing blue with a halo at night
   for (const [g, color, glow] of [[ctx, '#1d4f9c', 0], [ex, '#4fb0ff', 8]]) {
     g.fillStyle = color; g.font = 'bold 23px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.shadowColor = color; g.shadowBlur = glow;
-    g.fillText(sign, cx, 22);
+    g.shadowColor = color;
+    for (const blur of glow ? [24, 14, 6, 0] : [0]) { g.shadowBlur = blur; g.fillText(sign, cx, 22); } // layered halo
+    if (glow) { g.strokeStyle = '#bfe2ff'; g.lineWidth = 2; g.strokeText(sign, cx, 22); } // bright tube-like core
     g.shadowBlur = 0;
   }
   return { map: tex(c, { repeat: false }), emissive: tex(e, { repeat: false }) };
