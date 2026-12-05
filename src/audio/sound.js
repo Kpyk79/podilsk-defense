@@ -332,11 +332,13 @@ export function createAudio(camera) {
     if (master) master.gain.setTargetAtTime(m ? 0 : 0.8, ctx.currentTime, 0.05);
   }
 
-  return { explosion, gunshot, launch, engine, siren, vehicleSiren, allClear, update, setMuted, get muted() { return muted; } };
+  /** Silences the town siren now (the alert keeps going in the game). */
+  const stopSiren = () => { townSiren?.stop(); townSiren = null; };
+  return { explosion, gunshot, launch, engine, siren, stopSiren, vehicleSiren, allClear, update, setMuted, get muted() { return muted; } };
 }
 
 /** Stand-in used before audio exists (tests, or if creation fails). */
 export const silentAudio = {
-  explosion() {}, gunshot() {}, launch() {}, siren() {}, allClear() {}, update() {}, setMuted() {},
+  explosion() {}, gunshot() {}, launch() {}, siren() {}, stopSiren() {}, allClear() {}, update() {}, setMuted() {},
   engine: () => ({ update() {}, stop() {} }), vehicleSiren: () => ({ update() {}, stop() {} }), muted: true,
 };

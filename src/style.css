@@ -42,7 +42,7 @@ button:focus-visible, input:focus-visible + i, summary:focus-visible { outline: 
 .health .fill { height: 100%; background: var(--ok); transition: width 0.4s, background 0.4s; }
 
 
-.attack, .envp, .mapedit, .telemetry { position: absolute; right: 12px; top: calc(80px + var(--safe-t)); width: 310px; max-height: min(70vh, calc(100% - 170px - var(--safe-t) - var(--safe-b))); overflow-y: auto; padding: 12px 14px; font-size: 13px; touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: thin; }
+.attack, .envp, .mapedit, .telemetry, .favs { position: absolute; right: 12px; top: calc(80px + var(--safe-t)); width: 310px; max-height: min(70vh, calc(100% - 170px - var(--safe-t) - var(--safe-b))); overflow-y: auto; padding: 12px 14px; font-size: 13px; touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: thin; }
 .side:not([hidden]) { animation: sideIn 0.26s var(--ease); }
 @keyframes sideIn { from { opacity: 0; transform: translateY(-8px) scale(0.98); } }
 .side section:not([hidden]) { animation: fadeIn 0.2s ease-out; }
@@ -232,8 +232,8 @@ input[type='range']:active::-webkit-slider-thumb { transform: scale(1.15); }
   .stat.hurt span { display: none; }
   .telemetry { left: 8px; right: 8px; width: auto; top: calc(70px + var(--safe-t)); max-height: min(48vh, calc(100% - 262px - var(--safe-t) - var(--safe-b))); }
   /* side panels become a bottom sheet over the build bar, within thumb reach */
-  .attack, .envp, .mapedit, .shop { left: 6px; right: 6px; width: auto; top: auto; bottom: calc(68px + var(--safe-b)); max-height: calc(100% - 150px - var(--safe-t) - var(--safe-b)); border-radius: 22px; padding-top: 18px; }
-  .attack::before, .envp::before, .mapedit::before, .shop::before { content: ''; position: absolute; top: 7px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: rgba(255, 255, 255, 0.25); }
+  .attack, .envp, .mapedit, .shop, .favs { left: 6px; right: 6px; width: auto; top: auto; bottom: calc(68px + var(--safe-b)); max-height: calc(100% - 150px - var(--safe-t) - var(--safe-b)); border-radius: 22px; padding-top: 18px; }
+  .attack::before, .envp::before, .mapedit::before, .shop::before, .favs::before { content: ''; position: absolute; top: 7px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: rgba(255, 255, 255, 0.25); }
   .side:not([hidden]) { animation: sheetIn 0.32s var(--ease); }
   .hud:has(.side:not([hidden])) .shopbtn { display: none; }
   .actions { left: 8px; right: 8px; gap: 4px; }
@@ -339,4 +339,27 @@ input[type='range']:active::-webkit-slider-thumb { transform: scale(1.15); }
 @media (max-width: 900px) {
   .compass { left: auto; right: 10px; top: calc(66px + var(--safe-t)); width: 42px; height: 42px; }
   .hud:has(.telemetry:not([hidden])) .compass { display: none; }
+}
+
+/* "mute the siren" button, shown while the alert siren wails (hud.js) */
+.hush { position: absolute; left: 50%; top: calc(74px + var(--safe-t)); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; font-size: 14px; border-color: rgba(217, 72, 59, 0.7); animation: fadeIn 0.25s ease-out; }
+.hush .i { font-size: 20px; color: #ffb4a8; }
+.hush[hidden] { display: none; }
+@media (max-width: 900px) { .hush { top: calc(64px + var(--safe-t)); } }
+
+/* favourite places (favorites.js): a star under the compass, the list in a side panel */
+.favbtn { position: absolute; left: 12px; top: calc(68px + var(--safe-t)); width: 48px; height: 48px; padding: 0; border-radius: 50%; display: grid; place-content: center; font-size: 22px; color: #ffc94a; cursor: pointer; }
+.favbtn.on { border-color: #ffc94a; }
+.favs .add { display: flex; gap: 6px; margin-bottom: 10px; }
+.favs input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.15); background: var(--raise); color: inherit; }
+.favs .add .btn { white-space: nowrap; padding: 0 12px; min-height: 40px; border-radius: 10px; box-shadow: none; }
+.favs ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.favs li { display: flex; gap: 6px; align-items: center; }
+.favs .go { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; font: inherit; text-align: left; color: inherit; background: var(--raise); border: 0; border-radius: 12px; cursor: pointer; }
+.favs .go .i { color: #ffc94a; flex: none; }
+.favs .go span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.favs .empty { color: var(--muted); font-size: 13px; }
+@media (max-width: 900px) {
+  .favbtn { left: auto; right: 10px; top: calc(116px + var(--safe-t)); width: 42px; height: 42px; font-size: 20px; }
+  .hud:has(.telemetry:not([hidden])) .favbtn { display: none; }
 }
