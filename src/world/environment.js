@@ -42,7 +42,7 @@ export const WEATHER_PRESETS = {
 };
 
 export function createEnvironment(view, effects) {
-  const { scene, renderer, sky, sun, hemi, sunDir, lightDir } = view;
+  const { scene, renderer, sky, sun, hemi, sunDir, lightDir, bloom } = view;
   const listeners = new Set();
   const state = {
     autoTime: true, hour: 14,
@@ -117,6 +117,10 @@ export function createEnvironment(view, effects) {
     night = 1 - daylight;
     hemi.intensity = 0.22 * night + 0.16 * daylight + 0.3 * daylight * (1 - overcast * 0.3) + overcast * 0.12 * daylight;
     renderer.toneMappingExposure = 0.68 + (1 - daylight) * 0.3;
+    if (bloom) { // only lights glow: by day nothing lit by the sun crosses the threshold
+      bloom.threshold = 0.9 + 2.6 * daylight;
+      bloom.strength = 0.45 - 0.3 * daylight;
+    }
     scene.environmentIntensity = 0.04 + 0.31 * daylight * (1 - overcast * 0.4);
     const u = sky.material.uniforms;
     u.turbidity.value = 6 + overcast * 12;

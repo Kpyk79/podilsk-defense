@@ -98,11 +98,13 @@ export function createRenderer(container) {
     sun.position.set(tx + lightDir.x * 3000, ty + lightDir.y * 3000, tz + lightDir.z * 3000);
   }
 
-  let composer = null;
+  let composer = null, bloom = null;
   if (QUALITY.bloom) {
     composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
-    composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.55, 0.5, 0.92));
+    // threshold and strength follow the daylight (environment.js): by day sunlit walls and snow would glow
+    bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.45, 0.4, 0.92);
+    composer.addPass(bloom);
     composer.addPass(new OutputPass());
   }
 
@@ -169,5 +171,5 @@ export function createRenderer(container) {
     else renderer.render(scene, camera);
   }
 
-  return { renderer, scene, camera, controls, update, render, quality: () => ({ ratio, shadows: sun.castShadow }), sunDir, lightDir, sky, sun, hemi, refreshEnv, setFreeTarget: (v) => { freeTarget = v; } };
+  return { renderer, scene, camera, controls, update, render, quality: () => ({ ratio, shadows: sun.castShadow }), sunDir, lightDir, sky, sun, hemi, bloom, refreshEnv, setFreeTarget: (v) => { freeTarget = v; } };
 }
