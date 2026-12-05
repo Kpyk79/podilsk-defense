@@ -19,4 +19,8 @@ describe('classifyGesture', () => {
     expect(classifyGesture(start, { angle: 0.02, spread: 201, y0: 370, y1: 372 })).toBe('tilt');
     expect(classifyGesture(start, { angle: 0.05, spread: 204, y0: 395, y1: 405 })).toBe(null);
   });
+  it('fingers one above the other moving together pan, they do not tilt', () => {
+    const vertical = { angle: Math.PI / 2, spread: 200, y0: 300, y1: 500 };
+    expect(classifyGesture(vertical, { angle: Math.PI / 2 + 0.02, spread: 201, y0: 270, y1: 471 })).toBe(null);
+  });
 });

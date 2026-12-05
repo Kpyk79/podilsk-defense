@@ -1,7 +1,7 @@
 // Touch controls as in map apps. MapControls keeps the mouse; every touch goes through here.
 //  · one finger drags the map: the ground point under the finger stays under it; a flick keeps it gliding
 //  · two fingers pinch-zoom around their midpoint, move the map, and turn it once the twist passes ~10°
-//  · two fingers moved up/down together tilt the view
+//  · two fingers side by side moved up/down together tilt the view (not past MAX_TILT)
 //  · double tap zooms in, a two-finger tap zooms out, double-tap-and-drag zooms smoothly (down = in)
 import * as THREE from 'three';
 
@@ -21,35 +21,50 @@ export function classifyGesture(start, now) {
   if (Math.abs(twistDelta(start.angle, now.angle)) > 0.2) return 'rotate';
   if (Math.abs(now.spread / start.spread - 1) > 0.08) return 'zoom';
   const dy0 = now.y0 - start.y0, dy1 = now.y1 - start.y1;
-  if (Math.sign(dy0) === Math.sign(dy1) && Math.min(Math.abs(dy0), Math.abs(dy1)) > 12) return 'tilt';
+  const sideBySide = Math.abs(Math.sin(start.angle)) < 0.5; // tilt only with the fingers level, as in map apps
+  if (sideBySide && Math.sign(dy0) === Math.sign(dy1) && Math.min(Math.abs(dy0), Math.abs(dy1)) > 12) return 'tilt';
   return null;
 }
 
 const TAP_MS = 250, TAP_PX = 10, DOUBLE_MS = 300, DOUBLE_PX = 40;
 const ROTATE_UNLOCK = 0.17; // rad of twist before the map starts turning, so pinches stay straight
 const FRICTION = 3.2; // fling decay, 1/s
+const MAX_TILT = 1.15; // rad from straight down: lower than the mouse limit, a phone view near the horizon is unusable
+const REACH = 1.8; // ground points further than this × camera distance are not pinned (shallow rays near the horizon)
 
 export function attachTouchGestures(camera, controls, dom) {
   const pts = new Map(); // pointerId → {x, y, x0, y0, t0}
   const ray = new THREE.Raycaster();
   const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-  const ndc = new THREE.Vector2(), tmp = new THREE.Vector3(), d = new THREE.Vector3(), sph = new THREE.Spherical();
+  const ndc = new THREE.Vector2(), tmp = new THREE.Vector3(), d = new THREE.Vector3(), far = new THREE.Vector3(), sph = new THREE.Spherical();
   let one = null, two = null, quick = null, lastTap = null, twoTap = null, vel = null, anim = null;
   const history = [];
 
+  /**
+   * Ground point under screen point (x, y), or null near the horizon: there a pixel spans hundreds of metres and
+   * pinning such a point flings the map away, so points beyond REACH × camera distance don't count.
+   */
   function ground(x, y, out) {
     const r = dom.getBoundingClientRect();
     ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
+    camera.updateMatrixWorld(); // touch events outpace frames on phones: rays must see the camera as just moved
     ray.setFromCamera(ndc, camera);
     plane.constant = -controls.target.y;
-    return ray.ray.intersectPlane(plane, out);
+    const hit = ray.ray.intersectPlane(plane, out);
+    return hit && hit.distanceTo(controls.target) <= camera.position.distanceTo(controls.target) * REACH ? hit : null;
+  }
+  /** Fallback drag by screen pixels (finger near the horizon): the map follows at a pace set by the zoom. */
+  function slide(dx, dy) {
+    const k = camera.position.distanceTo(controls.target) * 0.0025, s = current();
+    const sin = Math.sin(s.theta), cos = Math.cos(s.theta);
+    shift(far.set(-dx * cos - dy * sin, 0, dx * sin - dy * cos).multiplyScalar(k));
   }
   function shift(v) { v.y = 0; camera.position.add(v); controls.target.add(v); }
   /** Keeps the world point `anchor` under screen point (x, y). */
   function pin(anchor, x, y) { if (anchor && ground(x, y, tmp)) shift(d.subVectors(anchor, tmp)); }
   const clampR = (r) => THREE.MathUtils.clamp(r, controls.minDistance, controls.maxDistance);
   function orbit(r, phi, theta) {
-    sph.set(clampR(r), THREE.MathUtils.clamp(phi, 0.05, controls.maxPolarAngle), theta);
+    sph.set(clampR(r), THREE.MathUtils.clamp(phi, 0.05, Math.min(MAX_TILT, controls.maxPolarAngle)), theta);
     camera.position.copy(controls.target).add(tmp.setFromSpherical(sph));
     camera.lookAt(controls.target);
   }
@@ -67,7 +82,7 @@ export function attachTouchGestures(camera, controls, dom) {
   function restart() {
     one = two = null;
     const p = pair();
-    if (p.length === 1) one = { anchor: ground(p[0].x, p[0].y, new THREE.Vector3()) };
+    if (p.length === 1) one = { anchor: ground(p[0].x, p[0].y, new THREE.Vector3()), x: p[0].x, y: p[0].y };
     if (p.length === 2) {
       const m = mid(p), s = current();
       two = { start: shape(p), mid0: m, anchor: ground(m.x, m.y, new THREE.Vector3()), r: s.radius, phi: s.phi, theta: s.theta, mode: null, rot: null };
@@ -110,7 +125,9 @@ export function attachTouchGestures(camera, controls, dom) {
       return;
     }
     if (pts.size === 1 && one) {
-      pin(one.anchor, p.x, p.y);
+      if (one.anchor && ground(p.x, p.y, d)) pin(one.anchor, p.x, p.y);
+      else { slide(p.x - one.x, p.y - one.y); one.anchor = ground(p.x, p.y, new THREE.Vector3()); } // re-pin once back on near ground
+      one.x = p.x; one.y = p.y;
       history.push({ t: performance.now(), x: controls.target.x, z: controls.target.z });
       if (history.length > 8) history.shift();
       return;
