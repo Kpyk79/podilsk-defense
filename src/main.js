@@ -10,6 +10,7 @@ import { withStationSquare, buildStationSquare } from './city/stationSquare.js';
 import { isCathedral, buildCathedral } from './city/cathedral.js';
 import { shevchenkoGreens, buildShevchenko } from './city/shevchenko.js';
 import { buildPlatforms } from './city/platforms.js';
+import { isFireStation, buildFireStation } from './city/fireStation.js';
 import { buildStadiums, completeTracks } from './city/stadiums.js';
 import { createGame } from './game/game.js';
 import { createHud } from './ui/hud.js';
@@ -77,13 +78,14 @@ async function start() {
   await step(25, 'Будуємо вулиці…');
   const terrain = buildTerrain(data, view.scene);
   await step(45, 'Зводимо будинки…');
-  const city = buildBuildings(data, view.scene, { modelled: isCathedral });
+  const city = buildBuildings(data, view.scene, { modelled: (b) => isCathedral(b) || isFireStation(b) });
   await step(70, 'Садимо дерева…');
   buildTrees(data, city, view.scene);
   buildParks(data, view.scene);
   buildStationSquare(view.scene, city);
   buildShevchenko(view.scene);
   buildPlatforms(view.scene);
+  buildFireStation(view.scene, city.buildings.find((b) => isFireStation([0, '', b.flat])));
   buildCathedral(view.scene, city.buildings.find((b) => isCathedral([0, 'cathedral', b.flat])));
   buildStadiums(data, view.scene);
 

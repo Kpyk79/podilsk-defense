@@ -1,5 +1,5 @@
 // Podilsk station platforms: a side platform along the station's track side and an island platform between
-// the 2nd and 3rd tracks, with yellow safety lines, lamps, and the fence between the 1st and 2nd tracks.
+// the 2nd and 3rd tracks, with yellow safety lines, lamps, benches, and the fence between the 1st and 2nd tracks.
 // Station frame (as in stationSquare.js): u along the building, n from it to the square (tracks are at n < 0).
 // Track centres there, from city.json rails: n ≈ -25.6, -30, -39, -43.7 …
 import * as THREE from 'three';
@@ -34,7 +34,7 @@ function barsTexture() {
 }
 
 export function buildPlatforms(scene) {
-  const concrete = [], top = [], lines = [], posts = [], lamps = [];
+  const concrete = [], top = [], lines = [], posts = [], lamps = [], seats = [], legs = [];
   for (const [[n0, n1], [u0, u1]] of PLATFORMS) {
     const d = n1 - n0, nc = (n0 + n1) / 2;
     for (let u = u0; u < u1; u += SEG) {
@@ -47,9 +47,17 @@ export function buildPlatforms(scene) {
         lines.push(boxAt(uc, edge + inward, SEG, 0.2, HEIGHT, HEIGHT + 0.01));
       }
     }
-    for (let u = u0 + 8; u < u1; u += 20) { // lamps down the middle
+    for (let u = u0 + 8; u < u1; u += 20) { // lamps down the middle, a pair of back-to-back benches between them
       posts.push(boxAt(u, nc, 0.14, 0.14, HEIGHT, HEIGHT + 5));
       lamps.push(boxAt(u, nc, 0.7, 0.35, HEIGHT + 4.8, HEIGHT + 5.05));
+      if (u + 10 >= u1) continue;
+      const side = d > 5 ? [nc - 0.45, nc + 0.45] : [n1 - 0.6]; // island: both ways; side platform: back to the wall
+      for (const nb of side) {
+        const back = nb < nc ? 0.22 : -0.22;
+        seats.push(boxAt(u + 10, nb, 2, 0.45, HEIGHT + 0.42, HEIGHT + 0.48));
+        seats.push(boxAt(u + 10, nb + back, 2, 0.06, HEIGHT + 0.5, HEIGHT + 0.9));
+        for (const du of [-0.85, 0.85]) legs.push(boxAt(u + 10 + du, nb, 0.06, 0.4, HEIGHT, HEIGHT + 0.42));
+      }
     }
   }
   const fencePosts = [];
@@ -65,7 +73,8 @@ export function buildPlatforms(scene) {
   add(concrete, new THREE.MeshStandardMaterial({ color: '#9d9a92', roughness: 0.95 }));
   add(top, new THREE.MeshStandardMaterial({ color: '#c2bdb2', roughness: 0.9 }));
   add(lines, new THREE.MeshStandardMaterial({ color: '#f2c41a', roughness: 0.7 }), false);
-  add([...posts, ...fencePosts], new THREE.MeshStandardMaterial({ color: '#2d3033', metalness: 0.5, roughness: 0.6 }));
+  add(seats, new THREE.MeshStandardMaterial({ color: '#7a5233', roughness: 0.8 }));
+  add([...posts, ...fencePosts, ...legs], new THREE.MeshStandardMaterial({ color: '#2d3033', metalness: 0.5, roughness: 0.6 }));
   add(lamps, new THREE.MeshStandardMaterial({ color: '#dcd6c4', emissive: '#ffe2a8', emissiveIntensity: 0.3 }), false);
 
   // fence panels: a textured ribbon of bars, stepping with the ground every 2.5 m

@@ -18,3 +18,10 @@ it('the cathedral model replaces only the St Nicholas footprint', () => {
   expect(isCathedral(sobor)).toBe(true);
   expect(isCathedral([18, 'cathedral', [0, 0, 10, 0, 10, 10]])).toBe(false);
 });
+
+import { isFireStation } from './fireStation.js';
+it('the fire station model replaces only the 4 ДПРЧ footprint', () => {
+  const dprch = [4.7, 'yes', [21.6, -496.4, 20.8, -499.4, 32.5, -504.6, 39.1, -488.3, 52.5, -495, 55.4, -489.1, 22.5, -469, 15.7, -494.5]];
+  expect(isFireStation(dprch)).toBe(true);
+  expect(isFireStation([5, 'house', [52.1, -504.9, 51.9, -518.2, 55.9, -518.3, 56.1, -505]])).toBe(false);
+});

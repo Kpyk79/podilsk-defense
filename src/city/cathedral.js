@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pointInPolygon } from '../lib/geo.js';
 import { heightAt } from '../world/height.js';
+import { followDamage } from './followDamage.js';
 
 const O = [660, 1139], U = [0.418, 0.908];
 const YAW = Math.atan2(-U[1], U[0]); // local +x → along the street; local -z → away from it
@@ -97,16 +98,6 @@ export function buildCathedral(scene, building) {
   add(onion(3, 5.2), gold, 68, 36.4, -10);
 
   scene.add(group);
-  if (building) {
-    // the game draws damage as charring and collapse as squashing (buildings.js redraw): do the same to the model
-    const mats = [...new Set(group.children.map((m) => m.material))];
-    const base = mats.map((m) => m.color.clone());
-    const CHAR = new THREE.Color('#2a2622');
-    building.onRedraw = (char, squash) => {
-      mats.forEach((m, i) => m.color.lerpColors(base[i], CHAR, char));
-      group.scale.y = squash;
-      group.position.y = building.base + (y0 - building.base) * squash;
-    };
-  }
+  followDamage(group, building);
   return group;
 }
