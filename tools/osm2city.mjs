@@ -138,6 +138,39 @@ export function streetLabels(named) {
   return out;
 }
 
+/** Param t along segment a→b where it crosses segment c→d, or null. */
+function crossT(ax, az, bx, bz, cx, cz, dx, dz) {
+  const d = (bx - ax) * (dz - cz) - (bz - az) * (dx - cx);
+  if (Math.abs(d) < 1e-9) return null;
+  const t = ((cx - ax) * (dz - cz) - (cz - az) * (dx - cx)) / d, u = ((cx - ax) * (bz - az) - (cz - az) * (bx - ax)) / d;
+  return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? t : null;
+}
+
+/**
+ * Footways that cross a whole rail yard are footbridges even when OSM does not tag them: a path segment over
+ * 5+ separate tracks becomes a deck from the first to the last track, plus a few metres each side.
+ */
+export function yardFootbridges(footways, rails, minTracks = 5, margin = 5) {
+  const out = [];
+  for (const [, width, f] of footways) {
+    for (let i = 2; i < f.length; i += 2) {
+      const [ax, az, bx, bz] = [f[i - 2], f[i - 1], f[i], f[i + 1]];
+      const ts = new Map();
+      rails.forEach((r, ri) => {
+        for (let j = 2; j < r.length; j += 2) {
+          const t = crossT(ax, az, bx, bz, r[j - 2], r[j - 1], r[j], r[j + 1]);
+          if (t != null) ts.set(ri, t);
+        }
+      });
+      if (ts.size < minTracks) continue;
+      const L = Math.hypot(bx - ax, bz - az), m = margin / L, v = [...ts.values()];
+      const t0 = Math.max(0, Math.min(...v) - m), t1 = Math.min(1, Math.max(...v) + m);
+      out.push([width, [ax + (bx - ax) * t0, az + (bz - az) * t0, ax + (bx - ax) * t1, az + (bz - az) * t1].map(r1), 1]);
+    }
+  }
+  return out;
+}
+
 export function convert(osm) {
   const out = { buildings: [], roads: [], rails: [], water: [], rivers: [], greens: [], streets: [], places: [], bridges: [] };
   const named = [];
@@ -194,6 +227,8 @@ export function convert(osm) {
     const flat = pts.flatMap(([lat, lon]) => toXZ({ lat, lon }));
     out.greens.push(sport ? [kind, flat, sport] : [kind, flat]);
   }
+  const tagged = new Set(out.bridges.map((b) => b[1]));
+  out.bridges.push(...yardFootbridges(out.roads.filter((r) => r[0] === 'footway' && !tagged.has(r[2])), out.rails));
   out.streets = streetLabels(named);
   if (!out.buildings.length || !out.roads.length) throw new Error('No buildings/roads parsed — wrong input?');
   return out;

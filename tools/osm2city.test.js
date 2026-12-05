@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { relationRings, streetLabels, placeKind } from './osm2city.mjs';
+import { relationRings, streetLabels, placeKind, yardFootbridges } from './osm2city.mjs';
 
 const p = (lat, lon) => ({ lat, lon });
 describe('relationRings', () => {
@@ -27,4 +27,11 @@ describe('map labels', () => {
     expect(placeKind({ shop: 'supermarket', name: 'АТБ' })).toBe('shop');
     expect(placeKind({ amenity: 'school' })).toBe(null);
   });
+});
+
+it('a footway over a rail yard becomes a footbridge, a level crossing does not', () => {
+  const rails = Array.from({ length: 6 }, (_, k) => [k * 5, -50, k * 5, 50]);
+  const yard = yardFootbridges([['footway', 2, [-20, 0, 60, 0]]], rails);
+  expect(yard).toEqual([[2, [-5, 0, 30, 0], 1]]);
+  expect(yardFootbridges([['footway', 2, [-20, 0, 12, 0]]], rails)).toEqual([]);
 });
