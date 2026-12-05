@@ -1,7 +1,8 @@
-// HTML overlay: stats, build cards, wave controls, toasts, game-over dialog.
+// HTML overlay: stats, weapons shop, wave controls, toasts, game-over dialog.
 import { CONFIG } from '../config.js';
 import { compass } from './attackPanel.js';
 import { ICON } from './icons.js';
+import { createShop } from './shop.js';
 
 const el = (tag, cls, html = '') => {
   const e = document.createElement(tag);
@@ -47,24 +48,11 @@ export function createHud(game, { onSelect, audio, getPlan = () => undefined }) 
     root.querySelectorAll('.side-btn').forEach((b) => b.classList.remove('on'));
   }
 
-  const build = el('div', 'build panel');
-  root.appendChild(build);
-  const cards = {};
-  let selected = null, group = null;
-  for (const [kind, spec] of Object.entries(CONFIG.defenses)) {
-    if (spec.group !== group) { group = spec.group; build.appendChild(el('div', 'group', group)); }
-    const c = el('button', `card${spec.kind === 'ew' ? ' ew' : ''}`, `
-      <div class="ico"${spec.color ? ` style="color:${spec.color}"` : ''}>${spec.short}</div>
-      <div><div class="ttl">${spec.name}</div>
-      <div class="sub"><span class="cost">${fmt(spec.cost)}</span> · ${(spec.range / 1000).toFixed(1)} км</div></div>`);
-    c.title = [spec.desc, '', ...spec.ttx].join('\n');
-    c.addEventListener('click', () => select(selected === kind ? null : kind));
-    build.appendChild(c);
-    cards[kind] = c;
-  }
+  let selected = null;
+  const shop = createShop({ root, exclusive, onPick: (kind) => select(kind) });
   function select(kind) {
     selected = kind;
-    for (const [k, c] of Object.entries(cards)) c.classList.toggle('selected', k === kind);
+    shop.setSelected(kind);
     onSelect(kind);
     if (kind) toast(CONFIG.defenses[kind].desc, 3500);
   }
@@ -102,7 +90,7 @@ export function createHud(game, { onSelect, audio, getPlan = () => undefined }) 
     val('hurt').textContent = `${s.killed} / ${s.injured}`;
     fill.style.width = `${safe}%`;
     fill.style.background = safe > 75 ? 'var(--ok)' : safe > 55 ? 'var(--accent)' : 'var(--danger)';
-    for (const [k, c] of Object.entries(cards)) c.classList.toggle('poor', s.money < CONFIG.defenses[k].cost);
+    shop.setMoney(s.money);
     waveBtn.disabled = s.waveActive || s.gameOver;
     waveBtn.innerHTML = s.waveActive ? `${ICON.alert}<span class="t">Тривога…</span>` : `${ICON.play}<span class="t">${s.attackMode === 'manual' ? 'Атака' : 'Хвиля'} ${s.wave + 1}</span>`;
     waveBtn.title = s.waveActive ? 'Повітряна тривога' : s.attackMode === 'manual' ? 'Запустити заплановану атаку' : 'Почати наступну хвилю';
