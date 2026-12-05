@@ -164,6 +164,55 @@ export function flatRoof() {
   return tex(c);
 }
 
+/** Light corrugated sheet metal (market hangars): ribs along v, weathering streaks and a few patched sheets. */
+export function corrugatedMetal() {
+  const W = 256, H = 256;
+  const [c, ctx] = base(W, H, '#d4d7d8');
+  for (let x = 0; x < W; x += 16) {
+    const g = ctx.createLinearGradient(x, 0, x + 16, 0);
+    g.addColorStop(0, 'rgba(255,255,255,0.35)'); g.addColorStop(0.45, 'rgba(0,0,0,0)'); g.addColorStop(0.8, 'rgba(0,0,0,0.22)'); g.addColorStop(1, 'rgba(255,255,255,0.2)');
+    ctx.fillStyle = g; ctx.fillRect(x, 0, 16, H);
+  }
+  for (let i = 0; i < 6; i++) { // replaced sheets, slightly different shade
+    ctx.fillStyle = `rgba(${rnd() < 0.5 ? '255,255,255' : '90,95,100'},0.12)`;
+    ctx.fillRect(Math.floor(rnd() * 16) * 16, rnd() * H, 48, 64);
+  }
+  for (let i = 0; i < 40; i++) { // rain streaks and a little rust
+    ctx.fillStyle = rnd() < 0.3 ? 'rgba(140,80,40,0.18)' : 'rgba(70,70,70,0.1)';
+    ctx.fillRect(rnd() * W, rnd() * H, 1 + rnd() * 2, 10 + rnd() * 40);
+  }
+  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(0, H - 3, W, 3); // sheet overlap
+  grain(ctx, W, H, { blots: 40, size: 20, palette: ['#b8bcbe', '#e4e6e6'], grainAmt: 10 });
+  return tex(c);
+}
+
+/** Kiosk front, one kiosk wide: sign band, lit shop window with goods or a roller shutter, dark plinth. */
+export function kioskFacade() {
+  const W = 256, H = 256;
+  const [c, ctx] = base(W, H, '#f2f0ea');
+  grain(ctx, W, H, { blots: 30, size: 20, palette: ['#e0ddd4', '#fbfaf6'], grainAmt: 8 });
+  const [e, ectx] = base(W, H, '#000');
+  ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(0, H * 0.2, W, 4); // under the sign band
+  // left half: shop window with shelves of goods; right half: roller shutter
+  const wy = H * 0.3, wh = H * 0.42;
+  ctx.fillStyle = '#2c3a44'; ctx.fillRect(14, wy, W / 2 - 20, wh);
+  for (let y = wy + 12; y < wy + wh - 6; y += 22) {
+    for (let x = 20; x < W / 2 - 12; x += 8 + rnd() * 6) {
+      ctx.fillStyle = hsl(rnd() * 360, 55, 45 + rnd() * 20);
+      ctx.fillRect(x, y - 8 - rnd() * 6, 5, 14);
+    }
+    ctx.fillStyle = '#8a8f92'; ctx.fillRect(14, y + 6, W / 2 - 20, 2);
+  }
+  ectx.fillStyle = '#ffd9a0'; ectx.fillRect(14, wy, W / 2 - 20, wh);
+  for (let y = H * 0.26; y < H * 0.86; y += 6) {
+    ctx.fillStyle = (y / 6) % 2 ? '#c4c7c8' : '#aeb2b4';
+    ctx.fillRect(W / 2 + 8, y, W / 2 - 22, 6);
+  }
+  ctx.fillStyle = '#5a5e62'; ctx.fillRect(0, H * 0.88, W, H * 0.12);
+  ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 3; ctx.strokeRect(1, 1, W - 2, H - 2);
+  return { map: tex(c), emissive: tex(e) };
+}
+
 /** marked: 'main' (edge lines + dashed centre), 'centre' (dashed centre only) or falsy (worn plain). */
 export function asphalt(marked) {
   const W = 256, H = 512; // u: across the road, v: 16 m along it

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { kiosks } from './kiosks.js';
+import { kiosks, hangarBox } from './kiosks.js';
 import { pointInPolygon } from '../lib/geo.js';
 
 const rnd = () => 0.5;
@@ -15,6 +15,12 @@ describe('kiosks', () => {
       expect(k.h).toBeGreaterThan(2);
       expect(k.h).toBeLessThan(3.5);
     }
+  });
+
+  it('makes hangars only of long filled rectangles', () => {
+    expect(hangarBox([0, 0, 60, 0, 60, 12, 0, 12])).not.toBe(null);
+    expect(hangarBox([0, 0, 30, 0, 30, 20, 0, 20])).toBe(null); // too square
+    expect(hangarBox([0, 0, 60, 0, 60, 2, 2, 12, 0, 12])).toBe(null); // mostly empty box
   });
 
   it('puts one kiosk on a tiny footprint', () => {

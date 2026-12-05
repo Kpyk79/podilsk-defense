@@ -1,11 +1,11 @@
-// Builds all buildings into 4 merged meshes (apartment walls, house walls, tiled roofs, flat roofs)
+// Builds all buildings into merged meshes per tile (apartment walls, house walls, tiled roofs, flat roofs, market)
 // while remembering each building's vertex ranges so damage/collapse can be drawn per building.
 import * as THREE from 'three';
 import { polygonArea, bbox, centroid, mulberry32, pointInPolygon } from '../lib/geo.js';
 import * as T from '../render/textures.js';
 import { heightAt } from '../world/height.js';
 import { tileKey } from '../render/streaming.js';
-import { kiosks } from './kiosks.js';
+import { kiosks, hangarBox, barrelHangar } from './kiosks.js';
 
 const APT_TYPES = new Set(['apartments', 'commercial', 'retail', 'school', 'hospital', 'office', 'public', 'kindergarten', 'train_station']);
 const HOUSE_WALLS = ['#f3efe6', '#efe2c4', '#e8d9b5', '#dfe6ea', '#f0d8c4', '#dfe6cf', '#ece6f0', '#e9e2d6'];
@@ -102,7 +102,7 @@ export function buildBuildings(data, scene, { modelled = () => false } = {}) {
   const rnd = mulberry32(99);
   const tiles = new Map(); // tile key → buckets, so each streaming tile gets its own meshes
   const bucketsAt = (key) => {
-    if (!tiles.has(key)) tiles.set(key, { apt: new Bucket(), house: new Bucket(), tile: new Bucket(), flat: new Bucket() });
+    if (!tiles.has(key)) tiles.set(key, { apt: new Bucket(), house: new Bucket(), tile: new Bucket(), flat: new Bucket(), kiosk: new Bucket(), metal: new Bucket() });
     return tiles.get(key);
   };
   const buildings = [];
@@ -126,10 +126,15 @@ export function buildBuildings(data, scene, { modelled = () => false } = {}) {
 
     const own = modelled([h, type, flat]);
     if (own) { /* drawn by its model, which follows damage through onRedraw */ } else if (stall) {
-      roofTop = 0;
-      for (const k of kiosks(flat, rnd)) {
-        roofTop = Math.max(roofTop, k.h);
-        mark('flat', () => { walls(B.flat, k.flat, k.h, pick(KIOSK_WALLS), 4, (y) => y / 4); flatRoof(B.flat, k.flat, k.h + 0.05, pick(MARKET_ROOFS)); });
+      const hangar = hangarBox(flat);
+      if (hangar) mark('metal', () => { roofTop = barrelHangar(B.metal, hangar, new THREE.Color('#ffffff'), new THREE.Color('#d6d2c8')); });
+      else {
+        roofTop = 0;
+        for (const k of kiosks(flat, rnd)) {
+          roofTop = Math.max(roofTop, k.h);
+          mark('kiosk', () => walls(B.kiosk, k.flat, k.h, pick(KIOSK_WALLS), 3, (y) => y / k.h));
+          mark('metal', () => flatRoof(B.metal, k.flat, k.h + 0.05, pick(MARKET_ROOFS)));
+        }
       }
     } else if (isApt) {
       mark('apt', () => walls(B.apt, flat, h, wallColor, 12, (y) => y / 12.4));
@@ -169,12 +174,14 @@ export function buildBuildings(data, scene, { modelled = () => false } = {}) {
     });
   }
 
-  const facadeA = T.apartmentFacade(), facadeH = T.houseFacade();
+  const facadeA = T.apartmentFacade(), facadeH = T.houseFacade(), facadeK = T.kioskFacade();
   const mats = {
     apt: new THREE.MeshStandardMaterial({ map: facadeA.map, emissiveMap: facadeA.emissive, emissive: 0xffffff, emissiveIntensity: 0.45, vertexColors: true, roughness: 0.85 }),
     house: new THREE.MeshStandardMaterial({ map: facadeH.map, emissiveMap: facadeH.emissive, emissive: 0xffffff, emissiveIntensity: 0.35, vertexColors: true, roughness: 0.9 }),
     tile: new THREE.MeshStandardMaterial({ map: T.tileRoof(), vertexColors: true, roughness: 0.6, metalness: 0.15 }),
     flat: new THREE.MeshStandardMaterial({ map: T.flatRoof(), vertexColors: true, roughness: 0.95 }),
+    kiosk: new THREE.MeshStandardMaterial({ map: facadeK.map, emissiveMap: facadeK.emissive, emissive: 0xffffff, emissiveIntensity: 0.35, vertexColors: true, roughness: 0.8 }),
+    metal: new THREE.MeshStandardMaterial({ map: T.corrugatedMetal(), vertexColors: true, roughness: 0.55, metalness: 0.35 }),
   };
 
   const meshes = {}; // `${tile}|${key}` → mesh
