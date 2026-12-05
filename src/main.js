@@ -102,6 +102,7 @@ async function start() {
   const buses = createBuses({ scene: view.scene, graph: carGraph });
   const trains = createTrains({ scene: view.scene, rails: data.rails });
   const traffic = createTraffic({ scene: view.scene, carGraph, walkGraph, buses });
+  const departures = yards.departures(carGraph);
   traffic.setVenues(data.places ?? []); // people run errands: shops, cafés, banks, offices, the station
   const lights = createStreetLights({ scene: view.scene, roads: data.roads, city });
   await step(90, 'Розгортаємо ППО…');
@@ -146,7 +147,7 @@ async function start() {
   // everything is built: cut the town into streaming tiles
   const streaming = createStreaming({ scene: view.scene, camera: view.camera, controls: view.controls });
   streaming.collect();
-  if (import.meta.env.DEV) window.__dbg.streaming = streaming;
+  if (import.meta.env.DEV) Object.assign(window.__dbg, { streaming, departures });
   view.renderer.setAnimationLoop((t) => {
     timer.update(t);
     const frame = Math.min(timer.getDelta(), 0.1) * game.state.speed;
@@ -156,6 +157,7 @@ async function start() {
     terrain.update(frame);
     environment.update(frame, view.controls.target);
     traffic.update(frame, { daylight: environment.env.daylight, alarmOn: game.state.waveActive, hour: environment.state.hour, view: view.controls.target });
+    departures.update(frame, { view: view.controls.target, density: game.state.waveActive ? 0 : traffic.density });
     trains.update(frame);
     labels.update();
     streaming.update();

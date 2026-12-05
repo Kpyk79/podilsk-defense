@@ -149,3 +149,22 @@ export function layoutYards(city, onRoad, onRail, onDrive = onRoad) {
   }
   return { lots, playgrounds, plots };
 }
+
+/**
+ * Way out of a stall: [[x, z], …] from the stall to the street end of the driveway.
+ * car: { x, z, lot: rect, drive: rect, s }; rects as in yards.js (lot: u away from the block, v along the row).
+ */
+export function exitPath({ x, z, lot, drive, s }) {
+  const vx = -lot.uz, vz = lot.ux;
+  const P = (f, t) => [lot.cx + lot.ux * f + vx * t, lot.cz + lot.uz * f + vz * t];
+  const lane = lot.a + 3; // in front of the row, on the far side from the block
+  const pts = [[x, z], P(lane, s)];
+  const along = drive.ux * lot.ux + drive.uz * lot.uz; // 1: driveway leaves the far side, else from an end
+  if (along > 0.7) pts.push(P(lane, 0));
+  else {
+    const end = Math.sign(drive.ux * vx + drive.uz * vz) * lot.b;
+    pts.push(P(lane, end + Math.sign(end) * 2.5));
+  }
+  pts.push([drive.cx + drive.ux * drive.a, drive.cz + drive.uz * drive.a]); // street end
+  return pts;
+}

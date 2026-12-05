@@ -10,6 +10,7 @@ import { mulberry32 } from '../lib/geo.js';
 import { roadDepth } from './roadClear.js';
 import { ROAD_KINDS } from './roads.js';
 import { layoutYards, corners, inRect } from './yards.js';
+import { createDepartures } from './departures.js';
 
 const FENCE_COLORS = ['#8a6a4a', '#6f5238', '#9a7a55', '#3f6e4a', '#3f5f8a', '#b8b0a0', '#7a3a2a', '#d8d4cc'];
 const CAR_COLORS = ['#d8d8d8', '#2a2a2a', '#8a1c1c', '#c0c4c8', '#1f3a66', '#e8e4da', '#4a4f55', '#2f5a3a'];
@@ -149,23 +150,24 @@ export function buildYards(scene, data, city) {
   }
   const variants = carVariants().filter((v) => v.len < 5);
   const cars = variants.map(() => []);
-  for (const { rect, stalls } of lots) {
+  for (const { rect, stalls, drive } of lots) {
     const vx = -rect.uz, vz = rect.ux;
     for (let i = 0; i < stalls; i++) {
       if (rnd() > 0.6) continue;
       const s = -rect.b + STALL * (i + 0.5), f = rnd() * 0.4 - 0.2;
-      cars[Math.floor(rnd() * variants.length)].push([rect.cx + rect.ux * f + vx * s, rect.cz + rect.uz * f + vz * s, Math.atan2(rect.ux, rect.uz) + (rnd() < 0.5 ? Math.PI : 0)]);
+      cars[Math.floor(rnd() * variants.length)].push({ x: rect.cx + rect.ux * f + vx * s, z: rect.cz + rect.uz * f + vz * s, yaw: Math.atan2(rect.ux, rect.uz) + (rnd() < 0.5 ? Math.PI : 0), lot: rect, drive, s });
     }
   }
   const carMat = paintedMaterial({ roughness: 0.35, metalness: 0.55 });
   variants.forEach((v, k) => {
     if (!cars[k].length) return;
     const mesh = new THREE.InstancedMesh(v.geo, carMat, cars[k].length);
-    cars[k].forEach(([x, z, yaw], j) => {
-      dummy.position.set(x, heightAt(x, z) + 0.08, z);
-      dummy.rotation.set(0, yaw, 0);
+    cars[k].forEach((c, j) => {
+      dummy.position.set(c.x, heightAt(c.x, c.z) + 0.08, c.z);
+      dummy.rotation.set(0, c.yaw, 0);
       dummy.updateMatrix();
       mesh.setMatrixAt(j, dummy.matrix);
+      Object.assign(c, { mesh, j, matrix: dummy.matrix.clone() });
       mesh.setColorAt(j, color.set(CAR_COLORS[(j * 3 + k) % CAR_COLORS.length]));
     });
     mesh.castShadow = true;
@@ -186,5 +188,7 @@ export function buildYards(scene, data, city) {
       }
   }
   const avoid = (x, z) => (grid.get(`${Math.floor(x / 40)},${Math.floor(z / 40)}`) ?? []).some((r) => inRect({ ...r, a: r.a + 1.5, b: r.b + 1.5 }, x, z));
-  return { avoid, counts: { plots: plots.length, gardens: plots.filter((p) => p.garden).length, lots: lots.length, playgrounds: playgrounds.length } };
+  const parked = cars.flat().filter((c) => c.drive && c.mesh);
+  // departures(carGraph): cars pulling out of these lots onto the streets (departures.js)
+  return { avoid, departures: (carGraph) => createDepartures({ parked, carGraph }), counts: { plots: plots.length, gardens: plots.filter((p) => p.garden).length, lots: lots.length, playgrounds: playgrounds.length } };
 }
