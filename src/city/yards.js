@@ -1,4 +1,5 @@
-// Where the empty land around buildings gets used: a parking lot and a playground beside apartment blocks,
+// Where the empty land around buildings gets used: a parking lot and a playground beside apartment blocks, benches
+// along the entrance side, a bin site by the lot, a clothes-drying frame, a row of tin garages behind some blocks,
 // and around each private house a fenced plot (yard in front, vegetable garden behind, away from the street).
 // Pure layout: rectangles { cx, cz, ux, uz, a, b } (half sizes a along u, b across), drawn by yardModels.js.
 import { pointInPolygon } from '../lib/geo.js';
@@ -94,12 +95,13 @@ export function layoutYards(city, onRoad, onRail, onDrive = onRoad) {
     return best && frameRect(best.ex, best.ez, best.nx, best.nz, -0.5, best.d + 0.5, -2, 2);
   }
 
-  const lots = [], playgrounds = [], plots = [];
+  const lots = [], playgrounds = [], plots = [], benches = [], bins = [], dryers = [], garages = [];
   const apts = city.buildings.filter((b) => b.isApt && !b.stall);
   for (const b of apts) {
     const o = orientedBox(b.flat);
     if (o.a < 7) continue;
     const vx = -o.uz, vz = o.ux;
+    let lotSide = 0, lotHalf = 0;
     // parking along a long side, 2.5 m off the wall (a footpath)
     lot: for (const s of [1, -1]) {
       for (const k of [0.85, 0.6, 0.4]) {
@@ -110,18 +112,38 @@ export function layoutYards(city, onRoad, onRail, onDrive = onRoad) {
         const drive = driveway(r);
         if (drive) take(drive);
         lots.push({ rect: take(r), stalls: Math.floor((2 * half) / STALL), drive });
+        lotSide = s; lotHalf = half;
         break lot;
       }
     }
+    const yard = -lotSide || 1; // entrances face the yard, away from the parking
+    const fit = (fx, fz, f0, f1, s0, s1, along = 0) => {
+      const r = frameRect(o.cx + o.ux * along, o.cz + o.uz * along, fx, fz, f0, f1, s0, s1);
+      return clear(r, b) ? take(r) : null;
+    };
+    // benches by the entrances, every 12 m along the yard side, backs to the wall
+    for (let t = -o.a + 4; t <= o.a - 4; t += 12) { const r = fit(vx * yard, vz * yard, o.b + 1, o.b + 1.8, -1, 1, t); if (r) benches.push(r); }
+    // bin site just past the end of the parking
+    if (lotSide) for (const e of [1, -1]) { const r = fit(vx * lotSide, vz * lotSide, o.b + 2.5, o.b + 4.5, -2.2, 2.2, e * (lotHalf + 3.5)); if (r) { bins.push(r); break; } }
     // a playground for every other block (bigger blocks always): in the yard, clear of the walls
-    if (b.id % 2 && o.a * o.b < 300) continue;
-    play: for (const s of [-1, 1]) {
-      for (const along of [0, -o.a / 2, o.a / 2]) {
-        for (const off of [5, 9]) {
-          const f0 = o.b + off;
-          const r = frameRect(o.cx + o.ux * along, o.cz + o.uz * along, vx * s, vz * s, f0, f0 + 2 * PLAY, -PLAY, PLAY);
-          if (clear(r, b)) { playgrounds.push(take(r)); break play; }
+    if (!(b.id % 2 && o.a * o.b < 300)) {
+      play: for (const s of [-1, 1]) {
+        for (const along of [0, -o.a / 2, o.a / 2]) {
+          for (const off of [5, 9]) {
+            const f0 = o.b + off;
+            const r = frameRect(o.cx + o.ux * along, o.cz + o.uz * along, vx * s, vz * s, f0, f0 + 2 * PLAY, -PLAY, PLAY);
+            if (clear(r, b)) { playgrounds.push(take(r)); break play; }
+          }
         }
+      }
+    }
+    // clothes-drying frame out in the yard
+    dry: for (const f0 of [8, 14, 22]) for (const t of [o.a / 2, -o.a / 2, 0]) { const r = fit(vx * yard, vz * yard, o.b + f0, o.b + f0 + 1, -3.5, 3.5, t); if (r) { dryers.push(r); break dry; } }
+    // a row of tin garages behind every third block, doors towards the block
+    if (b.id % 3 === 0) {
+      gar: for (const s of [yard, -yard]) for (const f0 of [20, 28, 36]) for (let n = 6; n >= 3; n--) {
+        const r = fit(vx * s, vz * s, o.b + f0, o.b + f0 + 6, -n * 1.6, n * 1.6);
+        if (r) { garages.push({ rect: r, n }); break gar; }
       }
     }
   }
@@ -147,7 +169,7 @@ export function layoutYards(city, onRoad, onRail, onDrive = onRoad) {
       break;
     }
   }
-  return { lots, playgrounds, plots };
+  return { lots, playgrounds, plots, benches, bins, dryers, garages };
 }
 
 /**

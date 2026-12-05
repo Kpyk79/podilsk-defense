@@ -59,6 +59,44 @@ function fence(q, r, color) {
   }
 }
 
+/** Vertex-coloured parts merged into one geometry: add(geo, colour, x, y, z, rz, rx). */
+function kit(build) {
+  const parts = [];
+  const add = (geo, color, x, y, z, rz = 0, rx = 0) => {
+    geo.rotateZ(rz).rotateX(rx).translate(x, y, z);
+    const c = new THREE.Color(color), n = geo.attributes.position.count;
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => [c.r, c.g, c.b][i % 3]), 3));
+    parts.push(geo.toNonIndexed());
+  };
+  build(add, (w, h, d) => new THREE.BoxGeometry(w, h, d));
+  return mergeGeometries(parts);
+}
+// local frame of every yard thing: x away from the block (the rect's u), z along it
+const benchKit = () => kit((add, box) => { // concrete legs, wooden seat and back, the back to the wall
+  for (const z of [-0.8, 0.8]) add(box(0.5, 0.42, 0.12), '#9a9890', 0, 0.21, z);
+  add(box(0.42, 0.06, 1.9), '#7a5434', 0, 0.45, 0);
+  add(box(0.06, 0.4, 1.9), '#7a5434', -0.22, 0.72, 0);
+});
+const binKit = () => kit((add, box) => { // three containers on a slab behind a low screen
+  add(box(2, 0.1, 4.4), '#8f8d86', 0, 0.05, 0);
+  add(box(0.08, 1.4, 4.4), '#6f7a5a', -1, 0.7, 0);
+  [['#2f6b3a', -1.4], ['#2f6b3a', 0], ['#2a5a9a', 1.4]].forEach(([c, z]) => {
+    add(box(1, 1.1, 1.2), c, 0, 0.65, z);
+    add(box(1.05, 0.08, 1.25), '#22251f', 0, 1.24, z);
+  });
+});
+const dryerKit = () => kit((add, box) => { // two T-poles with washing lines between
+  for (const z of [-3.2, 3.2]) { add(box(0.07, 2, 0.07), '#5a6a72', 0, 1, z); add(box(1.4, 0.06, 0.06), '#5a6a72', 0, 1.95, z); }
+  for (const x of [-0.6, -0.2, 0.2, 0.6]) add(box(0.015, 0.015, 6.4), '#d8d4cc', x, 1.93, 0);
+});
+const garageBody = () => kit((add, box) => { // one tin garage, 3.2 x 6 m, door on the side towards the block (-x)
+  add(box(6, 2.3, 3.1), '#ffffff', 3, 1.15, 0);
+  add(box(6.2, 0.08, 3.2), '#ffffff', 3, 2.34, 0, 0, 0.04);
+});
+const garageDoor = () => kit((add, box) => { add(box(0.05, 1.95, 2.6), '#ffffff', -0.03, 1, 0); add(box(0.06, 0.08, 0.08), '#2a2a2a', -0.07, 1, 0.9); });
+const GARAGE = ['#7d8288', '#8a6f55', '#6a7560', '#9aa0a4', '#7a4a3a', '#5f6870'];
+const DOORS = ['#2f5a8a', '#7a2a24', '#3a6a3a', '#4a4f55', '#9a7a2a', '#2a2a2a'];
+
 /** Playground kit in local metres (x across, z along, y up), merged with vertex colours. */
 function playgroundKit() {
   const parts = [];
@@ -100,7 +138,7 @@ export function buildYards(scene, data, city) {
   const onRoad = roadDepth(data.roads, () => true);
   const onRail = roadDepth((data.rails ?? []).map((f) => ['rail', 5, f]), () => true);
   const onDrive = roadDepth(data.roads, (k) => ROAD_KINDS.car.has(k));
-  const { lots, playgrounds, plots } = layoutYards(city, onRoad, onRail, onDrive);
+  const { lots, playgrounds, plots, benches, bins, dryers, garages } = layoutYards(city, onRoad, onRail, onDrive);
   const rnd = mulberry32(5);
   const tiles = new Map();
   const at = (r) => { const k = tileKey(r.cx, r.cz); if (!tiles.has(k)) tiles.set(k, { fence: new Quads(), garden: new Quads(), lot: new Quads(), drive: new Quads(), play: new Quads() }); return tiles.get(k); };
@@ -148,6 +186,40 @@ export function buildYards(scene, data, city) {
     kit.computeBoundingSphere();
     scene.add(kit);
   }
+  // benches, bin sites, drying frames and garage rows, one instanced mesh each
+  const yardMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+  const place = (geo, list, mat = yardMat) => {
+    if (!list.length) return null;
+    const m = new THREE.InstancedMesh(geo, mat, list.length);
+    list.forEach(({ x, z, yaw, color: c }, i) => {
+      dummy.position.set(x, heightAt(x, z), z);
+      dummy.rotation.set(0, yaw, 0);
+      dummy.updateMatrix();
+      m.setMatrixAt(i, dummy.matrix);
+      if (c) m.setColorAt(i, color.set(c));
+    });
+    m.castShadow = m.receiveShadow = true;
+    m.computeBoundingSphere();
+    scene.add(m);
+    return m;
+  };
+  const centre = (r) => ({ x: r.cx, z: r.cz, yaw: yawOf(r) });
+  place(benchKit(), benches.map(centre));
+  place(binKit(), bins.map(centre));
+  place(dryerKit(), dryers.map(centre));
+  const boxes = [], doors = [];
+  garages.forEach(({ rect: r, n }, g) => {
+    const vx = -r.uz, vz = r.ux;
+    for (let i = 0; i < n; i++) {
+      const s = -r.b + 3.2 * (i + 0.5), x = r.cx - r.ux * r.a + vx * s, z = r.cz - r.uz * r.a + vz * s; // from the door edge
+      boxes.push({ x, z, yaw: yawOf(r), color: GARAGE[(g + i * 2) % GARAGE.length] });
+      doors.push({ x, z, yaw: yawOf(r), color: DOORS[(g * 3 + i) % DOORS.length] });
+    }
+  });
+  const tin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.4 });
+  place(garageBody(), boxes, tin);
+  place(garageDoor(), doors, tin);
+
   const variants = carVariants().filter((v) => v.len < 5);
   const cars = variants.map(() => []);
   for (const { rect, stalls, drive } of lots) {
@@ -176,7 +248,8 @@ export function buildYards(scene, data, city) {
   });
 
   // trees stay out of the beds, lots and playgrounds
-  const used = [...plots.map((p) => p.garden).filter(Boolean), ...lots.map((l) => l.rect), ...lots.map((l) => l.drive).filter(Boolean), ...playgrounds];
+  const used = [...plots.map((p) => p.garden).filter(Boolean), ...lots.map((l) => l.rect), ...lots.map((l) => l.drive).filter(Boolean), ...playgrounds,
+    ...benches, ...bins, ...dryers, ...garages.map((g) => g.rect)];
   const grid = new Map();
   for (const r of used) {
     const R = Math.max(r.a, r.b);
@@ -190,5 +263,5 @@ export function buildYards(scene, data, city) {
   const avoid = (x, z) => (grid.get(`${Math.floor(x / 40)},${Math.floor(z / 40)}`) ?? []).some((r) => inRect({ ...r, a: r.a + 1.5, b: r.b + 1.5 }, x, z));
   const parked = cars.flat().filter((c) => c.drive && c.mesh);
   // departures(carGraph): cars pulling out of these lots onto the streets (departures.js)
-  return { avoid, departures: (carGraph) => createDepartures({ parked, carGraph }), counts: { plots: plots.length, gardens: plots.filter((p) => p.garden).length, lots: lots.length, playgrounds: playgrounds.length } };
+  return { avoid, departures: (carGraph) => createDepartures({ parked, carGraph }), counts: { benches: benches.length, bins: bins.length, dryers: dryers.length, garages: garages.reduce((n, g) => n + g.n, 0), plots: plots.length, gardens: plots.filter((p) => p.garden).length, lots: lots.length, playgrounds: playgrounds.length } };
 }

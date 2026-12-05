@@ -52,4 +52,17 @@ describe('yards', () => {
     expect(drive).not.toBe(null);
     expect(drive.cz + Math.abs(drive.a * drive.uz)).toBeGreaterThan(36.5); // reaches the carriageway
   });
+
+  it('adds benches, a bin site, a drying frame and garages without overlaps', () => {
+    const { lots, playgrounds, benches, bins, dryers, garages } = layoutYards(cityOf([house(0, 0, 0, 60, 12, true)]), () => -99, noRail);
+    expect(benches.length).toBeGreaterThan(2);
+    expect(bins).toHaveLength(1);
+    expect(dryers).toHaveLength(1);
+    expect(garages).toHaveLength(1); // id 0: every third block
+    expect(garages[0].n).toBeGreaterThanOrEqual(3);
+    const all = [lots[0].rect, ...playgrounds, ...benches, ...bins, ...dryers, garages[0].rect];
+    for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) expect(rectsOverlap(all[i], all[j])).toBe(false);
+    // benches by the wall on the side away from the parking
+    for (const b of benches) expect(Math.sign(b.cz)).toBe(-Math.sign(lots[0].rect.cz));
+  });
 });
