@@ -17,7 +17,7 @@ export const CONFIG = {
     density: 1.25, pace: 0.65, // more attackers, launched closer together
     comboWindow: 4, comboStep: 3, comboMax: 5, // kills within 4 s chain; +x1 every 3 kills
     interest: 0.1, interestCap: 2000,
-    fineHit: 150, fineDestroyed: 500, cleanBonus: 1500, // per building hit / brought down; a wave with no hits
+    fineHit: 150, fineDestroyed: 500, fineCap: 2000, cleanBonus: 1500, // per building hit / brought down (at most fineCap a wave); a wave with no hits
     upgradeShare: 0.6, maxLevel: 3, // level n -> n+1 costs 60% of the price times n
   },
   spawnRadius: 5200,

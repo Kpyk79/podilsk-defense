@@ -7,6 +7,9 @@ export const comboMult = (streak, a) => Math.min(a.comboMax, 1 + Math.floor(Math
 /** Interest paid on unspent money at the end of a wave. */
 export const interestOn = (money, a) => Math.min(a.interestCap, Math.floor(Math.max(0, money) * a.interest));
 
+/** The part of a fine still charged this wave, given what was already fined (fines stop at fineCap a wave). */
+export const fineDue = (amount, finedThisWave, a) => Math.max(0, Math.min(amount, a.fineCap - finedThisWave));
+
 /** Price of raising a unit from `level` to level + 1, or null at the top level. */
 export const upgradeCost = (spec, level, a) => (level >= a.maxLevel ? null : Math.round(spec.cost * a.upgradeShare * level));
 

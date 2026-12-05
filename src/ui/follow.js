@@ -1,7 +1,6 @@
 // Follow camera + telemetry for one enemy drone/missile or one of our units.
 import * as THREE from 'three';
 import { compass } from './attackPanel.js';
-import { CONFIG } from '../config.js';
 import { ICON } from './icons.js';
 import { picHtml, vsHtml, SENSOR } from './shop.js';
 
@@ -141,7 +140,7 @@ export function createFollow({ camera, controls, game, hud, setFreeTarget = () =
       upBtn.textContent = up === null ? 'Макс. рівень' : `Прокачати −${up.toLocaleString('uk-UA')}`;
       upBtn.disabled = up === null || game.state.money < up;
       if (!sellBtn.dataset.confirm) {
-        const refund = !r.alive ? 0 : Math.round(s.cost * (game.state.wave === 0 ? 1 : CONFIG.sellRefund));
+        const refund = game.refundOf(r);
         sellBtn.textContent = r.alive ? `Продати +${refund.toLocaleString('uk-UA')}` : 'Прибрати уламки';
       }
       live.innerHTML = unitLive(r, s);

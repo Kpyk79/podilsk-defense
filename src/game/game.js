@@ -6,7 +6,7 @@ import { pointInPolygon } from '../lib/geo.js';
 import { createDrones } from './drones.js';
 import { createDefenses } from './defenses.js';
 import { silentAudio } from '../audio/sound.js';
-import { comboMult, interestOn, upgradeCost, upgradedSpec, arcadePlan } from './arcade.js';
+import { fineDue, comboMult, interestOn, upgradeCost, upgradedSpec, arcadePlan } from './arcade.js';
 
 const A = CONFIG.arcade;
 
@@ -21,7 +21,7 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
     score: 0, combo: 1, nextIn: 0, // arcade: points, current kill multiplier, seconds to the next wave
   };
   const arcade = () => state.mode === 'arcade';
-  let clock = 0, lastKill = -1e9, streak = 0, waveHits = 0;
+  let clock = 0, lastKill = -1e9, streak = 0, waveHits = 0, waveFined = 0;
   const emit = (event) => listeners.forEach((fn) => fn(state, event));
   const set = (patch, event) => { Object.assign(state, patch); emit(event); };
 
@@ -63,8 +63,11 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
   }
 
   /** Arcade fine for a hit on the town; it also breaks the kill combo. */
-  function fine(amount) {
+  function fine(full) {
     streak = 0;
+    const amount = fineDue(full, waveFined, A);
+    waveFined += amount;
+    if (!amount) return set({ combo: 1 });
     set({ money: Math.max(0, state.money - amount), combo: 1 }, { type: 'fine', amount });
   }
 
@@ -139,10 +142,13 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
     return null;
   }
 
+  /** What selling `u` returns: its price plus upgrades paid, in full before the first attack, half afterwards. */
+  const refundOf = (u) => (!u.alive ? 0 : Math.round((u.spec.cost + (u.upgraded ?? 0)) * (state.wave === 0 ? 1 : CONFIG.sellRefund)));
+
   /** Sells a unit back: full price before the first attack, half afterwards; wrecks are only cleared. */
   function sell(u) {
     if (!defenses.units.includes(u)) return 'Засіб уже прибрано';
-    const refund = !u.alive ? 0 : Math.round(u.spec.cost * (state.wave === 0 ? 1 : CONFIG.sellRefund));
+    const refund = refundOf(u);
     defenses.remove(u);
     set({ money: state.money + refund }, { type: 'sold', refund });
     return null;
@@ -157,7 +163,11 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
     if (cost === null) return 'Найвищий рівень';
     if (state.money < cost) return 'Не вистачає грошей';
     u.level = level + 1;
-    u.spec = upgradedSpec(CONFIG.defenses[u.type], u.level);
+    u.upgraded = (u.upgraded ?? 0) + cost;
+    const base = CONFIG.defenses[u.type];
+    u.spec = upgradedSpec(base, u.level);
+    const k = u.spec.range / base.range;
+    u.zone?.scale.set(k, 1, k); // the EW cover ring grows with the reach
     set({ money: state.money - cost }, { type: 'upgraded', level: u.level });
     return null;
   }
@@ -202,7 +212,7 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
     if (state.waveActive || state.gameOver) return 'Атака вже триває';
     const wave = state.wave + 1;
     plan = arcade() ? arcadePlan(CONFIG.autoAttack(wave), CONFIG.drones, A) : manualPlan ? sanitizePlan(manualPlan) : CONFIG.autoAttack(wave);
-    waveHits = 0;
+    waveHits = 0; waveFined = 0;
     queue = Object.keys(CONFIG.drones).flatMap((k) => Array(plan[k] ?? 0).fill(k));
     if (!queue.length) return 'Немає жодного засобу атаки';
     for (let i = queue.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [queue[i], queue[j]] = [queue[j], queue[i]]; }
@@ -305,7 +315,7 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
 
   return {
     snapshot, restore,
-    state, update, place, canPlace, startWave, sell, relocate, upgrade, nextUpgrade, startArcade,
+    state, update, place, canPlace, startWave, sell, refundOf, relocate, upgrade, nextUpgrade, startArcade,
     setSpeed: (speed) => set({ speed }),
     setAttackMode: (attackMode) => { if (!arcade()) set({ attackMode }); },
     onChange: (fn) => { listeners.add(fn); fn(state); },

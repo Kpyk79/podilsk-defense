@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { comboMult, interestOn, upgradeCost, upgradedSpec, arcadePlan } from './arcade.js';
+import { fineDue, comboMult, interestOn, upgradeCost, upgradedSpec, arcadePlan } from './arcade.js';
 
 const A = { comboStep: 3, comboMax: 5, interest: 0.1, interestCap: 2000, upgradeShare: 0.6, maxLevel: 3, density: 1.5, pace: 0.5 };
 
@@ -11,6 +11,12 @@ describe('arcade economy', () => {
     expect(interestOn(5000, A)).toBe(500);
     expect(interestOn(99999, A)).toBe(2000);
     expect(interestOn(-50, A)).toBe(0);
+  });
+  it('fines stop at the per-wave cap', () => {
+    const a = { fineCap: 2000 };
+    expect(fineDue(500, 0, a)).toBe(500);
+    expect(fineDue(500, 1800, a)).toBe(200);
+    expect(fineDue(150, 2000, a)).toBe(0);
   });
   it('upgrades cost more each level and stop at the top', () => {
     expect(upgradeCost({ cost: 1000 }, 1, A)).toBe(600);
