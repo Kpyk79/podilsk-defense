@@ -5,6 +5,7 @@ import { createEffects } from './render/effects.js';
 import { buildBuildings } from './city/buildings.js';
 import { buildTerrain } from './city/terrain.js';
 import { buildTrees } from './city/trees.js';
+import { buildYards } from './city/yardModels.js';
 import { buildParks } from './city/parks.js';
 import { withStationSquare, buildStationSquare } from './city/stationSquare.js';
 import { isCathedral, buildCathedral } from './city/cathedral.js';
@@ -82,7 +83,8 @@ async function start() {
   await step(45, 'Зводимо будинки…');
   const city = buildBuildings(data, view.scene, { modelled: (b) => isCathedral(b) || isFireStation(b) });
   await step(70, 'Садимо дерева…');
-  buildTrees(data, city, view.scene);
+  const yards = buildYards(view.scene, data, city); // before the trees, which keep out of beds and lots
+  buildTrees(data, city, view.scene, { avoid: yards.avoid });
   buildParks(data, view.scene);
   buildStationSquare(view.scene, city);
   buildShevchenko(view.scene);

@@ -31,7 +31,8 @@ function branchesGeometry() {
   return mergeGeometries(parts.map((g) => g.toNonIndexed()));
 }
 
-export function buildTrees(data, city, scene) {
+/** avoid(x, z): spots kept free (garden beds, parking lots, playgrounds). */
+export function buildTrees(data, city, scene, { avoid = () => false } = {}) {
   const rnd = mulberry32(7);
   // gardens: fruit trees around private houses and a few around blocks; these are what the
   // player sees in town, so they are always kept and the forests share the remaining budget
@@ -45,7 +46,7 @@ export function buildTrees(data, city, scene) {
     for (let k = 0; k < count; k++) {
       const a = rnd() * Math.PI * 2, r = b.radius + 3 + rnd() * 10;
       const x = b.cx + Math.cos(a) * r, z = b.cz + Math.sin(a) * r;
-      if (onRoad(x, z) > -1.5 || city.near(x, z, 3).some((o) => pointInPolygon(x, z, o.flat))) continue;
+      if (onRoad(x, z) > -1.5 || avoid(x, z) || city.near(x, z, 3).some((o) => pointInPolygon(x, z, o.flat))) continue;
       gardens.push([x, z, 0.8 + rnd() * 0.6, false]);
     }
   }
@@ -65,7 +66,7 @@ export function buildTrees(data, city, scene) {
       const x = bb.minX + rnd() * (bb.maxX - bb.minX), z = bb.minZ + rnd() * (bb.maxZ - bb.minZ);
       if (!pointInPolygon(x, z, flat)) continue;
       // keep alleys and roads clear, and no trees inside buildings
-      if (inTown && (onRoad(x, z) > -2 || city.near(x, z, 4).some((o) => pointInPolygon(x, z, o.flat)))) continue;
+      if (inTown && (onRoad(x, z) > -2 || avoid(x, z) || city.near(x, z, 4).some((o) => pointInPolygon(x, z, o.flat)))) continue;
       spots.push([x, z, 1 + rnd() * 0.7, kind === 'firs' || (kind === 'forest' && rnd() < 0.45)]);
       i++;
     }

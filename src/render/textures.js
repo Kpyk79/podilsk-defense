@@ -213,6 +213,53 @@ export function kioskFacade() {
   return { map: tex(c), emissive: tex(e) };
 }
 
+/** Garden fence, 1.5 m of it: vertical boards with gaps (alpha), rails behind. White, tinted per plot. */
+export function picketFence() {
+  const W = 128, H = 128;
+  const [c, ctx] = canvas(W, H);
+  ctx.fillStyle = '#d8d8d8'; ctx.fillRect(0, H * 0.25, W, 6); ctx.fillRect(0, H * 0.75, W, 6); // rails
+  for (let x = 0; x < W; x += 16) {
+    const top = 4 + rnd() * 4;
+    ctx.fillStyle = hsl(0, 0, 88 + rnd() * 10);
+    ctx.fillRect(x + 2, top, 11, H - top);
+    ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(x + 11, top, 2, H - top);
+  }
+  return tex(c);
+}
+
+/** Vegetable garden: dug soil with crop rows (rows run along v). */
+export function vegetableRows() {
+  const W = 256;
+  const [c, ctx] = base(W, W, '#6b5236');
+  grain(ctx, W, W, { blots: 200, size: 14, palette: ['#5a432b', '#7d6142', '#4d3a26'], grainAmt: 20 });
+  for (let x = 0; x < W; x += 32) {
+    ctx.fillStyle = 'rgba(40,28,16,0.35)'; ctx.fillRect(x + 22, 0, 8, W); // furrow
+    const crop = rnd();
+    for (let y = 0; y < W; y += 6 + rnd() * 6) {
+      ctx.fillStyle = crop < 0.75 ? hsl(85 + rnd() * 30, 45, 26 + rnd() * 16) : hsl(30, 25, 40);
+      ctx.beginPath(); ctx.arc(x + 11 + (rnd() - 0.5) * 4, y, 4 + rnd() * 4, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  return tex(c);
+}
+
+/** One parking stall (2.7 × 5.5 m): asphalt with a white line on one side and a kerb stone at the far end. */
+export function parkingStall() {
+  const W = 128, H = 256;
+  const [c, ctx] = base(W, H, '#4a4b4d');
+  grain(ctx, W, H, { blots: 60, size: 16, palette: ['#3e3f41', '#56575a'], grainAmt: 18 });
+  ctx.fillStyle = '#e8e8e2'; ctx.fillRect(0, 0, 5, H);
+  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(30 + rnd() * 50, 60 + rnd() * 120, 22, 30); // oil stain
+  return tex(c);
+}
+
+/** Rubber safety surface of a playground. */
+export function rubberSurface() {
+  const [c, ctx] = base(128, 128, '#b5523f');
+  grain(ctx, 128, 128, { blots: 50, size: 10, palette: ['#a34736', '#c86650', '#4f8a5a'], grainAmt: 26 });
+  return tex(c);
+}
+
 /** marked: 'main' (edge lines + dashed centre), 'centre' (dashed centre only) or falsy (worn plain). */
 export function asphalt(marked) {
   const W = 256, H = 512; // u: across the road, v: 16 m along it
