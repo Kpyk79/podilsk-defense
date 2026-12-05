@@ -33,6 +33,42 @@ export function placeAgent(agent, nodes, side, out) {
   return out;
 }
 
+/** Multi-source Dijkstra over an undirected graph: next[n] = the neighbour one step closer to the nearest
+ * source, -1 at a source, -2 where no source can be reached. */
+export function shelterHops(nodes, sources) {
+  const dist = new Float64Array(nodes.length).fill(Infinity), next = new Int32Array(nodes.length).fill(-2), heap = [];
+  const swap = (i, j) => { [heap[i], heap[j]] = [heap[j], heap[i]]; };
+  const push = (d, n) => {
+    heap.push([d, n]);
+    for (let i = heap.length - 1, up; i && heap[(up = (i - 1) >> 1)][0] > d; i = up) swap(i, up);
+  };
+  const pop = () => {
+    const top = heap[0], last = heap.pop();
+    if (heap.length) {
+      heap[0] = last;
+      for (let i = 0; ;) {
+        const l = 2 * i + 1, r = l + 1;
+        let m = i;
+        if (l < heap.length && heap[l][0] < heap[m][0]) m = l;
+        if (r < heap.length && heap[r][0] < heap[m][0]) m = r;
+        if (m === i) break;
+        swap(i, m); i = m;
+      }
+    }
+    return top;
+  };
+  for (const s of sources) if (s >= 0 && dist[s] > 0) { dist[s] = 0; next[s] = -1; push(0, s); }
+  while (heap.length) {
+    const [d, n] = pop();
+    if (d > dist[n]) continue;
+    for (const { to } of nodes[n].adj) {
+      const nd = d + Math.hypot(nodes[to].x - nodes[n].x, nodes[to].z - nodes[n].z);
+      if (nd < dist[to]) { dist[to] = nd; next[to] = n; push(nd, to); }
+    }
+  }
+  return next;
+}
+
 /** Random walk: any neighbour except the way back, unless it is a dead end. */
 export function wander(nodes) {
   return (ag) => {
@@ -158,7 +194,14 @@ export function createTraffic({ scene, carGraph, walkGraph, buses = null }) {
   });
   const carNext = wander(carGraph.nodes), roam = wander(walkGraph.nodes);
   // errands: a walker heads along a route to a venue, then stays inside out of sight
+  let shelterNodes = [], hops = null; // basements of apartment blocks and schools, routed to on the siren
   const pedNext = (p) => {
+    if (p.shelter) {
+      const next = hops[p.b];
+      if (next < 0) { p.safe = true; return -1; } // in the shelter (or none reachable: hides where it is)
+      p.w = walkGraph.nodes[p.b].adj.find((e) => e.to === next)?.w ?? p.w;
+      return next;
+    }
     if (p.route?.length) {
       const next = p.route.shift();
       p.w = walkGraph.nodes[p.b].adj.find((e) => e.to === next)?.w ?? p.w;
@@ -192,10 +235,22 @@ export function createTraffic({ scene, carGraph, walkGraph, buses = null }) {
   const carSide = (c) => (c.w ?? 6) * 0.25;
   const pedSide = (p) => p.side * ((p.w ?? 6) / 2 + 1.2);
 
-  // on the siren, those heading for a shelter run along the street for a few seconds before they are inside
-  const sheltered = (p) => alarm && p.shelterChance < 0.75 && !(p.rush > 0);
+  // on the siren, those heading for a shelter run to the nearest one; too far (the private-house sector) and after RUSH s
+  // they duck into the nearest cellar instead
+  const RUSH = 30;
+  const sheltered = (p) => alarm && p.shelterChance < 0.75 && (p.safe || !(p.rush > 0));
+  function sirenChanged(on) {
+    if (on && !hops) hops = shelterHops(walkGraph.nodes, shelterNodes);
+    for (const p of peds) {
+      const go = on && p.shelterChance < 0.75 && !(p.inside > 0);
+      Object.assign(p, { rush: go ? RUSH : 0, shelter: go, safe: false });
+      if (!go) continue;
+      p.route = null; p.goal = null;
+      if (hops[p.b] === p.a) { [p.a, p.b] = [p.b, p.a]; p.s = p.len - p.s; } // turn round if the shelter is behind
+    }
+  }
   function update(dt, { daylight, alarmOn, hour = 12, view = { x: 0, z: 0 } }) {
-    if (alarmOn !== alarm) for (const p of peds) p.rush = alarmOn && p.shelterChance < 0.75 ? 3 + Math.random() * 12 : 0;
+    if (alarmOn !== alarm) sirenChanged(alarmOn);
     alarm = alarmOn;
     lastHour = hour;
     density = streetDensity(hour);
@@ -253,7 +308,7 @@ export function createTraffic({ scene, carGraph, walkGraph, buses = null }) {
       } else if (!p.goal && venues.length && Math.random() < dt / 90) startErrand(p);
       const away = p.dead > 0 || p.inside > 0 || i >= activePeds || sheltered(p);
       if (p.rush > 0) p.rush -= dt;
-      p.speed = p.rush > 0 ? p.base * 3 : p.base;
+      p.speed = p.rush > 0 && !p.safe ? p.base * 3 : p.base;
       if (!away) advance(p, walkGraph.nodes, dt, pedNext);
       placeAgent(p, walkGraph.nodes, pedSide(p), P);
       if (away || Math.abs(P.x - view.x) > PED_VIEW || Math.abs(P.z - view.z) > PED_VIEW) {
@@ -321,5 +376,12 @@ export function createTraffic({ scene, carGraph, walkGraph, buses = null }) {
     venues = [...baseVenues];
   }
 
-  return { update, blast, setHotspots, setVenues, cars, peds, get density() { return density; } };
+  /** Shelters [{ x, z }]: the walk-graph node at each, if one is within 60 m. */
+  function setShelters(points) {
+    shelterNodes = points.map((p) => walkGraph.nearest(p.x, p.z))
+      .filter((n, k) => n >= 0 && Math.hypot(walkGraph.nodes[n].x - points[k].x, walkGraph.nodes[n].z - points[k].z) < 60);
+    hops = null;
+  }
+
+  return { update, blast, setHotspots, setVenues, setShelters, cars, peds, get density() { return density; } };
 }

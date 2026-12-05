@@ -108,6 +108,10 @@ async function start() {
   const traffic = createTraffic({ scene: view.scene, carGraph, walkGraph, buses });
   const departures = yards.departures(carGraph);
   traffic.setVenues(data.places ?? []); // people run errands: shops, cafés, banks, offices, the station
+  traffic.setShelters([ // on the siren people run to basements of apartment blocks (3+ floors) and schools
+    ...city.buildings.filter((b) => b.isApt && b.wallH >= 8).map((b) => ({ x: b.cx, z: b.cz })),
+    ...(data.places ?? []).filter(([k]) => k === 'school').map(([, , x, z]) => ({ x, z })),
+  ]);
   const lights = createStreetLights({ scene: view.scene, roads: data.roads, city });
   const newYear = buildNewYear(view.scene, lights.spots);
   await step(90, 'Розгортаємо ППО…');
