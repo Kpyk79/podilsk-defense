@@ -1,6 +1,7 @@
 // Time of day and weather: drives the sky, sun/moon, fog, lit windows, rain/snow and wind,
 // and tells the game how well each AD sensor works right now.
 import * as THREE from 'three';
+import { createSeasons } from './season.js';
 import { QUALITY } from '../quality.js';
 import { sensorEffect, sunElevation, daylightFromElevation, weatherFromCode } from './conditions.js';
 
@@ -43,6 +44,7 @@ export const WEATHER_PRESETS = {
 
 export function createEnvironment(view, effects) {
   const { scene, renderer, sky, sun, hemi, sunDir, lightDir, bloom } = view;
+  const seasons = createSeasons(scene);
   const listeners = new Set();
   const state = {
     autoTime: true, hour: 14,
@@ -69,6 +71,7 @@ export function createEnvironment(view, effects) {
   precip.frustumCulled = false;
   precip.visible = false;
   scene.add(precip);
+  let precipOn = false;
 
   // night: a soft light over the centre of the view so the town stays readable (always added: no shader recompiles)
   const glow = new THREE.PointLight(0xd8e2ff, 0, 1, 0);
@@ -101,6 +104,7 @@ export function createEnvironment(view, effects) {
     sky.material.uniforms.sunPosition.value.copy(sunDir);
     const daylight = daylightFromElevation(elev);
     const overcast = Math.min(1, w.cloud / 100);
+    seasons.apply(w);
     Object.assign(env, { daylight, kind: w.kind, wind: w.wind, visibility: w.visibility, cloud: w.cloud, hour: state.hour, temp: w.temp });
 
     if (elev > -2) {
@@ -136,7 +140,7 @@ export function createEnvironment(view, effects) {
     windowMats ??= collectWindows();
     for (const m of windowMats) m.emissiveIntensity = m.userData.baseEmissive * (0.25 + 3 * (1 - daylight));
     const wet = w.kind === 'rain' || w.kind === 'storm';
-    precip.visible = wet || w.kind === 'snow';
+    precipOn = wet || w.kind === 'snow';
     precipMat.size = w.kind === 'snow' ? 1.6 : 0.8;
     precipMat.color.set(w.kind === 'snow' ? 0xffffff : 0xaec4d8);
     precipMat.opacity = w.kind === 'snow' ? 0.85 : 0.45;
@@ -162,6 +166,8 @@ export function createEnvironment(view, effects) {
       weatherTimer -= dt;
       if (weatherTimer <= 0) { weatherTimer = 900; refreshWeather(); }
     }
+    // the flakes fill a 700 m box round the view target: from far out it would read as a cloud over one block
+    precip.visible = precipOn && view.camera.position.distanceTo(target) < 900;
     if (precip.visible) {
       const w = state.weather;
       const snow = w.kind === 'snow';
@@ -189,7 +195,7 @@ export function createEnvironment(view, effects) {
   return {
     state, env, update,
     /** Call after materials were swapped (lite presets) so night windows drive the new ones. */
-    refreshMaterials: () => { windowMats = null; },
+    refreshMaterials: () => { windowMats = null; seasons.refresh(); apply(); },
     effect: (spec) => sensorEffect(spec, env),
     onChange: (fn) => { listeners.add(fn); fn(state, env); },
     setTime(auto, hour) {

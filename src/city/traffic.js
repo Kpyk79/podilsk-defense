@@ -70,6 +70,12 @@ function lampGeometry() {
   return g;
 }
 
+// how long people stay at each kind of place, seconds [min, max]; station and stop: they leave by train or bus
+const STAY = {
+  shop: [25, 120], food: [60, 300], pharmacy: [20, 60], bank: [40, 180], post: [30, 120], fuel: [20, 60],
+  health: [120, 600], office: [120, 600], school: [200, 900], kindergarten: [30, 90], hotel: [300, 900],
+  station: [60, 240], stop: [30, 150], hospital: [120, 600], police: [60, 300],
+};
 const ROAD_LIFT = 0.36; // matches the road ribbons in terrain.js
 
 export function createTraffic({ scene, carGraph, walkGraph, buses = null }) {
@@ -150,7 +156,36 @@ export function createTraffic({ scene, carGraph, walkGraph, buses = null }) {
       size: 0.88 + Math.random() * 0.2, order: Math.random(),
     });
   });
-  const carNext = wander(carGraph.nodes), pedNext = wander(walkGraph.nodes);
+  const carNext = wander(carGraph.nodes), roam = wander(walkGraph.nodes);
+  // errands: a walker heads along a route to a venue, then stays inside out of sight
+  const pedNext = (p) => {
+    if (p.route?.length) {
+      const next = p.route.shift();
+      p.w = walkGraph.nodes[p.b].adj.find((e) => e.to === next)?.w ?? p.w;
+      return next;
+    }
+    if (p.goal) { // arrived
+      const [lo, hi] = STAY[p.goal.kind] ?? STAY.shop;
+      p.inside = lo + Math.random() * (hi - lo);
+      p.travel = p.goal.kind === 'station' || p.goal.kind === 'stop';
+      p.goal = null;
+      return -1;
+    }
+    return roam(p);
+  };
+  let venues = [], baseVenues = [];
+  const toVenues = (list) => list.map(({ x, z, kind }) => ({ node: walkGraph.nearest(x, z), x, z, kind }))
+    .filter((v) => v.node >= 0 && walkGraph.nodes[v.node].adj.length && Math.hypot(walkGraph.nodes[v.node].x - v.x, walkGraph.nodes[v.node].z - v.z) < 60);
+  function startErrand(p) {
+    let best = null, bd = 700;
+    for (let k = 0; k < 6; k++) {
+      const v = venues[Math.floor(Math.random() * venues.length)];
+      const d = Math.hypot(v.x - walkGraph.nodes[p.b].x, v.z - walkGraph.nodes[p.b].z);
+      if (d < bd) { bd = d; best = v; }
+    }
+    const route = best && walkGraph.path(p.b, best.node);
+    if (route) { p.route = route.slice(1); p.goal = best; }
+  }
 
   let alarm = false, density = 0.5;
   const wreckColor = new THREE.Color('#1a1714');
@@ -209,7 +244,11 @@ export function createTraffic({ scene, carGraph, walkGraph, buses = null }) {
     for (let i = 0; i < peds.length; i++) {
       const p = peds[i];
       if (p.dead > 0) { p.dead -= dt; if (p.dead <= 0) Object.assign(p, spawn(walkGraph, p.base, false)); }
-      const away = p.dead > 0 || i >= activePeds || (alarm && p.shelterChance < 0.75);
+      if (p.inside > 0) { // in a shop, an office, or gone by train or bus (then someone else arrives elsewhere)
+        p.inside -= dt;
+        if (p.inside <= 0 && p.travel) Object.assign(p, spawn(walkGraph, p.base, false), { travel: false });
+      } else if (!p.goal && venues.length && Math.random() < dt / 90) startErrand(p);
+      const away = p.dead > 0 || p.inside > 0 || i >= activePeds || (alarm && p.shelterChance < 0.75);
       if (!away) advance(p, walkGraph.nodes, dt, pedNext);
       placeAgent(p, walkGraph.nodes, pedSide(p), P);
       if (away || Math.abs(P.x - view.x) > PED_VIEW || Math.abs(P.z - view.z) > PED_VIEW) {
@@ -243,7 +282,7 @@ export function createTraffic({ scene, carGraph, walkGraph, buses = null }) {
     let { killed, injured } = buses?.blast(pos, radius, lastHour) ?? { killed: 0, injured: 0 };
     const activePeds = nPeds * density;
     peds.forEach((p, i) => {
-      if (p.dead > 0 || i >= activePeds || (alarm && p.shelterChance < 0.75)) return;
+      if (p.dead > 0 || p.inside > 0 || i >= activePeds || (alarm && p.shelterChance < 0.75)) return;
       placeAgent(p, walkGraph.nodes, pedSide(p), P);
       const d = Math.hypot(P.x - pos.x, P.z - pos.z);
       if (d < radius * 0.5) { killed++; p.dead = 90; } else if (d < radius * 1.2) { injured++; p.dead = 90; }
@@ -266,9 +305,16 @@ export function createTraffic({ scene, carGraph, walkGraph, buses = null }) {
   /** Shops and stops draw people: part of the pedestrians start near them. */
   function setHotspots(points) {
     buses?.setStops(points.filter((p) => p.type === 'stop'));
+    venues = [...baseVenues, ...toVenues(points.map((p) => ({ x: p.x, z: p.z, kind: p.type })))];
     hot = points.map((p) => walkGraph.nearest(p.x, p.z)).filter((n) => walkGraph.nodes[n]?.adj.length);
     peds.forEach((p, i) => { if (i % 3 === 0 && p.dead <= 0) Object.assign(p, spawn(walkGraph, p.base, false)); });
   }
 
-  return { update, blast, setHotspots, cars, peds, get density() { return density; } };
+  /** Places people go to: shops, cafés, banks, offices, schools, the railway station ([kind, name, x, z]). */
+  function setVenues(places) {
+    baseVenues = toVenues(places.filter(([k]) => STAY[k]).map(([kind, , x, z]) => ({ x, z, kind })));
+    venues = [...baseVenues];
+  }
+
+  return { update, blast, setHotspots, setVenues, cars, peds, get density() { return density; } };
 }

@@ -37,6 +37,7 @@ const SIDEWALK = new Set(['primary', 'secondary', 'tertiary', 'residential', 'li
 export const SIDEWALK_WIDTH = 2.2;
 
 
+const SEASONLESS = new Set(['plaza', 'industrial', 'track', 'court', 'pitch', 'infield']); // paved or artificial
 const GREEN_STYLE = {
   forest: ['forest', '#ffffff', 40], scrub: ['meadow', '#d8d8b0', 30], grass: ['grass', '#ffffff', 25],
   park: ['grass', '#c8f0a8', 25], pitch: ['pitch', '#a8b496', 40], farm: ['farm', '#ffffff', 30],
@@ -151,6 +152,7 @@ export function buildTerrain(data, scene) {
   const ground = flatMesh(scene, groundGeometry(),
     new THREE.MeshStandardMaterial({ map: groundTex, roughness: 1, color: '#e6dfb8' }), false);
   ground.name = 'ground';
+  ground.material.userData.season = 'ground'; // world/season.js tints it through the year
 
   // landuse areas grouped by texture
   const byKind = new Map();
@@ -166,7 +168,8 @@ export function buildTerrain(data, scene) {
     const [texName, tint, scale] = GREEN_STYLE[kind];
     texCache[texName] ??= texName === 'plazaTiles' ? T.plazaTiles() : T.ground(texName);
     flatMesh(scene, polygonGeometry(byKind.get(kind), scale, SPORT_LIFT[kind] ?? 0.12),
-      new THREE.MeshStandardMaterial({ map: texCache[texName], color: tint, roughness: 1, ...decal(1 + order.indexOf(kind) * 0.1) }));
+      Object.assign(new THREE.MeshStandardMaterial({ map: texCache[texName], color: tint, roughness: 1, ...decal(1 + order.indexOf(kind) * 0.1) }),
+        { userData: { season: SEASONLESS.has(kind) ? undefined : 'ground' } }));
   }
 
   // water bodies + rivers share a reflective material with scrolling ripples

@@ -10,6 +10,8 @@ import { withStationSquare, buildStationSquare } from './city/stationSquare.js';
 import { isCathedral, buildCathedral } from './city/cathedral.js';
 import { shevchenkoGreens, buildShevchenko } from './city/shevchenko.js';
 import { buildPlatforms } from './city/platforms.js';
+import { buildBillboards } from './city/billboards.js';
+import { buildPlaceSigns } from './city/placeSigns.js';
 import { isFireStation, buildFireStation } from './city/fireStation.js';
 import { buildStadiums, completeTracks } from './city/stadiums.js';
 import { createGame } from './game/game.js';
@@ -85,7 +87,9 @@ async function start() {
   buildStationSquare(view.scene, city);
   buildShevchenko(view.scene);
   buildPlatforms(view.scene);
+  buildBillboards(view.scene, data.roads, city);
   buildFireStation(view.scene, city.buildings.find((b) => isFireStation([0, '', b.flat])));
+  buildPlaceSigns(view.scene, data.places ?? [], city, data.roads); // after the landmark models: they get no signs
   buildCathedral(view.scene, city.buildings.find((b) => isCathedral([0, 'cathedral', b.flat])));
   buildStadiums(data, view.scene);
 
@@ -96,6 +100,7 @@ async function start() {
   const buses = createBuses({ scene: view.scene, graph: carGraph });
   const trains = createTrains({ scene: view.scene, rails: data.rails });
   const traffic = createTraffic({ scene: view.scene, carGraph, walkGraph, buses });
+  traffic.setVenues(data.places ?? []); // people run errands: shops, cafés, banks, offices, the station
   const lights = createStreetLights({ scene: view.scene, roads: data.roads, city });
   await step(90, 'Розгортаємо ППО…');
   const audio = createAudio(view.camera);

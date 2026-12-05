@@ -92,6 +92,8 @@ export function buildTrees(data, city, scene) {
   };
   place(trunkGeo, trunkMat, all, 0);
   place(broadGeo, leafMat, broad, 0, (i) => greens[i % greens.length]);
-  place(conifGeo, leafMat, conif, broad.length, (i) => ['#2f4a26', '#36522a', '#2a4222'][i % 3]);
+  leafMat.userData.season = 'leaf'; // world/season.js: autumn colours, bare-looking winter
+  const needleMat = Object.assign(leafMat.clone(), { userData: { season: 'conifer' } });
+  place(conifGeo, needleMat, conif, broad.length, (i) => ['#2f4a26', '#36522a', '#2a4222'][i % 3]);
   return chosen.length;
 }
