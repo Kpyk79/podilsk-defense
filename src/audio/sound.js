@@ -3,6 +3,10 @@
 
 const MUTE_KEY = 'podilsk-muted';
 
+/** Siren pitch over time, [seconds, Hz]: spin-up, then wailing (alert) or a held note (all clear), wind-down. */
+export const SIREN_ALERT = [[0, 55], [5, 430], [9, 300], [13, 440], [17, 300], [21, 440], [25, 300], [29, 440], [36, 50]];
+export const SIREN_CLEAR = [[0, 55], [5, 415], [18, 420], [25, 50]];
+
 export function createAudio(camera) {
   let ctx = null, master = null, noise = null;
   let muted = localStorage.getItem(MUTE_KEY) === '1';
@@ -26,7 +30,7 @@ export function createAudio(camera) {
   }
 
   // real CC0 recordings (public/sfx, see CREDITS.md); synthesized sounds cover the gap until they load
-  const SAMPLES = ['explosion', 'explosion-far', 'shot', 'siren', 'shahed', 'launch', 'jet', 'quadcopter'];
+  const SAMPLES = ['explosion', 'explosion-far', 'shot', 'shahed', 'launch', 'jet', 'quadcopter'];
   const buffers = {};
   function loadSamples() {
     for (const name of SAMPLES) {
@@ -221,27 +225,40 @@ export function createAudio(camera) {
     return h;
   }
 
-  /** Air-raid siren: rising and falling wail, not positional. */
-  function siren(seconds = 7) {
+  // Town sirens, like the electromechanical ones on Ukrainian rooftops: the rotor spins up, the pitch wails up and
+  // down for the alert or holds steady for the all-clear, then winds down; a slap-back echo off the blocks.
+  let townSiren = null;
+  function playSiren(points, peak) {
     if (!ready()) return;
-    if (sample('siren', master, { gain: 0.45 })) return;
-    const t = ctx.currentTime;
-    const o = ctx.createOscillator();
-    o.type = 'triangle';
-    for (let k = 0; k < seconds; k += 3.5) {
-      o.frequency.setValueAtTime(330, t + k);
-      o.frequency.linearRampToValueAtTime(720, t + k + 1.6);
-      o.frequency.linearRampToValueAtTime(330, t + k + 3.5);
-    }
+    townSiren?.stop();
+    const t = ctx.currentTime, end = t + points.at(-1)[0];
+    const o = ctx.createOscillator(), o2 = ctx.createOscillator();
+    o.type = 'sawtooth'; o2.type = 'square';
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 1500; lp.Q.value = 0.8;
+    const mix2 = ctx.createGain(); mix2.gain.value = 0.25; // the second port of the rotor, an octave up
     const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.22, t + 0.8);
-    g.gain.setValueAtTime(0.22, t + seconds - 1);
-    g.gain.linearRampToValueAtTime(0.0001, t + seconds);
-    o.connect(g).connect(master);
-    o.start(t);
-    o.stop(t + seconds);
+    o.frequency.setValueAtTime(points[0][1], t); o2.frequency.setValueAtTime(points[0][1] * 2, t); g.gain.setValueAtTime(0, t);
+    for (const [dt, f] of points.slice(1)) {
+      o.frequency.exponentialRampToValueAtTime(f, t + dt);
+      o2.frequency.exponentialRampToValueAtTime(f * 2, t + dt);
+      g.gain.linearRampToValueAtTime(peak * Math.min(1, Math.max(0, (f - 50) / 380) ** 1.5), t + dt); // louder as it spins up
+    }
+    const echo = ctx.createDelay(1); echo.delayTime.value = 0.42;
+    const fb = ctx.createGain(); fb.gain.value = 0.3;
+    const dull = ctx.createBiquadFilter(); dull.type = 'lowpass'; dull.frequency.value = 900;
+    o.connect(lp); o2.connect(mix2).connect(lp);
+    lp.connect(g).connect(master);
+    g.connect(echo).connect(dull).connect(fb).connect(echo);
+    dull.connect(master);
+    for (const x of [o, o2]) { x.start(t); x.stop(end + 0.1); }
+    const h = { stop() { g.gain.cancelScheduledValues(ctx.currentTime); g.gain.setTargetAtTime(0, ctx.currentTime, 0.4); for (const x of [o, o2]) x.stop(ctx.currentTime + 2); } };
+    o.onended = () => { if (townSiren === h) townSiren = null; };
+    townSiren = h;
   }
+
+  /** Air-raid alert: ~36 s of wailing. */
+  function siren() { playSiren(SIREN_ALERT, 0.2); }
 
   // emergency vehicle sirens: fm-modulated tones, a few at a time so a big incident does not deafen
   const SIRENS = {
@@ -290,16 +307,8 @@ export function createAudio(camera) {
     };
   }
 
-  /** "All clear": a calm steady tone. */
-  function allClear() {
-    if (!ready()) return;
-    const t = ctx.currentTime;
-    const o = ctx.createOscillator();
-    o.frequency.value = 520;
-    o.connect(env(0.18, 0.4, 2.6, t)).connect(master);
-    o.start(t);
-    o.stop(t + 3.2);
-  }
+  /** All clear: the same siren holding one steady note, then winding down. */
+  function allClear() { playSiren(SIREN_CLEAR, 0.16); }
 
   const fwd = camera.position.clone();
   function update() {
