@@ -183,7 +183,7 @@ export function convert(osm) {
       const road = [kind, ROAD_W[kind], g.map(toXZ).flat()];
       if (UNPAVED.has(t.surface) && !PAVED.has(e.id) && !PAVED_STREETS.has(t.name)) road.push(1); // 4th field: unpaved
       out.roads.push(road);
-      if (t.bridge && t.bridge !== 'no' && kind !== 'footway') out.bridges.push([ROAD_W[kind], road[2]]); // [width, flat]
+      if (t.bridge && t.bridge !== 'no' && t.highway !== 'steps') out.bridges.push(kind === 'footway' ? [ROAD_W[kind], road[2], 1] : [ROAD_W[kind], road[2]]); // [width, flat, foot?]
       if (t.name && t.highway !== 'footway') named.push([t.name, road[2]]);
     } else if (closed) {
       const kind = GREEN[t.landuse] ?? GREEN[t.leisure] ?? GREEN[t.natural];

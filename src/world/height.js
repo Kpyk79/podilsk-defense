@@ -27,8 +27,17 @@ export function setSurfaceGrid(step, half = 4400) {
   surf = { x0: -half, step, n, h };
 }
 
-/** Ground height at (x, z) as drawn. */
+// earthworks laid over the relief (overpass embankments, world/bridges.js), drawn as their own mesh
+let extra = null;
+export function setGroundExtra(fn) { extra = fn; }
+
+/** Ground height at (x, z) as drawn, including embankments. */
 export function heightAt(x, z) {
+  return extra ? baseHeightAt(x, z) + extra(x, z) : baseHeightAt(x, z);
+}
+
+/** The drawn relief alone. */
+export function baseHeightAt(x, z) {
   if (!surf) return rawHeightAt(x, z);
   const fx = (x - surf.x0) / surf.step, fz = (z - surf.x0) / surf.step;
   const ix = Math.floor(fx), iz = Math.floor(fz);

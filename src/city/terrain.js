@@ -199,7 +199,7 @@ export function buildTerrain(data, scene) {
   flatMesh(scene, ribbonGeometry(tier.second, 0.33, 16, true), new THREE.MeshStandardMaterial({ map: T.asphalt('centre'), roughness: 0.88, ...decal(5.5) }));
   flatMesh(scene, ribbonGeometry(tier.main, 0.35, 16, true), new THREE.MeshStandardMaterial({ map: T.asphalt('main'), roughness: 0.85, ...decal(6) }));
   flatMesh(scene, ribbonGeometry(data.rails.map((f) => [3.2, f]), 0.4, 4), new THREE.MeshStandardMaterial({ map: T.railTrack(), roughness: 0.8, metalness: 0.2, ...decal(7) }));
-  buildBridges(scene, data.rails);
+  buildBridges(scene, data.rails, ground.material);
 
   return {
     ground,

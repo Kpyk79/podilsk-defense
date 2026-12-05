@@ -1,12 +1,12 @@
-// Concrete structure of the overpasses: girders and deck underside over the tracks, retaining walls along
-// the ramps, parapets, abutments and piers (avoiding the rails).
+// Overpasses: the concrete deck over the tracks (girders, underside, parapets, abutments, piers that avoid
+// the rails) and the earth embankments of the ramps, drawn with the ground's own material.
 import * as THREE from 'three';
 import { heightAt } from '../world/height.js';
-import { bridges, profile, RAMP } from '../world/bridges.js';
+import { bridges, deckTop, RAMP, SKIRT } from '../world/bridges.js';
 
-const STEP = 4, GIRDER = 1.4, PARAPET = 1.1, ROAD_Y = 0.35;
+const STEP = 4, GIRDER_ROAD = 1.4, STAIRS = 14, PARAPET = 1.1, ROAD_Y = 0.35;
 
-export function buildBridges(scene, rails) {
+export function buildBridges(scene, rails, groundMaterial) {
   const list = bridges();
   if (!list.length) return null;
   const pos = [];
@@ -20,31 +20,30 @@ export function buildBridges(scene, rails) {
     return false;
   });
 
+  const mound = { pos: [], uv: [] };
   for (const b of list) {
     const nx = -b.uz, nz = b.ux; // left of the axis
     const at = (t, side) => {
       const x = b.ax + b.ux * t + nx * side, z = b.az + b.uz * t + nz * side;
       const g = heightAt(x, z);
-      return { x, z, g, top: g + profile(t, b.len) + ROAD_Y };
+      return { x, z, g, top: deckTop(b, t) + ROAD_Y };
     };
-    for (let t = -RAMP; t < b.len + RAMP; t += STEP) {
-      const t2 = Math.min(t + STEP, b.len + RAMP);
-      if (profile(t, b.len) < 0.05 && profile(t2, b.len) < 0.05) continue;
-      const deck = t >= 0 && t2 <= b.len;
-      for (const side of [-b.half, b.half]) {
+    const GIRDER = b.foot ? 0.7 : GIRDER_ROAD;
+    const steps = Math.max(1, Math.ceil(b.len / STEP));
+    for (let k = 0; k < steps; k++) {
+      const t = (k * b.len) / steps, t2 = ((k + 1) * b.len) / steps;
+      for (const side of [-b.half, b.half]) { // girder and parapet on each edge of the deck
         const p = at(t, side), q = at(t2, side);
-        // over the tracks a girder, along the ramps a wall down to the ground
-        const lowP = deck ? p.top - GIRDER : Math.min(p.g, p.top - GIRDER), lowQ = deck ? q.top - GIRDER : Math.min(q.g, q.top - GIRDER);
-        quad([p.x, lowP, p.z], [q.x, lowQ, q.z], [q.x, q.top, q.z], [p.x, p.top, p.z]);
+        quad([p.x, p.top - GIRDER, p.z], [q.x, q.top - GIRDER, q.z], [q.x, q.top, q.z], [p.x, p.top, p.z]);
         quad([p.x, p.top, p.z], [q.x, q.top, q.z], [q.x, q.top + PARAPET, q.z], [p.x, p.top + PARAPET, p.z]);
       }
-      if (deck) { // underside of the deck
-        const l0 = at(t, -b.half), l1 = at(t2, -b.half), r0 = at(t, b.half), r1 = at(t2, b.half);
-        quad([l0.x, l0.top - GIRDER, l0.z], [r0.x, r0.top - GIRDER, r0.z], [r1.x, r1.top - GIRDER, r1.z], [l1.x, l1.top - GIRDER, l1.z]);
-      }
+      const l0 = at(t, -b.half), l1 = at(t2, -b.half), r0 = at(t, b.half), r1 = at(t2, b.half); // underside
+      quad([l0.x, l0.top - GIRDER, l0.z], [r0.x, r0.top - GIRDER, r0.z], [r1.x, r1.top - GIRDER, r1.z], [l1.x, l1.top - GIRDER, l1.z]);
+      if (b.foot) quad([l0.x, l0.top, l0.z], [r0.x, r0.top, r0.z], [r1.x, r1.top, r1.z], [l1.x, l1.top, l1.z]); // walkway (a path ribbon is narrower)
     }
+    if (b.foot) { stairs(b, at, -1, quad); stairs(b, at, 1, quad); } else embankmentMesh(b, mound);
     // abutments at both ends and piers in between where no track runs
-    const piers = [0, b.len];
+    const piers = b.foot ? [] : [0, b.len];
     for (let t = 18; t < b.len - 10; t += 18) piers.push(t);
     for (const t of piers) {
       const c = at(t, 0);
@@ -65,5 +64,57 @@ export function buildBridges(scene, rails) {
   const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#a9a69c', roughness: 0.9, side: THREE.DoubleSide }));
   mesh.castShadow = mesh.receiveShadow = true;
   scene.add(mesh);
+
+  if (!mound.pos.length) return mesh;
+  const mg = new THREE.BufferGeometry();
+  mg.setAttribute('position', new THREE.Float32BufferAttribute(mound.pos, 3));
+  mg.setAttribute('uv', new THREE.Float32BufferAttribute(mound.uv, 2));
+  mg.computeVertexNormals();
+  const earth = groundMaterial.clone();
+  Object.assign(earth, { polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -1 }); // wins where it meets the flat ground
+  const ramps = new THREE.Mesh(mg, earth);
+  ramps.receiveShadow = true;
+  scene.add(ramps);
   return mesh;
+}
+
+/** Flight of steps from one end of footbridge b down to the ground, running on along its axis (dir -1: start, 1: end). */
+function stairs(b, at, dir, quad) {
+  const t0 = dir < 0 ? 0 : b.len, n = 24;
+  const top = at(t0, 0).top, foot = at(t0 + dir * STAIRS, 0).g;
+  let prev = null;
+  for (let i = 0; i <= n; i++) {
+    const t = t0 + (dir * STAIRS * i) / n, y = top + ((foot - top) * i) / n;
+    const l = at(t, -b.half), r = at(t, b.half);
+    if (prev) { // riser down to this step's level, then its tread
+      quad([prev.l.x, prev.y, prev.l.z], [prev.r.x, prev.y, prev.r.z], [prev.r.x, y, prev.r.z], [prev.l.x, y, prev.l.z]);
+      quad([prev.l.x, y, prev.l.z], [prev.r.x, y, prev.r.z], [r.x, y, r.z], [l.x, y, l.z]);
+      for (const [p, q] of [[prev.l, l], [prev.r, r]]) quad([p.x, y, p.z], [q.x, y, q.z], [q.x, y + 1, q.z], [p.x, prev.y + 1, p.z]); // handrail walls
+    }
+    prev = { l, r, y };
+  }
+  // posts under the landing
+  const c = at(t0, 0);
+  for (const s of [-b.half, b.half]) {
+    const p = at(t0 - dir * 0.4, s), q = at(t0 + dir * 0.4, s);
+    quad([p.x, c.g - 0.5, p.z], [q.x, c.g - 0.5, q.z], [q.x, top, q.z], [p.x, top, p.z]);
+  }
+}
+
+/** Grid of triangles over both ramps of bridge b, following heightAt (which includes the embankment). */
+function embankmentMesh(b, out) {
+  const nx = -b.uz, nz = b.ux, W = b.half + SKIRT, S = 3;
+  const P = (t, o) => {
+    const x = b.ax + b.ux * t + nx * o, z = b.az + b.uz * t + nz * o;
+    return [x, heightAt(x, z) - 0.02, z];
+  };
+  for (const [t0, t1] of [[-RAMP, -0.01], [b.len + 0.01, b.len + RAMP]]) {
+    const nt = Math.ceil((t1 - t0) / S), no = Math.ceil((2 * W) / S);
+    for (let i = 0; i < nt; i++) for (let j = 0; j < no; j++) {
+      const ta = t0 + ((t1 - t0) * i) / nt, tb = t0 + ((t1 - t0) * (i + 1)) / nt;
+      const oa = -W + (2 * W * j) / no, ob = -W + (2 * W * (j + 1)) / no;
+      const a = P(ta, oa), b2 = P(tb, oa), c = P(tb, ob), d = P(ta, ob);
+      for (const v of [a, b2, c, a, c, d]) { out.pos.push(...v); out.uv.push(v[0] / 36000 + 0.5, 0.5 - v[2] / 36000); }
+    }
+  }
 }
