@@ -1,14 +1,18 @@
 // Builds all buildings into 4 merged meshes (apartment walls, house walls, tiled roofs, flat roofs)
 // while remembering each building's vertex ranges so damage/collapse can be drawn per building.
 import * as THREE from 'three';
-import { polygonArea, bbox, centroid, mulberry32 } from '../lib/geo.js';
+import { polygonArea, bbox, centroid, mulberry32, pointInPolygon } from '../lib/geo.js';
 import * as T from '../render/textures.js';
 import { heightAt } from '../world/height.js';
 import { tileKey } from '../render/streaming.js';
+import { kiosks } from './kiosks.js';
 
 const APT_TYPES = new Set(['apartments', 'commercial', 'retail', 'school', 'hospital', 'office', 'public', 'kindergarten', 'train_station']);
 const HOUSE_WALLS = ['#f3efe6', '#efe2c4', '#e8d9b5', '#dfe6ea', '#f0d8c4', '#dfe6cf', '#ece6f0', '#e9e2d6'];
 const APT_WALLS = ['#f0ede6', '#dcd8d0', '#e6dccb', '#d2d6d8', '#e9e1d3'];
+// market kiosks: painted walls, mostly grey/white sheet-metal roofs, a few painted blue, red, green
+const KIOSK_WALLS = ['#e8e4da', '#f0f0ea', '#d9d2c0', '#3f7cc0', '#2f8f5b', '#d9a12b', '#c0392b', '#e07b2e', '#7a8a99', '#8a5ab0'];
+const MARKET_ROOFS = ['#c9cdd0', '#d8d8d4', '#b8bcbf', '#9aa0a5', '#c8c0b0', '#d0ccc4', '#4a73b8', '#a8473a', '#5f7d5a'];
 const TILE_ROOFS = ['#8e3b2c', '#6f2f26', '#3f5a4a', '#4b5866', '#7a5a42', '#9a4a33', '#5b5f63'];
 const CHAR = new THREE.Color('#1d1814');
 
@@ -103,11 +107,14 @@ export function buildBuildings(data, scene, { modelled = () => false } = {}) {
   };
   const buildings = [];
 
-  for (const [h, type, flat] of data.buildings) {
+  const markets = (data.greens ?? []).filter(([kind]) => kind === 'market').map(([, flat]) => flat);
+  for (const [rawH, type, flat] of data.buildings) {
     const area = polygonArea(flat);
     if (area < 6) continue;
-    const isApt = APT_TYPES.has(type) || h >= 9;
     const [cx, cz] = centroid(flat);
+    const stall = markets.some((m) => pointInPolygon(cx, cz, m));
+    const h = stall ? 3 : rawH;
+    const isApt = !stall && (APT_TYPES.has(type) || h >= 9);
     const tile = tileKey(cx, cz), B = bucketsAt(tile);
     const pick = (arr) => new THREE.Color(arr[Math.floor(rnd() * arr.length)]);
     const station = type === 'train_station'; // the Podilsk station: ochre classical facade, red roof
@@ -118,7 +125,13 @@ export function buildBuildings(data, scene, { modelled = () => false } = {}) {
     let roofTop = h;
 
     const own = modelled([h, type, flat]);
-    if (own) { /* drawn by its model, which follows damage through onRedraw */ } else if (isApt) {
+    if (own) { /* drawn by its model, which follows damage through onRedraw */ } else if (stall) {
+      roofTop = 0;
+      for (const k of kiosks(flat, rnd)) {
+        roofTop = Math.max(roofTop, k.h);
+        mark('flat', () => { walls(B.flat, k.flat, k.h, pick(KIOSK_WALLS), 4, (y) => y / 4); flatRoof(B.flat, k.flat, k.h + 0.05, pick(MARKET_ROOFS)); });
+      }
+    } else if (isApt) {
       mark('apt', () => walls(B.apt, flat, h, wallColor, 12, (y) => y / 12.4));
       mark('flat', () => flatRoof(B.flat, flat, h, ((g) => (station ? new THREE.Color('#a4483a') : g))(new THREE.Color().setScalar(0.85 + rnd() * 0.3))));
     } else {
@@ -149,7 +162,7 @@ export function buildBuildings(data, scene, { modelled = () => false } = {}) {
     const floors = Math.max(1, Math.round(h / 3.1));
     const hp = Math.round(Math.min(2000, 60 + area * floors * 0.5));
     buildings.push({
-      id: buildings.length, flat, h: roofTop, base, top: base + roofTop, cx, cz, bb, isApt, ranges,
+      id: buildings.length, flat, h: roofTop, base, top: base + roofTop, cx, cz, bb, isApt, stall, ranges,
       radius: Math.hypot(bb.maxX - bb.minX, bb.maxZ - bb.minZ) / 2,
       pop: isApt ? Math.max(4, Math.round((area * floors) / 30)) : 3 + (buildings.length % 3),
       hp, maxHp: hp, destroyed: false, damage: 0, collapse: 0,

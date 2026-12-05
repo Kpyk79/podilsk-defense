@@ -25,6 +25,7 @@ describe('map labels', () => {
     expect(placeKind({ amenity: 'school', name: 'Ліцей №1' })).toBe('school');
     expect(placeKind({ shop: 'chemist', name: 'Аптека' })).toBe('pharmacy');
     expect(placeKind({ shop: 'supermarket', name: 'АТБ' })).toBe('shop');
+    expect(placeKind({ landuse: 'retail', name: 'Міський ринок' })).toBe('shop');
     expect(placeKind({ amenity: 'school' })).toBe(null);
   });
 });

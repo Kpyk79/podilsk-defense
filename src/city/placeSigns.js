@@ -67,7 +67,7 @@ export function buildPlaceSigns(scene, places, city, roads) {
   let count = 0;
   for (const [kind, name, x, z] of places) {
     if (SKIP.has(kind)) continue;
-    const b = city.near(x, z, 25).filter((o) => !o.onRedraw || o.signs)
+    const b = city.near(x, z, 25).filter((o) => !o.stall && (!o.onRedraw || o.signs)) // kiosks: the market keeps just its map label
       .sort((p, q) => (pointInPolygon(x, z, q.flat) - pointInPolygon(x, z, p.flat)) || Math.hypot(p.cx - x, p.cz - z) - Math.hypot(q.cx - x, q.cz - z))[0];
     if (!b) continue;
     const wall = frontWall(b, roadDist);

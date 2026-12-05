@@ -33,7 +33,7 @@ const H_BY_TYPE = {
 const GREEN = {
   forest: 'forest', wood: 'forest', scrub: 'scrub', grass: 'grass', grassland: 'grass', meadow: 'grass',
   farmland: 'farm', orchard: 'orchard', vineyard: 'orchard', park: 'park', garden: 'park', pitch: 'pitch',
-  stadium: 'stadium', track: 'track', sports_centre: 'stadium', cemetery: 'cemetery', allotments: 'orchard', residential: 'yard', industrial: 'industrial',
+  stadium: 'stadium', track: 'track', sports_centre: 'stadium', cemetery: 'cemetery', allotments: 'orchard', residential: 'yard', industrial: 'industrial', retail: 'market',
   recreation_ground: 'park', village_green: 'park', playground: 'park',
 };
 
@@ -109,7 +109,7 @@ export function placeKind(t) {
   if (t.tourism === 'hotel' || t.tourism === 'apartment' || t.tourism === 'guest_house') return 'hotel';
   if (t.historic || t.tourism === 'artwork' || t.tourism === 'attraction') return 'memorial';
   if (t.railway === 'station') return 'station';
-  if (t.shop) return 'shop';
+  if (t.shop || t.amenity === 'marketplace' || t.landuse === 'retail') return 'shop';
   if (t.amenity || t.tourism) return 'other';
   return null;
 }
