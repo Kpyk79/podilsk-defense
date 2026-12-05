@@ -43,4 +43,13 @@ describe('yards', () => {
     expect(plots).toHaveLength(0);
     expect(rectsOverlap(lots[0].rect, playgrounds[0])).toBe(false);
   });
+
+  it('leads a driveway from the lot to the nearest street', () => {
+    const street = (x, z) => 3.5 - Math.abs(z - 40); // along z = 40, the block's long side faces it
+    const { lots } = layoutYards(cityOf([house(0, 0, 0, 60, 12, true)]), street, noRail);
+    const { rect, drive } = lots[0];
+    expect(rect.cz).toBeGreaterThan(0); // the lot is on the street side
+    expect(drive).not.toBe(null);
+    expect(drive.cz + Math.abs(drive.a * drive.uz)).toBeGreaterThan(36.5); // reaches the carriageway
+  });
 });

@@ -8,6 +8,7 @@ import { tileKey } from '../render/streaming.js';
 import { carVariants, paintedMaterial } from '../render/streetModels.js';
 import { mulberry32 } from '../lib/geo.js';
 import { roadDepth } from './roadClear.js';
+import { ROAD_KINDS } from './roads.js';
 import { layoutYards, corners, inRect } from './yards.js';
 
 const FENCE_COLORS = ['#8a6a4a', '#6f5238', '#9a7a55', '#3f6e4a', '#3f5f8a', '#b8b0a0', '#7a3a2a', '#d8d4cc'];
@@ -97,10 +98,11 @@ function playgroundKit() {
 export function buildYards(scene, data, city) {
   const onRoad = roadDepth(data.roads, () => true);
   const onRail = roadDepth((data.rails ?? []).map((f) => ['rail', 5, f]), () => true);
-  const { lots, playgrounds, plots } = layoutYards(city, onRoad, onRail);
+  const onDrive = roadDepth(data.roads, (k) => ROAD_KINDS.car.has(k));
+  const { lots, playgrounds, plots } = layoutYards(city, onRoad, onRail, onDrive);
   const rnd = mulberry32(5);
   const tiles = new Map();
-  const at = (r) => { const k = tileKey(r.cx, r.cz); if (!tiles.has(k)) tiles.set(k, { fence: new Quads(), garden: new Quads(), lot: new Quads(), play: new Quads() }); return tiles.get(k); };
+  const at = (r) => { const k = tileKey(r.cx, r.cz); if (!tiles.has(k)) tiles.set(k, { fence: new Quads(), garden: new Quads(), lot: new Quads(), drive: new Quads(), play: new Quads() }); return tiles.get(k); };
   const white = new THREE.Color('#ffffff');
 
   for (const { rect, garden } of plots) {
@@ -108,13 +110,17 @@ export function buildYards(scene, data, city) {
     fence(t.fence, rect, new THREE.Color(FENCE_COLORS[Math.floor(rnd() * FENCE_COLORS.length)]));
     if (garden) drape(t.garden, garden, 6, 0.06, (f, s) => [s / 4, f / 4], white);
   }
-  for (const { rect } of lots) drape(at(rect).lot, rect, 4, 0.08, (f, s) => [(s + rect.b) / STALL, (f + rect.a) / LOT_DEPTH], white);
+  for (const { rect, drive } of lots) {
+    drape(at(rect).lot, rect, 4, 0.08, (f, s) => [(s + rect.b) / STALL, (f + rect.a) / LOT_DEPTH], white);
+    if (drive) drape(at(drive).drive, drive, 4, 0.07, (f, s) => [s / 8, f / 8], white);
+  }
   for (const r of playgrounds) drape(at(r).play, r, 4, 0.07, (f, s) => [f / 3, s / 3], white);
 
   const mats = {
     fence: new THREE.MeshStandardMaterial({ map: T.picketFence(), alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true, roughness: 0.9 }),
     garden: new THREE.MeshStandardMaterial({ map: T.vegetableRows(), roughness: 1, ...DECAL }),
     lot: new THREE.MeshStandardMaterial({ map: T.parkingStall(), roughness: 0.9, ...DECAL }),
+    drive: new THREE.MeshStandardMaterial({ map: T.asphalt(false), roughness: 0.92, ...DECAL }),
     play: new THREE.MeshStandardMaterial({ map: T.rubberSurface(), roughness: 0.95, ...DECAL }),
   };
   mats.garden.userData.season = 'ground'; // dug soil turns white under snow (world/season.js)
@@ -168,7 +174,7 @@ export function buildYards(scene, data, city) {
   });
 
   // trees stay out of the beds, lots and playgrounds
-  const used = [...plots.map((p) => p.garden).filter(Boolean), ...lots.map((l) => l.rect), ...playgrounds];
+  const used = [...plots.map((p) => p.garden).filter(Boolean), ...lots.map((l) => l.rect), ...lots.map((l) => l.drive).filter(Boolean), ...playgrounds];
   const grid = new Map();
   for (const r of used) {
     const R = Math.max(r.a, r.b);
@@ -180,5 +186,5 @@ export function buildYards(scene, data, city) {
       }
   }
   const avoid = (x, z) => (grid.get(`${Math.floor(x / 40)},${Math.floor(z / 40)}`) ?? []).some((r) => inRect({ ...r, a: r.a + 1.5, b: r.b + 1.5 }, x, z));
-  return { avoid, counts: { plots: plots.length, gardens: used.length - lots.length - playgrounds.length, lots: lots.length, playgrounds: playgrounds.length } };
+  return { avoid, counts: { plots: plots.length, gardens: plots.filter((p) => p.garden).length, lots: lots.length, playgrounds: playgrounds.length } };
 }

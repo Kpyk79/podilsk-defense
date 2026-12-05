@@ -41,10 +41,11 @@ export function frameRect(ox, oz, fx, fz, f0, f1, s0, s1) {
 }
 
 /**
- * city: { buildings, near(x, z, r) }; onRoad(x, z) / onRail(x, z): depth into the ribbon (> 0 = on it).
- * Returns { lots: [{ rect, stalls }], playgrounds: [rect], plots: [{ rect, garden: rect | null }] }.
+ * city: { buildings, near(x, z, r) }; onRoad(x, z) / onRail(x, z): depth into the ribbon (> 0 = on it);
+ * onDrive: the same for streets cars use (driveways lead to them).
+ * Returns { lots: [{ rect, stalls, drive: rect | null }], playgrounds: [rect], plots: [{ rect, garden: rect | null }] }.
  */
-export function layoutYards(city, onRoad, onRail) {
+export function layoutYards(city, onRoad, onRail, onDrive = onRoad) {
   const placed = new Map(); // cell → rects already used
   const cellOf = (x, z) => `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
   const nearPlaced = (r) => {
@@ -79,6 +80,20 @@ export function layoutYards(city, onRoad, onRail) {
     return !nearPlaced(r).some((q) => rectsOverlap(r, q));
   }
 
+  /** Shortest straight 4 m driveway from a lot edge (not the one facing its block) to a street, or null. */
+  function driveway(r) {
+    const vx = -r.uz, vz = r.ux;
+    let best = null;
+    for (const [nx, nz, ex, ez] of [[r.ux, r.uz, r.cx + r.ux * r.a, r.cz + r.uz * r.a], [vx, vz, r.cx + vx * r.b, r.cz + vz * r.b], [-vx, -vz, r.cx - vx * r.b, r.cz - vz * r.b]]) {
+      for (let d = 1; d <= 60 && (!best || d < best.d); d++) {
+        const x = ex + nx * d, z = ez + nz * d;
+        if (city.near(x, z, 10).some((o) => pointInPolygon(x, z, o.flat)) || onRail(x, z) > -1) break;
+        if (onDrive(x, z) > 0.5) { best = { d, ex, ez, nx, nz }; break; }
+      }
+    }
+    return best && frameRect(best.ex, best.ez, best.nx, best.nz, -0.5, best.d + 0.5, -2, 2);
+  }
+
   const lots = [], playgrounds = [], plots = [];
   const apts = city.buildings.filter((b) => b.isApt && !b.stall);
   for (const b of apts) {
@@ -91,7 +106,11 @@ export function layoutYards(city, onRoad, onRail) {
         const half = Math.min(o.a * k, 30);
         if (half < STALL * 1.5) continue;
         const r = frameRect(o.cx, o.cz, vx * s, vz * s, o.b + 2.5, o.b + 2.5 + LOT_DEPTH, -half, half);
-        if (clear(r, b)) { lots.push({ rect: take(r), stalls: Math.floor((2 * half) / STALL) }); break lot; }
+        if (!clear(r, b)) continue;
+        const drive = driveway(r);
+        if (drive) take(drive);
+        lots.push({ rect: take(r), stalls: Math.floor((2 * half) / STALL), drive });
+        break lot;
       }
     }
     // a playground for every other block (bigger blocks always): in the yard, clear of the walls

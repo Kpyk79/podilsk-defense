@@ -18,7 +18,7 @@ const ROAD_ALIAS = {
 };
 const UNPAVED = new Set(['unpaved', 'dirt', 'ground', 'gravel', 'compacted', 'fine_gravel', 'sand', 'grass', 'earth', 'mud']);
 // Local knowledge that OSM lacks (checked on the ground / satellite).
-const PAVED = new Set([550143726]); // the lane along the Sportyvna sports ground is asphalt, not dirt
+const PAVED = new Set([550143726, 191157155]); // asphalt, not dirt: the lane along the Sportyvna sports ground; the lane south off Kotsiubynskoho
 const PAVED_STREETS = new Set(['Одеська вулиця', 'Львівська вулиця', 'провулок Новоселів']);
 const EXTRA_GREENS = [
   // sports ground between Sportyvna and Pivnichna streets: grass field with a football pitch
