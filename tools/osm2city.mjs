@@ -20,6 +20,10 @@ const UNPAVED = new Set(['unpaved', 'dirt', 'ground', 'gravel', 'compacted', 'fi
 // Local knowledge that OSM lacks (checked on the ground / satellite).
 const PAVED = new Set([550143726, 191157155]); // asphalt, not dirt: the lane along the Sportyvna sports ground; the lane south off Kotsiubynskoho
 const PAVED_STREETS = new Set(['Одеська вулиця', 'Львівська вулиця', 'провулок Новоселів']);
+// streets OSM leaves unconnected: [kind, [[lat, lon], …]]
+const EXTRA_ROADS = [
+  ['residential', [[47.7358544, 29.5556429], [47.7365423, 29.5572575]]], // Kotsiubynskoho through to the lane by Kolosok kindergarten
+];
 const EXTRA_GREENS = [
   // sports ground between Sportyvna and Pivnichna streets: grass field with a football pitch
   ['stadium', [[47.735399, 29.559839], [47.735471, 29.560668], [47.733315, 29.561563], [47.733126, 29.560467]]],
@@ -227,6 +231,7 @@ export function convert(osm) {
     const flat = pts.flatMap(([lat, lon]) => toXZ({ lat, lon }));
     out.greens.push(sport ? [kind, flat, sport] : [kind, flat]);
   }
+  for (const [kind, pts] of EXTRA_ROADS) out.roads.push([kind, ROAD_W[kind], pts.flatMap(([lat, lon]) => toXZ({ lat, lon }))]);
   const tagged = new Set(out.bridges.map((b) => b[1]));
   out.bridges.push(...yardFootbridges(out.roads.filter((r) => r[0] === 'footway' && !tagged.has(r[2])), out.rails));
   out.streets = streetLabels(named);
