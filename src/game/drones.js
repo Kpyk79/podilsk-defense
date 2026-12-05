@@ -103,7 +103,7 @@ export function createDrones({ scene, city, effects, audio, hooks }) {
       const d = inside ? 0 : Math.max(0, Math.hypot(b.cx - pos.x, b.cz - pos.z) - b.radius * 0.6);
       if (d > radius) continue;
       const heightFactor = pos.y > b.top + radius ? 0 : 1;
-      hooks.damageBuilding(b, damage * (1 - d / radius) * heightFactor);
+      hooks.damageBuilding(b, damage * (1 - d / radius) * heightFactor, { x: pos.x, z: pos.z, damage });
     }
     hooks.blast(pos, radius);
     if (pos.y - surfaceAt(pos.x, pos.z) < 40) hooks.impact?.(pos, radius);

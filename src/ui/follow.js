@@ -36,7 +36,7 @@ export function createFollow({ camera, controls, game, hud, setFreeTarget = () =
     if (err) hud.toast(err); else stop();
   });
 
-  let sel = null, lostAt = 0, uiTimer = 0;
+  let sel = null, lostAt = 0, uiTimer = 0, since = 0;
   const p = new THREE.Vector3(), diff = new THREE.Vector3();
 
   const posOf = (s, out) => (s.type === 'drone' ? out.copy(s.ref.pos) : out.set(s.ref.x, s.ref.y + 3, s.ref.z));
@@ -44,6 +44,7 @@ export function createFollow({ camera, controls, game, hud, setFreeTarget = () =
   function start(target) {
     sel = target;
     lostAt = 0;
+    since = 0;
     setFreeTarget(true);
     actions.hidden = target.type !== 'unit';
     delete sellBtn.dataset.confirm;
@@ -124,8 +125,10 @@ export function createFollow({ camera, controls, game, hud, setFreeTarget = () =
     if (lostAt && performance.now() - lostAt > 2500) return stop();
     if (!r.removed) {
       posOf(sel, p);
-      // move target and camera together so the player's zoom/orbit is kept
-      diff.subVectors(p, controls.target).multiplyScalar(1 - Math.exp(-8 * dt));
+      // move target and camera together so the player's zoom/orbit is kept; glide over for a moment, then lock
+      // on (a smoothed chase trails a 250 m/s missile by ~30 m, pushing it off the centre of the screen)
+      since += dt;
+      diff.subVectors(p, controls.target).multiplyScalar(since < 0.6 ? 1 - Math.exp(-8 * dt) : 1);
       controls.target.add(diff);
       camera.position.add(diff);
     }

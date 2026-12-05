@@ -65,7 +65,8 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
   }
 
   const collapsing = [];
-  function damageBuilding(b, amount) {
+  /** src: the blast { x, z, damage } — the warhead decides how the building comes down. */
+  function damageBuilding(b, amount, src) {
     if (b.destroyed || amount <= 0) return;
     const frac = Math.min(1, amount / b.maxHp, Math.max(0, b.hp) / b.maxHp);
     const before = b.damage;
@@ -82,6 +83,15 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
     if (b.fire) b.fire.intensity = 0.3 + b.damage;
     if (b.hp <= 0) {
       b.destroyed = true;
+      // a heavy warhead (or a big overkill) drops the building flat and throws it away from the blast;
+      // a small one brings down only the upper floors. A short pause first, while the frame gives way.
+      const power = Math.min(1, (src?.damage ?? 300) / 600 + (-b.hp / b.maxHp) * 0.5);
+      b.fall = { t: -(0.12 + Math.random() * 0.3), target: 0.5 + 0.5 * power, dust: 0 };
+      if (src) {
+        const dx = b.cx - src.x, dz = b.cz - src.z, l = Math.hypot(dx, dz) || 1;
+        const lean = b.h * (0.04 + 0.18 * power) * (0.6 + Math.random() * 0.4);
+        b.lean = { x: (dx / l) * lean, z: (dz / l) * lean };
+      }
       collapsing.push(b);
       // crews on the roof go down with the building
       for (const u of defenses.units) if (u.alive && u.y > b.base + 1 && pointInPolygon(u.x, u.z, b.flat)) defenses.blast({ x: u.x, y: u.y, z: u.z }, 3);
@@ -181,11 +191,23 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
     defenses.update(dt);
     emergency?.update(dt);
     for (let i = collapsing.length - 1; i >= 0; i--) {
-      const b = collapsing[i];
-      b.collapse = Math.min(1, b.collapse + dt / 2.5);
-      if (b.fire) b.fire.y = b.base + b.h * (1 - b.collapse * 0.8);
+      const b = collapsing[i], f = (b.fall ??= { t: 0, target: 1, dust: 0 });
+      f.t += dt;
+      if (f.t <= 0) continue;
+      // the roof falls almost freely (the floors below slow it a little), floor by floor down to the rubble
+      b.collapse = Math.min(f.target, (0.5 * 9.8 * 0.7 * f.t * f.t) / Math.max(3, b.h * 0.8));
+      const top = b.base + b.h * (1 - b.collapse * 0.8);
+      if (b.fire) b.fire.y = top;
+      if ((f.dust -= dt) <= 0) { // dust rolling out from the foot, pieces breaking off the top
+        f.dust = 0.12;
+        effects.dust(b.cx, b.base, b.cz, b.radius, 2 + Math.round(b.radius / 8));
+        if (Math.random() < 0.5) effects.chunks(new THREE.Vector3(b.cx + (Math.random() - 0.5) * b.radius, top, b.cz + (Math.random() - 0.5) * b.radius), 2, 0.4);
+      }
       city.redraw(b);
-      if (b.collapse >= 1) collapsing.splice(i, 1);
+      if (b.collapse >= f.target) {
+        effects.dust(b.cx, b.base, b.cz, b.radius, 6 + Math.round(b.radius / 3)); // the final slump
+        collapsing.splice(i, 1);
+      }
     }
     if (state.enemies !== drones.list.length) set({ enemies: drones.list.length });
   }

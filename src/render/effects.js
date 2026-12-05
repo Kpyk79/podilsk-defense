@@ -179,6 +179,17 @@ export function createEffects(scene, camera, renderer, audio = silentAudio) {
     }
   }
 
+  /** Dust rolling out from the foot of a collapsing building (radius: its footprint), n puffs. */
+  function dust(x, y, z, radius, n) {
+    for (let i = 0; i < n; i++) {
+      const a = rnd() * Math.PI * 2, r = radius * (0.5 + rnd() * 0.6), s = 3 + rnd() * 6;
+      particle(smoke, x + Math.cos(a) * r, y + 1 + rnd() * 4, z + Math.sin(a) * r, {
+        vx: Math.cos(a) * s, vy: 1 + rnd() * 3, vz: Math.sin(a) * s, life: 5 + rnd() * 6, drag: 0.7, lift: 0.4,
+        s0: 5 + radius * 0.3, s1: 16 + radius * 1.2, a: 0.65, c0: DUST, c1: SMOKE1,
+      });
+    }
+  }
+
   function ring(pos, power) {
     const m = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 48).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ color: '#fff2d8', transparent: true, opacity: 0.5, depthWrite: false }));
@@ -275,5 +286,5 @@ export function createEffects(scene, camera, renderer, audio = silentAudio) {
     if (i >= 0) fires.splice(i, 1);
   }
 
-  return { explosion, trail, muzzleFlash, addFire, removeFire, chunks, update, setWind: (x, z) => wind.set(x, 0, z) };
+  return { explosion, trail, muzzleFlash, addFire, removeFire, chunks, dust, update, setWind: (x, z) => wind.set(x, 0, z) };
 }

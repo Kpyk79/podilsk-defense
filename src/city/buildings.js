@@ -228,7 +228,11 @@ export function buildBuildings(data, scene, { modelled = () => false } = {}) {
       const geo = meshes[key].geometry;
       const pos = geo.attributes.position.array, col = geo.attributes.color.array;
       const o = original[key];
+      const lx = (b.lean?.x ?? 0) * b.collapse, lz = (b.lean?.z ?? 0) * b.collapse; // toppling away from the blast
       for (let i = start * 3; i < (start + count) * 3; i += 3) {
+        const up = Math.max(0, o.pos[i + 1] - b.base) / Math.max(1, b.h);
+        pos[i] = o.pos[i] + lx * up;
+        pos[i + 2] = o.pos[i + 2] + lz * up;
         pos[i + 1] = b.base + (o.pos[i + 1] - b.base) * squash;
         col[i] = o.col[i] + (CHAR.r - o.col[i]) * char;
         col[i + 1] = o.col[i + 1] + (CHAR.g - o.col[i + 1]) * char;
