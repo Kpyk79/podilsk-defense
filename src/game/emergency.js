@@ -1,6 +1,7 @@
 // Emergency services: after a hit in town an ambulance, police and fire engine drive there by road,
 // work on the scene (fire engines put out the fire, medics take the injured) and return to base.
 import { heightAt } from '../world/height.js';
+import { roadHeight } from '../world/bridges.js';
 import * as THREE from 'three';
 import { advance, placeAgent } from '../city/traffic.js';
 import { box, mat, GLASS, wheels, shadows } from '../render/models.js';
@@ -134,7 +135,7 @@ export function createEmergency({ scene, graph, effects, audio, onEvent = () => 
         else if (arrived && v.state === 'back') { remove(v, i); continue; }
       }
       placeAgent(v, graph.nodes, v.state === 'onScene' ? 4 : 1.8, P);
-      v.obj.position.set(P.x, heightAt(P.x, P.z) + 0.3, P.z);
+      v.obj.position.set(P.x, roadHeight(P.x, P.z, -Math.sin(P.yaw), -Math.cos(P.yaw)) + 0.3, P.z);
       if (v.state === 'toScene') v.siren.update(v.obj.position);
       v.obj.rotation.y = P.yaw;
       const [l0, l1] = v.obj.userData.lamps;

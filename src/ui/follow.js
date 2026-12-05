@@ -89,8 +89,8 @@ export function createFollow({ camera, controls, game, hud, setFreeTarget = () =
         ['Курс', `${Math.round(h)}° (${compass(h)})`],
         ['Міцність', `${Math.max(0, r.hp)} / ${r.spec.hp}`],
         ['Навігація', r.navState],
-        ['Зв’язок', r.kind === 'missile' ? 'автономна' : r.link],
-        ['Антиглушіння', r.kind === 'missile' ? '—' : r.crpa ? 'CRPA' : 'немає'],
+        ['Зв’язок', r.link],
+        ['Антиглушіння', r.spec.nav !== 'gnss' ? '—' : r.crpa ? 'CRPA' : 'немає'],
         ['Ціль', r.targetLabel],
         ['Ризик для міста', r.risk != null ? (r.risk > 0.5 ? 'під ціллю забудова' : r.risk > 0.2 ? 'середній' : 'низький') : '—'],
         ['До цілі', r.distToTarget != null ? `${(r.distToTarget / 1000).toFixed(2)} км` : '—'],
@@ -107,7 +107,7 @@ export function createFollow({ camera, controls, game, hud, setFreeTarget = () =
       if (s.kind !== 'ew') list.push(['Збито', r.kills]);
       if (s.kind === 'missile') list.push(['Ракет у пакеті', `${r.ammo} / ${s.salvo}`]);
       if (s.kind === 'drone') list.push(['Дронів на базі', `${r.stock} / ${s.stock}`]);
-      if (s.kind === 'ew') list.push(['Подавляє', s.jam === 'gnss' ? 'GPS/ГНСС' : 'mesh-мережу']);
+      if (s.kind === 'ew') list.push(['Подавляє', { gnss: 'GPS/ГНСС', mesh: 'mesh-мережу', rf: 'радіоканали FPV' }[s.jam]]);
       if (s.kind === 'gun') list.push(['Набоїв', `${r.rounds} / ${s.mag}`]);
       if (r.misfires || r.failures) list.push(['Відмови', `затримок ${r.misfires}, ракет ${r.failures}`]);
       if (r.env && s.kind !== 'ew') list.push(['Зараз бачить', r.env.grounded ? 'не працює' : `${(r.env.range / 1000).toFixed(1)} км${r.env.notes.length ? ` (${r.env.notes.join(', ')})` : ''}`]);

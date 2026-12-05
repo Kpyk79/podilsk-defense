@@ -25,8 +25,8 @@ export function createTargetTable({ game, hud, follow }) {
     // most dangerous first: attackers closest to impact, transit last
     const rows = [...drones].sort((a, b) => (a.eta ?? 1e9) - (b.eta ?? 1e9)).slice(0, 14);
     list.innerHTML = `<table><tr><th>#</th><th>Тип</th><th>Вис.</th><th>До цілі</th><th>Стан</th></tr>${rows.map((d) => `
-      <tr data-id="${d.id}" class="${d === sel ? 'sel' : ''} ${d.kind}">
-        <td>${d.id}</td><td>${d.kind === 'missile' ? 'Ракета' : 'Шахед'}</td><td>${Math.round(d.pos.y)} м</td>
+      <tr data-id="${d.id}" class="${d === sel ? 'sel' : ''} ${d.spec.cls}">
+        <td>${d.id}</td><td>${d.spec.short}</td><td>${Math.round(d.pos.y)} м</td>
         <td>${d.transit ? '—' : d.distToTarget != null ? `${(d.distToTarget / 1000).toFixed(1)} км` : ''}</td><td>${status(d)}</td></tr>`).join('')}</table>
       ${drones.length > rows.length ? `<div class="muted">ще ${drones.length - rows.length}…</div>` : ''}`;
   }

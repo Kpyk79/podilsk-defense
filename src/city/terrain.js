@@ -1,8 +1,10 @@
 // Ground, landuse areas, roads, railways and water.
 import * as THREE from 'three';
-import { ribbon } from '../lib/geo.js';
+import { ribbon, offsetLine } from '../lib/geo.js';
 import * as T from '../render/textures.js';
 import { heightAt, rawHeightAt } from '../world/height.js';
+import { bridgeLift } from '../world/bridges.js';
+import { buildBridges } from './bridgeModels.js';
 import { QUALITY } from '../quality.js';
 
 const MAX_EDGE = 30; // metres: flat layers are split this fine so they follow the relief
@@ -31,6 +33,10 @@ function densify(flat, max = 12) {
 }
 
 const MAIN = new Set(['motorway', 'trunk', 'primary', 'secondary']);
+const SIDEWALK = new Set(['primary', 'secondary', 'tertiary', 'residential', 'living_street', 'unclassified']);
+export const SIDEWALK_WIDTH = 2.2;
+
+
 const GREEN_STYLE = {
   forest: ['forest', '#ffffff', 40], scrub: ['meadow', '#d8d8b0', 30], grass: ['grass', '#ffffff', 25],
   park: ['grass', '#c8f0a8', 25], pitch: ['pitch', '#a8b496', 40], farm: ['farm', '#ffffff', 30],
@@ -80,11 +86,21 @@ function upNormals(g) {
   return g;
 }
 
-function ribbonGeometry(lines, y, vScale) {
+/** lift: roads and sidewalks climb onto overpass decks (world/bridges.js); rails and rivers stay down. */
+function ribbonGeometry(lines, y, vScale, lift = false) {
   const pos = [], uv = [], idx = [];
   for (const [width, flat] of lines) {
-    const r = ribbon(densify(flat), width, y);
-    for (let i = 0; i < r.positions.length; i += 3) r.positions[i + 1] = heightAt(r.positions[i], r.positions[i + 2]) + y;
+    const d = densify(flat), n = d.length / 2;
+    const r = ribbon(d, width, y);
+    for (let i = 0; i < r.positions.length; i += 3) {
+      const x = r.positions[i], z = r.positions[i + 2];
+      let up = 0;
+      if (lift) { // direction of travel at this point, so streets passing under a bridge are not raised
+        const k = Math.floor(i / 6), a = Math.max(0, k - 1), b = Math.min(n - 1, k + 1);
+        up = bridgeLift(x, z, d[b * 2] - d[a * 2], d[b * 2 + 1] - d[a * 2 + 1]);
+      }
+      r.positions[i + 1] = heightAt(x, z) + y + up;
+    }
     const base = pos.length / 3;
     pos.push(...r.positions);
     for (let i = 0; i < r.uvs.length; i += 2) uv.push(r.uvs[i], r.uvs[i + 1] / vScale);
@@ -169,17 +185,21 @@ export function buildTerrain(data, scene) {
   // roads
   // three tiers: main streets (primary/secondary) with full marking, secondary (tertiary) with a centre line, the rest plain;
   // streets tagged unpaved and tracks/paths are drawn as dirt
-  const tier = { main: [], second: [], minor: [], dirt: [], path: [] };
+  const tier = { main: [], second: [], minor: [], dirt: [], path: [], walk: [] };
   for (const [kind, width, flat, unpaved] of data.roads) {
     const t = kind === 'track' || unpaved ? 'dirt' : kind === 'footway' ? 'path' : MAIN.has(kind) ? 'main' : kind === 'tertiary' ? 'second' : 'minor';
     tier[t].push([width, flat]);
+    // sidewalks on both sides of paved town streets: pedestrians walk on them (traffic.js pedSide)
+    if (t !== 'dirt' && SIDEWALK.has(kind)) for (const side of [-1, 1]) tier.walk.push([SIDEWALK_WIDTH, offsetLine(flat, side * (width / 2 + 1.2))]);
   }
-  flatMesh(scene, ribbonGeometry(tier.dirt, 0.25, 8), new THREE.MeshStandardMaterial({ map: T.dirt(), roughness: 1, ...decal(4) }));
-  flatMesh(scene, ribbonGeometry(tier.path, 0.27, 8), new THREE.MeshStandardMaterial({ map: T.paving(), roughness: 0.95, ...decal(4.5) }));
-  flatMesh(scene, ribbonGeometry(tier.minor, 0.3, 16), new THREE.MeshStandardMaterial({ map: T.asphalt(false), roughness: 0.92, ...decal(5) }));
-  flatMesh(scene, ribbonGeometry(tier.second, 0.33, 16), new THREE.MeshStandardMaterial({ map: T.asphalt('centre'), roughness: 0.88, ...decal(5.5) }));
-  flatMesh(scene, ribbonGeometry(tier.main, 0.35, 16), new THREE.MeshStandardMaterial({ map: T.asphalt('main'), roughness: 0.85, ...decal(6) }));
+  flatMesh(scene, ribbonGeometry(tier.walk, 0.26, 8, true), new THREE.MeshStandardMaterial({ map: T.sidewalk(), roughness: 0.95, ...decal(4.2) }));
+  flatMesh(scene, ribbonGeometry(tier.dirt, 0.25, 8, true), new THREE.MeshStandardMaterial({ map: T.dirt(), roughness: 1, ...decal(4) }));
+  flatMesh(scene, ribbonGeometry(tier.path, 0.27, 8, true), new THREE.MeshStandardMaterial({ map: T.paving(), roughness: 0.95, ...decal(4.5) }));
+  flatMesh(scene, ribbonGeometry(tier.minor, 0.3, 16, true), new THREE.MeshStandardMaterial({ map: T.asphalt(false), roughness: 0.92, ...decal(5) }));
+  flatMesh(scene, ribbonGeometry(tier.second, 0.33, 16, true), new THREE.MeshStandardMaterial({ map: T.asphalt('centre'), roughness: 0.88, ...decal(5.5) }));
+  flatMesh(scene, ribbonGeometry(tier.main, 0.35, 16, true), new THREE.MeshStandardMaterial({ map: T.asphalt('main'), roughness: 0.85, ...decal(6) }));
   flatMesh(scene, ribbonGeometry(data.rails.map((f) => [3.2, f]), 0.4, 4), new THREE.MeshStandardMaterial({ map: T.railTrack(), roughness: 0.8, metalness: 0.2, ...decal(7) }));
+  buildBridges(scene, data.rails);
 
   return {
     ground,

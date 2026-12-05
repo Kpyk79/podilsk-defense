@@ -28,6 +28,10 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
       impact,
       escaped: () => set({ escaped: state.escaped + 1 }),
       jammedAt: (pos, jam) => defenses.jammedAt(pos, jam),
+      pickUnit: () => {
+        const alive = defenses.units.filter((u) => u.alive && u.spec.kind !== 'ew');
+        return alive.length ? alive[Math.floor(Math.random() * alive.length)] : null;
+      },
       nearestUnit: (pos, maxDist) => {
         let best = null, bd = maxDist;
         for (const u of defenses.units) {
@@ -39,7 +43,7 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
     },
   });
   defenses = createDefenses({
-    scene, drones, effects, audio, conditions, groundRisk,
+    scene, drones, effects, audio, conditions, groundRisk, surfaceAt: (x, z) => drones.surfaceAt(x, z),
     impact: (pos, r, dmg) => drones.blast(pos, r, dmg, 0.5), // our own missiles/drones falling in town
   });
 
@@ -79,6 +83,8 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
     if (b.hp <= 0) {
       b.destroyed = true;
       collapsing.push(b);
+      // crews on the roof go down with the building
+      for (const u of defenses.units) if (u.alive && u.y > b.base + 1 && pointInPolygon(u.x, u.z, b.flat)) defenses.blast({ x: u.x, y: u.y, z: u.z }, 3);
       effects.chunks(new THREE.Vector3(b.cx, b.base + b.h * 0.6, b.cz), 10, 1);
       set({ popLost, buildingsLost: state.buildingsLost + 1, buildingsHit: state.buildingsHit + (before === 0 ? 1 : 0) }, 'damage');
     } else set({ popLost, buildingsHit: state.buildingsHit + (before === 0 ? 1 : 0) }, 'damage');
@@ -91,8 +97,7 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
     if (!spec) return 'Невідомий тип';
     if (state.gameOver) return 'Гру закінчено';
     if (!self && state.money < spec.cost) return 'Не вистачає грошей';
-    if (!Number.isFinite(x) || !Number.isFinite(z) || Math.abs(x) > CONFIG.mapHalfSize || Math.abs(z) > CONFIG.mapHalfSize) return 'Тут не можна ставити';
-    if (city.near(x, z, 8).some((b) => !b.destroyed && pointInPolygon(x, z, b.flat))) return 'Тут будинок';
+    if (!Number.isFinite(x) || !Number.isFinite(z) || Math.abs(x) > CONFIG.placeHalfSize || Math.abs(z) > CONFIG.placeHalfSize) return 'За межами карти';
     if (defenses.units.some((u) => u !== self && u.alive && Math.hypot(u.x - x, u.z - z) < CONFIG.minDefenseSpacing)) return 'Надто близько до іншої техніки';
     return null;
   }
@@ -129,8 +134,7 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
   function sanitizePlan(p) {
     const num = (v, lo, hi, def) => (Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : def);
     return {
-      shahed: Math.round(num(p.shahed, 0, 80, 10)),
-      missile: Math.round(num(p.missile, 0, 30, 0)),
+      ...Object.fromEntries(Object.entries(CONFIG.drones).map(([k, d]) => [k, Math.round(num(p[k], 0, d.max, 0))])),
       altitude: num(p.altitude, 30, 2000, 140),
       direction: num(p.direction, 0, 360, 90),
       spread: num(p.spread, 0, 180, 40),
@@ -148,8 +152,8 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
     if (state.waveActive || state.gameOver) return 'Атака вже триває';
     const wave = state.wave + 1;
     plan = manualPlan ? sanitizePlan(manualPlan) : CONFIG.autoAttack(wave);
-    if (plan.shahed + plan.missile === 0) return 'Немає жодного засобу атаки';
-    queue = [...Array(plan.shahed).fill('shahed'), ...Array(plan.missile).fill('missile')];
+    queue = Object.keys(CONFIG.drones).flatMap((k) => Array(plan[k] ?? 0).fill(k));
+    if (!queue.length) return 'Немає жодного засобу атаки';
     for (let i = queue.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [queue[i], queue[j]] = [queue[j], queue[i]]; }
     spawnTimer = 0;
     audio.siren();
@@ -186,7 +190,48 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
     if (state.enemies !== drones.list.length) set({ enemies: drones.list.length });
   }
 
+  const SAVED_STATE = ['money', 'wave', 'kills', 'killed', 'injured', 'escaped', 'buildingsHit', 'buildingsLost', 'popLost', 'attackMode'];
+  /** Everything needed to continue later; only between waves (no drones in the air). */
+  function snapshot() {
+    if (state.waveActive) return null;
+    return {
+      v: 1, buildings: city.buildings.length, at: Date.now(),
+      state: Object.fromEntries(SAVED_STATE.map((k) => [k, state[k]])),
+      units: defenses.units.filter((u) => u.alive).map((u) => ({ type: u.type, x: u.x, z: u.z, heading: u.root.rotation.y, kills: u.kills })),
+      damaged: city.buildings.filter((b) => b.damage > 0).map((b) => [b.id, b.hp, b.damage]),
+    };
+  }
+  /** Loads a snapshot; anything malformed is skipped or clamped rather than trusted. */
+  function restore(snap) {
+    if (!snap || snap.v !== 1 || typeof snap.state !== 'object') return false;
+    const n = (v, lo, hi) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null);
+    const patch = {};
+    for (const k of SAVED_STATE) {
+      const v = snap.state[k];
+      if (k === 'attackMode') { if (v === 'auto' || v === 'manual') patch[k] = v; continue; }
+      const c = n(v, 0, k === 'popLost' ? state.popTotal : 1e9);
+      if (c !== null) patch[k] = k === 'popLost' ? c : Math.round(c);
+    }
+    // buildings first: a unit saved on a roof of a now-ruined building must land on the rubble
+    if (snap.buildings === city.buildings.length && Array.isArray(snap.damaged)) { // same town data: building ids match
+      for (const row of snap.damaged) {
+        const b = Array.isArray(row) ? city.buildings[row[0]] : null;
+        const hp = n(row?.[1], -1e6, b?.maxHp ?? 0), dmg = n(row?.[2], 0, 1);
+        if (!b || hp === null || dmg === null) continue;
+        Object.assign(b, { hp, damage: dmg, destroyed: hp <= 0, collapse: hp <= 0 ? 1 : 0 });
+        city.redraw(b);
+      }
+    }
+    for (const u of (Array.isArray(snap.units) ? snap.units : []).slice(0, 200)) {
+      if (!CONFIG.defenses[u?.type] || !Number.isFinite(u.x) || !Number.isFinite(u.z) || Math.abs(u.x) > CONFIG.placeHalfSize || Math.abs(u.z) > CONFIG.placeHalfSize) continue;
+      defenses.place(u.type, u.x, u.z, +u.heading || 0).kills = Math.max(0, Math.round(+u.kills) || 0);
+    }
+    set(patch, 'loaded');
+    return true;
+  }
+
   return {
+    snapshot, restore,
     state, update, place, canPlace, startWave, sell, relocate,
     setSpeed: (speed) => set({ speed }),
     setAttackMode: (attackMode) => set({ attackMode }),
@@ -195,5 +240,6 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
     drones: drones.list,
     fpvs: defenses.fpvs,
     groundRisk,
+    surfaceAt: drones.surfaceAt,
   };
 }

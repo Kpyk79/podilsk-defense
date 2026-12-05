@@ -11,7 +11,7 @@ export function createPlacement({ camera, dom, scene, game, hud, onPick = () => 
   const hit = new THREE.Vector3();
   let kind = null, ghost = null, targetPicker = null, mover = null;
 
-  function groundAt(clientX, clientY) {
+  function groundAt(clientX, clientY, roofs = false) {
     const r = dom.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), camera);
     // walk the ray onto the relief: intersect a plane at the ground height found so far
@@ -19,6 +19,13 @@ export function createPlacement({ camera, dom, scene, game, hud, onPick = () => 
     for (let k = 0; k < 6; k++) {
       if (!ray.ray.intersectPlane(plane, hit)) return null;
       plane.constant = -heightAt(hit.x, hit.z);
+    }
+    if (!roofs) return hit.clone();
+    // a roof in front of that ground point catches the tap first (units can stand on roofs); only on a tap, not on hover
+    const o = ray.ray.origin, dist = o.distanceTo(hit), p = new THREE.Vector3();
+    for (let t = Math.max(0, dist - 1500); t < dist; t += 2) {
+      ray.ray.at(t, p);
+      if (p.y < game.surfaceAt(p.x, p.z)) return p.setY(game.surfaceAt(p.x, p.z));
     }
     return hit.clone();
   }
@@ -75,7 +82,7 @@ export function createPlacement({ camera, dom, scene, game, hud, onPick = () => 
     const quick = performance.now() - down.t < 350;
     down = null;
     if (moved > 10 || !quick || e.button !== 0) return;
-    const p = groundAt(e.clientX, e.clientY);
+    const p = groundAt(e.clientX, e.clientY, true);
     if (!p) return;
     if (targetPicker) return targetPicker(p);
     if (mover) {

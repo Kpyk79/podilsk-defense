@@ -108,3 +108,17 @@ export function mulberry32(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+/** Polyline shifted sideways by d (left of travel for d > 0), using the averaged normal at each joint. */
+export function offsetLine(flat, d) {
+  const n = flat.length / 2, out = new Array(flat.length);
+  for (let i = 0; i < n; i++) {
+    const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1);
+    let dx = flat[b * 2] - flat[a * 2], dz = flat[b * 2 + 1] - flat[a * 2 + 1];
+    const len = Math.hypot(dx, dz) || 1;
+    dx /= len; dz /= len;
+    out[i * 2] = flat[i * 2] - dz * d;
+    out[i * 2 + 1] = flat[i * 2 + 1] + dx * d;
+  }
+  return out;
+}

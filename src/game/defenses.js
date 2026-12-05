@@ -27,7 +27,7 @@ const angleErr = (a, b) => Math.abs(approach(0, a - b, 9));
  * conditions(spec) → { range, grounded, notes }: what time of day and weather leave of the unit's reach.
  * impact(pos, radius, damage): something of ours fell on the city (failed missile, interceptor debris).
  */
-export function createDefenses({ scene, drones, effects, audio, conditions = (s) => ({ range: s.range, grounded: false, notes: [] }), impact = () => {}, groundRisk = () => 0 }) {
+export function createDefenses({ scene, drones, effects, audio, conditions = (s) => ({ range: s.range, grounded: false, notes: [] }), impact = () => {}, groundRisk = () => 0, surfaceAt = heightAt }) {
   const units = [];
   const bullets = [];
   const missiles = [];
@@ -45,7 +45,7 @@ export function createDefenses({ scene, drones, effects, audio, conditions = (s)
   function place(type, x, z, heading = Math.random() * Math.PI * 2) {
     const spec = CONFIG.defenses[type];
     const model = AD_MODELS[spec.model](spec.color);
-    const y = heightAt(x, z);
+    const y = surfaceAt(x, z); // ground or a roof
     model.root.position.set(x, y, z);
     model.root.rotation.y = heading;
     model.root.add(screenMarker(spec.kind === 'ew' ? spec.color : '#6fd3ff', 0.018).translateY(8));
@@ -85,7 +85,7 @@ export function createDefenses({ scene, drones, effects, audio, conditions = (s)
 
   /** Moves a unit: it packs up, drives over and deploys again (out of action for `downtime` s). */
   function relocate(u, x, z, downtime) {
-    const y = heightAt(x, z);
+    const y = surfaceAt(x, z);
     Object.assign(u, { x, y, z, moving: downtime, target: null, locked: null });
     u.root.position.set(x, y, z);
     u.zone?.position.set(x, y + 0.6, z);
@@ -99,12 +99,13 @@ export function createDefenses({ scene, drones, effects, audio, conditions = (s)
   function canEngage(u, d, from) {
     if (d.state === 'falling') return false;
     const s = u.spec;
-    if (s.targets && !s.targets.includes(d.kind)) return false;
+    if (s.targets && !s.targets.includes(d.spec.cls)) return false;
+    if (s.drone && d.speed > s.drone.speed) return false; // an interceptor quad cannot catch a jet or a missile
     if (s.maxAlt && d.pos.y > s.maxAlt) return false;
     // radar systems struggle with very low targets (ground clutter) unless they are close
     if (s.minAlt && d.pos.y < s.minAlt && d.pos.distanceTo(from) > 1500) return false;
     // a piston-engined shahed is a weak heat source: IR seekers lock it only up close
-    const range = u.env.range * (s.irVsShahed && d.kind === 'shahed' ? s.irVsShahed : 1);
+    const range = u.env.range * (s.irVsShahed && d.spec.cls === 'drone' ? s.irVsShahed : 1);
     return d.pos.distanceTo(from) <= range && d.pos.y - heightAt(d.pos.x, d.pos.z) > 5;
   }
 
@@ -154,7 +155,7 @@ export function createDefenses({ scene, drones, effects, audio, conditions = (s)
       const urgent = d.eta < 25;
       if (risk > 0.5 && !urgent) { u.holding = true; continue; }
       const engaged = engagedBy ? engagedBy.filter((m) => m.target === d).length : 0;
-      const score = d.pos.distanceTo(from) + engaged * 2500 + (d.kind === 'missile' ? -800 : 0)
+      const score = d.pos.distanceTo(from) + engaged * 2500 + (d.spec.cls === 'missile' || d.spec.cls === 'jet' ? -800 : 0)
         + risk * 1500 + (urgent ? -2000 + d.eta * 60 : 0) + (d.transit ? 1500 : 0);
       if (score < bestScore) { best = d; bestScore = score; }
     }
@@ -198,9 +199,11 @@ export function createDefenses({ scene, drones, effects, audio, conditions = (s)
     const burstEnd = u.shots % s.burst === 0;
     u.cooldown = burstEnd ? s.burstPause : s.fireInterval;
     if (burstEnd) maybeJam(u);
-    const jitter = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(2 * s.spread);
-    const dir = aim.clone().add(jitter).normalize();
-    bullets.push({ p: muzzle.clone(), v: dir.multiplyScalar(s.muzzleSpeed), life: (s.range / s.muzzleSpeed) * 1.6, tracer: u.shots % s.tracerEvery === 0, dmg: s.damage, unit: u });
+    for (let k = 0; k < (s.pellets ?? 1); k++) { // a shotgun fires a cloud of pellets
+      const jitter = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(2 * s.spread);
+      const dir = aim.clone().add(jitter).normalize();
+      bullets.push({ p: muzzle.clone(), v: dir.multiplyScalar(s.muzzleSpeed), life: (s.range / s.muzzleSpeed) * 1.6, tracer: k === 0 && u.shots % s.tracerEvery === 0, dmg: s.damage, unit: u, burst: s.airburst ?? 0 });
+    }
     effects.muzzleFlash(muzzle);
     audio.gunshot(muzzle, s.sound[0], s.sound[1]);
   }
@@ -267,19 +270,26 @@ export function createDefenses({ scene, drones, effects, audio, conditions = (s)
     fpvs.push({ obj, p: base.clone(), dir: new THREE.Vector3(0, 1, 0), speed: 8, target, age: 0, unit: u, spec: s.drone, sound: audio.engine('interceptor', base) });
   }
 
+  const prev = [0, 0, 0], cur = [0, 0, 0];
   function updateBullets(dt) {
     let n = 0;
+    // flying targets with their positions as arrays, built once per step rather than per bullet
+    const live = drones.list.filter((d) => d.state !== 'falling').map((d) => ({ d, p: arr(d.pos) }));
     for (let i = bullets.length - 1; i >= 0; i--) {
       const b = bullets[i];
-      const prev = arr(b.p);
+      prev[0] = b.p.x; prev[1] = b.p.y; prev[2] = b.p.z;
       b.v.y -= G * dt;
       b.p.addScaledVector(b.v, dt);
       b.life -= dt;
       let hit = false;
-      const cur = arr(b.p);
-      for (const d of drones.list) {
+      cur[0] = b.p.x; cur[1] = b.p.y; cur[2] = b.p.z;
+      for (const { d, p } of live) {
         if (d.state === 'falling') continue;
-        if (segmentPointDist2(prev, cur, arr(d.pos)) < d.spec.radius * d.spec.radius) {
+        const r = d.spec.radius + b.burst; // AHEAD rounds burst into a cloud just ahead of the target
+        const reach = 20 + Math.abs(b.v.x * dt) + Math.abs(b.v.z * dt); // the whole step's segment, so fast rounds cannot tunnel
+        if (Math.abs(p[0] - cur[0]) > reach || Math.abs(p[2] - cur[2]) > reach) continue; // far away: skip the exact test
+        if (segmentPointDist2(prev, cur, p) < r * r) {
+          if (b.burst) effects.explosion(b.p, 0.12, false);
           if (drones.damage(d, b.dmg)) b.unit.kills++;
           effects.muzzleFlash(d.pos);
           hit = true;

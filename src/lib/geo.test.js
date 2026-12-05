@@ -46,3 +46,12 @@ describe('geo', () => {
     expect(a()).toBe(b());
   });
 });
+
+describe('offsetLine', () => {
+  it('shifts a polyline sideways, both sides, keeping the point count', async () => {
+    const { offsetLine } = await import('./geo.js');
+    const line = [0, 0, 10, 0, 20, 0]; // heading +x
+    expect(offsetLine(line, 3)).toEqual([0, 3, 10, 3, 20, 3]);
+    expect(offsetLine(line, -3)).toEqual([0, -3, 10, -3, 20, -3]);
+  });
+});

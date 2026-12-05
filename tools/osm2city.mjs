@@ -139,7 +139,7 @@ export function streetLabels(named) {
 }
 
 export function convert(osm) {
-  const out = { buildings: [], roads: [], rails: [], water: [], rivers: [], greens: [], streets: [], places: [] };
+  const out = { buildings: [], roads: [], rails: [], water: [], rivers: [], greens: [], streets: [], places: [], bridges: [] };
   const named = [];
   for (const e of osm.elements) {
     const t = e.tags ?? {};
@@ -183,6 +183,7 @@ export function convert(osm) {
       const road = [kind, ROAD_W[kind], g.map(toXZ).flat()];
       if (UNPAVED.has(t.surface) && !PAVED.has(e.id) && !PAVED_STREETS.has(t.name)) road.push(1); // 4th field: unpaved
       out.roads.push(road);
+      if (t.bridge && t.bridge !== 'no' && kind !== 'footway') out.bridges.push([ROAD_W[kind], road[2]]); // [width, flat]
       if (t.name && t.highway !== 'footway') named.push([t.name, road[2]]);
     } else if (closed) {
       const kind = GREEN[t.landuse] ?? GREEN[t.leisure] ?? GREEN[t.natural];

@@ -10,4 +10,10 @@ describe('clearRoads', () => {
     const kept = clearRoads(b, roads).map(([, , f]) => f[1]);
     expect(kept).toEqual([6, 47]); // on the road (-4), corner 2 m into it (1) go; roadside and service-lane ones stay
   });
+
+  it('drops buildings standing on railway tracks', () => {
+    const rails = [[-100, 200, 100, 200]];
+    const b = [[4, 'house', box(0, 197)], [6, 'house', box(0, 210)]];
+    expect(clearRoads(b, roads, rails).map(([, , f]) => f[1])).toEqual([210]);
+  });
 });

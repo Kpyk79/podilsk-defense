@@ -50,35 +50,62 @@ function base(w, h, fill) {
 }
 
 // ---------------------------------------------------------------- facades
-/** Apartment block facade: 4 bays x 4 floors = 12 m x 12.4 m. Returns { map, emissive }. */
+/** Modern window: anthracite PVC frame, sky-reflecting glass, mullion and transom. */
+function drawWindow(ctx, x, y, w, h, frame = '#3a3d40') {
+  ctx.fillStyle = frame;
+  ctx.fillRect(x - 4, y - 4, w + 8, h + 8);
+  const g = ctx.createLinearGradient(x, y, x + w * 0.6, y + h);
+  g.addColorStop(0, '#8fb0c8'); g.addColorStop(0.45, '#4d6b84'); g.addColorStop(1, '#1f2c38');
+  ctx.fillStyle = g;
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = 'rgba(255,255,255,0.18)'; // reflection streak
+  ctx.beginPath(); ctx.moveTo(x + w * 0.15, y + h); ctx.lineTo(x + w * 0.45, y); ctx.lineTo(x + w * 0.6, y); ctx.lineTo(x + w * 0.3, y + h); ctx.fill();
+  ctx.fillStyle = frame;
+  ctx.fillRect(x + w / 2 - 2, y, 4, h);
+  ctx.fillRect(x, y + h * 0.3, w, 3);
+}
+
+/** Apartment block facade after a modern retrofit: insulated render with colour stripes per bay,
+ * PVC windows, glazed balconies, air conditioners. 4 bays x 4 floors = 12 m x 12.4 m. Returns { map, emissive }. */
 export function apartmentFacade() {
   const W = 512, H = 512, bays = 4, floors = 4;
-  const [c, ctx] = base(W, H, '#e9e5dc');
-  grain(ctx, W, H, { blots: 120, size: 40, palette: ['#cfc8ba', '#f5f2ea', '#bdb5a5'], grainAmt: 10 });
+  const [c, ctx] = base(W, H, '#f1efe9');
+  grain(ctx, W, H, { blots: 80, size: 40, palette: ['#e2ded4', '#faf8f3', '#d6d1c6'], grainAmt: 7 });
   const [e, ectx] = base(W, H, '#000');
   const bw = W / bays, fh = H / floors;
+  const ACCENTS = ['#d9c7a0', '#a9c3d3', '#cfa598', '#b9c9a6', '#8f9aa6'];
+  for (let b = 0; b < bays; b++) {
+    if (rnd() < 0.45) { // a coloured stripe running up the whole bay
+      ctx.fillStyle = ACCENTS[Math.floor(rnd() * ACCENTS.length)];
+      ctx.globalAlpha = 0.75;
+      ctx.fillRect(b * bw + 6, 0, bw - 12, H);
+      ctx.globalAlpha = 1;
+    }
+  }
   for (let f = 0; f < floors; f++) {
-    // floor slab line
-    ctx.fillStyle = 'rgba(120,110,95,0.35)';
-    ctx.fillRect(0, f * fh + fh - 6, W, 4);
+    ctx.fillStyle = 'rgba(110,105,95,0.18)';
+    ctx.fillRect(0, f * fh + fh - 4, W, 2);
     for (let b = 0; b < bays; b++) {
-      const x = b * bw + bw * 0.22, y = f * fh + fh * 0.22, w = bw * 0.56, h = fh * 0.52;
-      const balcony = rnd() < 0.28;
-      if (balcony) {
-        ctx.fillStyle = '#d8d2c5';
-        ctx.fillRect(x - 10, y + h * 0.55, w + 20, h * 0.55);
-        ctx.strokeStyle = 'rgba(90,85,80,0.6)';
-        for (let k = 0; k < 8; k++) { ctx.beginPath(); ctx.moveTo(x - 8 + k * (w + 16) / 7, y + h * 0.58); ctx.lineTo(x - 8 + k * (w + 16) / 7, y + h * 1.08); ctx.stroke(); }
+      const x = b * bw + bw * 0.2, y = f * fh + fh * 0.2, w = bw * 0.6, h = fh * 0.55;
+      if (rnd() < 0.32) { // glazed balcony: white frame, glass, solid lower panel
+        const bx = x - 12, by = y - 6, bwid = w + 24, bh = h + 22;
+        ctx.fillStyle = '#f7f7f5';
+        ctx.fillRect(bx, by, bwid, bh);
+        drawWindow(ctx, bx + 5, by + 5, bwid - 10, bh * 0.5, '#f7f7f5');
+        ctx.fillStyle = ACCENTS[Math.floor(rnd() * ACCENTS.length)];
+        ctx.fillRect(bx + 3, by + bh * 0.6, bwid - 6, bh * 0.38);
+        if (rnd() < 0.3) { ectx.fillStyle = hsl(36 + rnd() * 12, 90, 55 + rnd() * 15); ectx.fillRect(bx + 5, by + 5, bwid - 10, bh * 0.5); }
+        continue;
       }
-      ctx.fillStyle = '#f4f4f0';
-      ctx.fillRect(x - 4, y - 4, w + 8, h + 8);
-      const g = ctx.createLinearGradient(x, y, x + w, y + h);
-      g.addColorStop(0, '#3b5268'); g.addColorStop(0.5, '#6f8ba3'); g.addColorStop(1, '#2a3a4a');
-      ctx.fillStyle = g;
-      ctx.fillRect(x, y, w, h);
-      ctx.fillStyle = '#f4f4f0';
-      ctx.fillRect(x + w / 2 - 2, y, 4, h);
-      ctx.fillRect(x, y + h * 0.35, w, 3);
+      drawWindow(ctx, x, y, w, h);
+      ctx.fillStyle = '#e8e8e4'; // sill
+      ctx.fillRect(x - 6, y + h + 4, w + 12, 4);
+      if (rnd() < 0.18) { // air conditioner next to the window
+        ctx.fillStyle = '#f2f2f0';
+        ctx.fillRect(x + w + 8, y + h * 0.55, 18, 14);
+        ctx.fillStyle = '#9a9a96';
+        ctx.fillRect(x + w + 11, y + h * 0.55 + 3, 12, 8);
+      }
       if (rnd() < 0.3) {
         ectx.fillStyle = hsl(38 + rnd() * 10, 90, 55 + rnd() * 15);
         ectx.fillRect(x, y, w, h);
@@ -88,27 +115,28 @@ export function apartmentFacade() {
   return { map: tex(c), emissive: tex(e) };
 }
 
-/** Private house wall, one storey stretched over the wall height: 8 m wide. */
+/** Private house wall in a modern finish: smooth render, stone-clad plinth, large anthracite windows with roller-blind boxes. 8 m wide. */
 export function houseFacade() {
   const W = 512, H = 256;
-  const [c, ctx] = base(W, H, '#efe9dd');
-  grain(ctx, W, H, { blots: 90, size: 30, palette: ['#dcd3c2', '#f8f4ec', '#c9bfae'], grainAmt: 12 });
-  ctx.fillStyle = '#8d8578'; // plinth
-  ctx.fillRect(0, H * 0.86, W, H * 0.14);
+  const [c, ctx] = base(W, H, '#f3efe6');
+  grain(ctx, W, H, { blots: 70, size: 30, palette: ['#e6dfd1', '#fbf8f2', '#d9d1c0'], grainAmt: 8 });
+  // stone cladding on the plinth
+  ctx.fillStyle = '#7d7468';
+  ctx.fillRect(0, H * 0.84, W, H * 0.16);
+  for (let y = H * 0.84; y < H; y += 10) {
+    for (let x = (y / 10) % 2 ? 0 : -14; x < W; x += 28) {
+      ctx.fillStyle = hsl(30, 8 + rnd() * 8, 38 + rnd() * 14);
+      ctx.fillRect(x + 1, y + 1, 26, 8);
+    }
+  }
   const [e, ectx] = base(W, H, '#000');
   for (let i = 0; i < 2; i++) {
-    const x = i * W / 2 + W * 0.14, y = H * 0.3, w = W * 0.2, h = H * 0.38;
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(x - 6, y - 6, w + 12, h + 14);
-    const g = ctx.createLinearGradient(x, y, x, y + h);
-    g.addColorStop(0, '#5a7088'); g.addColorStop(1, '#25313d');
-    ctx.fillStyle = g;
-    ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(x + w / 2 - 2, y, 4, h);
-    ctx.fillRect(x, y + h * 0.4, w, 3);
-    ctx.fillStyle = '#7b6a55'; // sill
-    ctx.fillRect(x - 8, y + h + 4, w + 16, 6);
+    const x = i * W / 2 + W * 0.12, y = H * 0.26, w = W * 0.25, h = H * 0.44;
+    ctx.fillStyle = '#4a4d50'; // roller-blind box
+    ctx.fillRect(x - 4, y - 14, w + 8, 10);
+    drawWindow(ctx, x, y, w, h);
+    ctx.fillStyle = '#e8e8e4';
+    ctx.fillRect(x - 8, y + h + 4, w + 16, 5);
     if (rnd() < 0.35) { ectx.fillStyle = '#ffcf7a'; ectx.fillRect(x, y, w, h); }
   }
   return { map: tex(c), emissive: tex(e) };
@@ -151,11 +179,19 @@ export function asphalt(marked) {
       for (let y = 0; y < H; y += H / 4) ctx.fillRect(W / 2 - 3, y, 6, H / 10);
     }
   } else {
-    const g = ctx.createLinearGradient(0, 0, W, 0);
-    g.addColorStop(0, 'rgba(90,80,60,0.6)'); g.addColorStop(0.08, 'rgba(0,0,0,0)');
-    g.addColorStop(0.92, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(90,80,60,0.6)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
+    // newer asphalt: repair patches and sealed cracks instead of crumbling dusty edges
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = rnd() < 0.5 ? 'rgba(30,30,32,0.35)' : 'rgba(90,90,92,0.25)';
+      ctx.fillRect(W * (0.1 + rnd() * 0.5), rnd() * H, W * (0.2 + rnd() * 0.25), 30 + rnd() * 60);
+    }
+    ctx.strokeStyle = 'rgba(20,20,22,0.55)';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 4; i++) {
+      let x = rnd() * W, y = rnd() * H;
+      ctx.beginPath(); ctx.moveTo(x, y);
+      for (let k = 0; k < 5; k++) { x += (rnd() - 0.5) * 30; y += 10 + rnd() * 20; ctx.lineTo(x, y); }
+      ctx.stroke();
+    }
   }
   return tex(c);
 }
@@ -168,6 +204,21 @@ export function paving() {
   ctx.fillStyle = 'rgba(80,75,65,0.35)';
   for (let y = 0; y < H; y += H / 16) ctx.fillRect(0, y, W, 2);
   for (let x = 0; x < W; x += W / 4) ctx.fillRect(x, 0, 2, H);
+  return tex(c);
+}
+
+/** Sidewalk: grey concrete tiles with a curb stone on each edge (u across ~2.2 m, v 8 m along). */
+export function sidewalk() {
+  const W = 128, H = 256;
+  const [c, ctx] = base(W, H, '#a9a8a2');
+  grain(ctx, W, H, { blots: 90, size: 8, palette: ['#9a9993', '#b8b7b0', '#8f8e88'], grainAmt: 14 });
+  ctx.fillStyle = 'rgba(70,70,66,0.4)';
+  for (let y = 0; y < H; y += H / 20) ctx.fillRect(0, y, W, 1.5);
+  for (let x = 0; x < W; x += W / 5) ctx.fillRect(x, 0, 1.5, H);
+  ctx.fillStyle = '#d4d3cc'; // curbs
+  ctx.fillRect(0, 0, 10, H); ctx.fillRect(W - 10, 0, 10, H);
+  ctx.fillStyle = 'rgba(60,60,56,0.6)';
+  ctx.fillRect(10, 0, 1.5, H); ctx.fillRect(W - 11.5, 0, 1.5, H);
   return tex(c);
 }
 

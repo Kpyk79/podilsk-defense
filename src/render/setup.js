@@ -157,8 +157,14 @@ export function createRenderer(container) {
     }
   }
 
+  // the shadow pass costs about a third of a frame: redraw it every other frame (every third on weaker presets)
+  renderer.shadowMap.autoUpdate = false;
+  const SHADOW_EVERY = QUALITY.name === 'high' ? 2 : 3;
+  let frameNo = 0;
+  renderer.shadowMap.needsUpdate = true;
   function render() {
     govern();
+    if (++frameNo % SHADOW_EVERY === 0) renderer.shadowMap.needsUpdate = true;
     if (composer) composer.render();
     else renderer.render(scene, camera);
   }

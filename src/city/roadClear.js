@@ -37,10 +37,19 @@ export function roadDepth(roads, keep) {
   };
 }
 
-/** buildings: [[h, type, flat]], roads: [[kind, width, flat]] → buildings not on a road (service lanes into yards are ignored). */
-export function clearRoads(buildings, roads) {
+/**
+ * buildings: [[h, type, flat]], roads: [[kind, width, flat]], rails: [flat] → buildings not on a road or a track
+ * (service lanes into yards are ignored; a track bed counts as 5 m wide).
+ */
+export function clearRoads(buildings, roads, rails = []) {
   const depth = roadDepth(roads, (kind) => ROAD_KINDS.car.has(kind) && kind !== 'service');
+  const railDepth = roadDepth(rails.map((f) => ['rail', 5, f]), () => true);
   return buildings.filter(([, , flat]) => {
+    for (let i = 0; i < flat.length; i += 2) if (railDepth(flat[i], flat[i + 1]) > 0) return false; // nothing may stand on the tracks
+    const n0 = flat.length / 2;
+    let mx = 0, mz = 0;
+    for (let i = 0; i < flat.length; i += 2) { mx += flat[i] / n0; mz += flat[i + 1] / n0; }
+    if (railDepth(mx, mz) > -1) return false;
     let cx = 0, cz = 0;
     const small = Math.abs(polygonArea(flat)) < 300; // big real buildings go only if the road runs through their middle
     for (let i = 0; i < flat.length; i += 2) {

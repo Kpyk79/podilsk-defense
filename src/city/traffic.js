@@ -3,6 +3,7 @@
 // and blasts kill or injure whoever is nearby.
 import * as THREE from 'three';
 import { heightAt } from '../world/height.js';
+import { roadHeight } from '../world/bridges.js';
 import { QUALITY } from '../quality.js';
 import { carVariants, personParts, paintedMaterial } from '../render/streetModels.js';
 import { streetDensity } from './density.js';
@@ -187,7 +188,7 @@ export function createTraffic({ scene, carGraph, walkGraph, buses = null }) {
       }
       // sit on the asphalt (roads are draped ~0.3 m above the relief) and pitch with the slope
       const fx = -Math.sin(P.yaw) * c.v.len * 0.5, fz = -Math.cos(P.yaw) * c.v.len * 0.5;
-      const hF = heightAt(P.x + fx, P.z + fz), hB = heightAt(P.x - fx, P.z - fz);
+      const hF = roadHeight(P.x + fx, P.z + fz, fx, fz), hB = roadHeight(P.x - fx, P.z - fz, fx, fz);
       dummy.position.set(P.x, (hF + hB) / 2 + ROAD_LIFT, P.z);
       dummy.rotation.set(Math.atan2(hF - hB, c.v.len), P.yaw, 0, 'YXZ');
       dummy.scale.set(1, 1, 1);
@@ -215,7 +216,7 @@ export function createTraffic({ scene, carGraph, walkGraph, buses = null }) {
         bodyMesh.setMatrixAt(i, hidden); legL.setMatrixAt(i, hidden); legR.setMatrixAt(i, hidden);
         continue;
       }
-      const y = heightAt(P.x, P.z) + ROAD_LIFT;
+      const y = roadHeight(P.x, P.z, -Math.sin(P.yaw), -Math.cos(P.yaw)) + ROAD_LIFT;
       p.phase += dt * p.speed * 4.2;
       const swing = Math.sin(p.phase) * 0.45;
       dummy.position.set(P.x, y, P.z);

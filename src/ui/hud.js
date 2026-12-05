@@ -69,16 +69,10 @@ export function createHud(game, { onSelect, audio, getPlan = () => undefined }) 
   }
 
   const actions = el('div', 'actions');
-  const soundBtn = el('button', 'btn panel');
-  const speedBtn = el('button', 'btn panel', '×1');
-  const waveBtn = el('button', 'btn panel primary', 'Почати хвилю');
-  actions.append(soundBtn, speedBtn, waveBtn);
-  const soundLabel = () => {
-    soundBtn.textContent = audio.muted ? '🔇' : '🔊';
-    soundBtn.setAttribute('aria-label', audio.muted ? 'Увімкнути звук' : 'Вимкнути звук');
-  };
-  soundLabel();
-  soundBtn.addEventListener('click', () => { audio.setMuted(!audio.muted); soundLabel(); });
+  const speedBtn = el('button', 'btn panel');
+  speedBtn.title = 'Швидкість гри';
+  const waveBtn = el('button', 'btn panel primary');
+  actions.append(speedBtn, waveBtn);
   root.appendChild(actions);
   speedBtn.addEventListener('click', () => game.setSpeed(game.state.speed === 1 ? 2 : game.state.speed === 2 ? 4 : 1));
   waveBtn.addEventListener('click', () => { const err = game.startWave(getPlan()); if (err) toast(err); });
@@ -109,9 +103,10 @@ export function createHud(game, { onSelect, audio, getPlan = () => undefined }) 
     fill.style.background = safe > 75 ? 'var(--ok)' : safe > 55 ? 'var(--accent)' : 'var(--danger)';
     for (const [k, c] of Object.entries(cards)) c.classList.toggle('poor', s.money < CONFIG.defenses[k].cost);
     waveBtn.disabled = s.waveActive || s.gameOver;
-    waveBtn.textContent = s.waveActive ? 'Повітряна тривога…' : `${s.attackMode === 'manual' ? 'Запустити атаку' : 'Почати хвилю'} ${s.wave + 1}`;
-    speedBtn.textContent = `×${s.speed}`;
-    if (event === 'waveStart') toast(`Хвиля ${s.wave}: ${s.lastPlan.shahed} шахедів, ${s.lastPlan.missile} ракет, захід з ${compass(s.lastPlan.direction)}`, 3500);
+    waveBtn.innerHTML = s.waveActive ? '🚨<span class="t">Тривога…</span>' : `▶<span class="t">${s.attackMode === 'manual' ? 'Атака' : 'Хвиля'} ${s.wave + 1}</span>`;
+    waveBtn.title = s.waveActive ? 'Повітряна тривога' : s.attackMode === 'manual' ? 'Запустити заплановану атаку' : 'Почати наступну хвилю';
+    speedBtn.innerHTML = `⏩<span class="t">×${s.speed}</span>`;
+    if (event === 'waveStart') toast(`Хвиля ${s.wave}: ${Object.entries(CONFIG.drones).filter(([k]) => s.lastPlan[k]).map(([k, d]) => `${s.lastPlan[k]} ${d.short}`).join(', ')}; захід з ${compass(s.lastPlan.direction)}`, 3500);
     if (event?.type === 'casualties') log(`Влучання в місті: ${event.killed ? `загинуло ${event.killed}, ` : ''}поранено ${event.injured}`);
     if (event?.type === 'sold') toast(event.refund ? `Засіб продано: +${fmt(event.refund)}` : 'Уламки прибрано');
     if (event?.type === 'waveEnd') toast(`Відбій тривоги. Бюджет +${fmt(event.reward)}`, 3000);

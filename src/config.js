@@ -6,6 +6,7 @@ export const CONFIG = {
   rewardPerSafePercent: 40,
   losePopulationPercent: 50,
   mapHalfSize: 3800,
+  placeHalfSize: 4300, // units can go anywhere on the mapped ground
   minDefenseSpacing: 20,
   sellRefund: 0.5, // share of the price returned when a unit is sold after the first attack
   redeployTime: 20, // s to pack up and deploy again (plus driving at ~15 m/s)
@@ -26,6 +27,14 @@ export const CONFIG = {
       cost: 150, range: 400, maxAlt: 400, muzzleSpeed: 715, fireInterval: 0.1, burst: 5, burstPause: 1.3,
       spread: 0.012, damage: 1, turnRate: 3, tracerEvery: 3, sound: [1, 0.7],
       reaction: 2, jamChance: 0.02, jamTime: 4, mag: 30, magReload: 3.5,
+    },
+    shotgun: {
+      kind: 'gun', name: 'Група з дробовиками', short: 'ДРБ', model: 'soldier', group: 'ППО', sensor: 'eye',
+      desc: 'Остання лінія проти FPV, зокрема на оптоволокні: хмара дробу на 100 м. Проти шахедів марна.',
+      ttx: ['Помпова рушниця 12 калібру', 'Дріб 9 шротин', 'Ефективно до 60–100 м', 'Магазин 8 набоїв', 'Діє на FPV з оптоволокном, якого не бере РЕБ'],
+      cost: 300, range: 110, maxAlt: 100, muzzleSpeed: 420, fireInterval: 0.55, burst: 2, burstPause: 0.9, pellets: 9,
+      spread: 0.035, damage: 1, turnRate: 4, tracerEvery: 1, sound: [1.4, 0.6],
+      reaction: 0.8, jamChance: 0.01, jamTime: 3, mag: 8, magReload: 5, targets: ['fpv'],
     },
     mg: {
       kind: 'gun', name: 'Мобільна вогнева група', short: 'МВГ', model: 'mgTruck', group: 'ППО', sensor: 'thermal',
@@ -50,6 +59,14 @@ export const CONFIG = {
       cost: 9000, range: 3500, maxAlt: 3000, muzzleSpeed: 1175, fireInterval: 0.055, burst: 16, burstPause: 0.5,
       spread: 0.0022, damage: 3, turnRate: 2.8, tracerEvery: 2, sound: [0.6, 1.1], radar: true,
       reaction: 1, jamChance: 0.008, jamTime: 10, mag: 640, magReload: 60,
+    },
+    skynex: {
+      kind: 'gun', name: 'Skynex', short: 'SKX', model: 'gepard', group: 'ППО', sensor: 'radar',
+      desc: '35-мм гармати з програмованими снарядами AHEAD: кожен вибухає хмарою вольфрамових кульок перед ціллю. Найкраща гармата проти реактивних Гераней.',
+      ttx: ['Revolver Gun Mk3, 35×228 мм AHEAD', 'Темп 1000 постр./хв', 'Дальність 4 км', 'Підрив снаряда перед ціллю: 152 суббоєприпаси', 'Радар X-TAR3D'],
+      cost: 14000, range: 4000, maxAlt: 3000, muzzleSpeed: 1050, fireInterval: 0.06, burst: 8, burstPause: 0.6, airburst: 7,
+      spread: 0.002, damage: 3, turnRate: 3.2, tracerEvery: 2, sound: [0.55, 1.1], radar: true,
+      reaction: 0.8, jamChance: 0.006, jamTime: 10, mag: 252, magReload: 45,
     },
     interceptors: {
       kind: 'drone', name: 'Група з дронами-перехоплювачами', short: 'ДП', model: 'interceptorVan', group: 'ППО', sensor: 'fpv',
@@ -76,10 +93,10 @@ export const CONFIG = {
     },
     patriot: {
       kind: 'missile', name: 'Patriot', short: 'PAC', model: 'patriot', group: 'ППО', sensor: 'radar',
-      desc: 'Найпотужніший. Збиває крилаті ракети на всю карту. Шахедів не чіпає — ракети надто дорогі.',
+      desc: 'Найпотужніший. Збиває крилаті ракети й реактивні Герані на всю карту. Поршневих шахедів і FPV не чіпає — ракети надто дорогі.',
       ttx: ['Ракета PAC-3 MSE', 'Дальність 35+ км (у грі 14 км)', 'Висота до 24 км', 'Швидкість 5 Махів', 'Пускова M903: до 12 ракет', 'Радар AN/MPQ-65'],
       cost: 30000, range: 14000, minAlt: 20, salvo: 8, reload: 60, turnRate: 0.8, launchSize: 1.5, radar: true,
-      targets: ['missile'], reaction: 9, jamChance: 0.01, jamTime: 20,
+      targets: ['missile', 'jet'], reaction: 9, jamChance: 0.01, jamTime: 20,
       missile: { accel: 600, maxSpeed: 1700, navGain: 5, maxG: 60, life: 22, fuse: 5, damage: 30, size: 1.6, failChance: 0.04 },
     },
     ewGnss: {
@@ -94,11 +111,24 @@ export const CONFIG = {
       ttx: ['Діапазони LTE/mesh-модемів', 'Радіус 3,5 км', 'Без зв’язку оператор не перенацілить шахед'],
       cost: 4500, range: 3500, jam: 'mesh', color: '#5ad1c8',
     },
+    ewFpv: {
+      kind: 'ew', name: 'РЕБ: антидронний купол', short: 'FPV', model: 'ewStation', group: 'РЕБ', sensor: 'none',
+      desc: 'Глушить канали керування і відео FPV-дронів: вони втрачають зв’язок і падають. На оптоволоконні FPV не діє.',
+      ttx: ['Діапазони 0,7–6 ГГц (керування і відео FPV)', 'Радіус 1,2 км', 'Не діє на FPV з оптоволокном'],
+      cost: 1600, range: 1200, jam: 'rf', color: '#ff9f43',
+    },
   },
 
+  // cls: drone (piston, prop) | jet (jet-powered drone) | missile (cruise missile) | fpv (short-range attack quad)
+  // nav: gnss (jammable, CRPA helps) | ins (inertial, ignores EW) | rf (radio-controlled, EW cuts the link) | fiber (optical fibre, EW-proof)
   drones: {
-    shahed: { name: 'Шахед-136', speed: 52, hp: 4, altitude: 140, diveDist: 600, blastRadius: 30, blastDamage: 260, radius: 2.6, turnRate: 0.5, reward: 60, nav: 'gnss' },
-    missile: { name: 'Крилата ракета', speed: 230, hp: 6, altitude: 60, diveDist: 400, blastRadius: 55, blastDamage: 700, radius: 2, turnRate: 0.9, reward: 200, nav: 'ins' },
+    shahed: { cls: 'drone', name: 'Герань-2 (Шахед-136)', short: 'Г-2', speed: 52, hp: 4, altitude: 140, diveDist: 600, blastRadius: 30, blastDamage: 260, radius: 2.6, turnRate: 0.5, reward: 60, nav: 'gnss', max: 80 },
+    geran4: { cls: 'jet', name: 'Герань-4 (реактивна)', short: 'Г-4', speed: 105, hp: 4, altitude: 300, diveDist: 800, blastRadius: 32, blastDamage: 300, radius: 2.4, turnRate: 0.45, reward: 140, nav: 'gnss', max: 40 },
+    geran5: { cls: 'jet', name: 'Герань-5 (реактивна)', short: 'Г-5', speed: 165, hp: 5, altitude: 500, diveDist: 1000, blastRadius: 40, blastDamage: 420, radius: 2.8, turnRate: 0.4, reward: 220, nav: 'gnss', max: 30 },
+    banderol: { cls: 'missile', name: 'Бандероль (мала крилата ракета)', short: 'БНД', speed: 190, hp: 4, altitude: 70, diveDist: 400, blastRadius: 35, blastDamage: 380, radius: 1.6, turnRate: 0.8, reward: 160, nav: 'ins', max: 30 },
+    missile: { cls: 'missile', name: 'Крилата ракета Х-101', short: 'Х-101', speed: 230, hp: 6, altitude: 60, diveDist: 400, blastRadius: 55, blastDamage: 700, radius: 2, turnRate: 0.9, reward: 200, nav: 'ins', max: 30 },
+    fpv: { cls: 'fpv', name: 'FPV-дрон', short: 'FPV', speed: 38, hp: 1, altitude: 35, diveDist: 120, blastRadius: 9, blastDamage: 60, radius: 0.9, turnRate: 2.5, reward: 25, nav: 'rf', max: 40, range: 2200 },
+    fpvFiber: { cls: 'fpv', name: 'FPV на оптоволокні', short: 'FPV-ОВ', speed: 30, hp: 1, altitude: 25, diveDist: 100, blastRadius: 9, blastDamage: 60, radius: 0.9, turnRate: 2.5, reward: 35, nav: 'fiber', max: 30, range: 1600 },
   },
 
   // navigation under jamming
@@ -114,7 +144,12 @@ export const CONFIG = {
     const dir = (n * 47 + 20) % 360; // a different approach every wave
     return {
       shahed: 3 + Math.round(n * 2.5),
+      geran4: Math.max(0, Math.round((n - 2) * 0.8)),
+      geran5: Math.max(0, Math.round((n - 4) * 0.6)),
+      banderol: Math.max(0, Math.round((n - 3) * 0.5)),
       missile: Math.max(0, n - 2),
+      fpv: Math.max(0, (n - 1) * 2),
+      fpvFiber: Math.max(0, n - 3),
       altitude: [140, 90, 300, 60, 600][n % 5],
       direction: dir,
       spread: 40 + Math.min(80, n * 6),

@@ -7,7 +7,7 @@ import { PRESETS, QUALITY, setQuality } from '../quality.js';
 const fmtHour = (h) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
 const ICON = { clear: '☀', clouds: '☁', fog: '🌫', rain: '🌧', snow: '❄', storm: '⛈' };
 
-export function createEnvPanel({ environment, hud, labels = null }) {
+export function createEnvPanel({ environment, hud, labels = null, audio = null }) {
   const btn = document.createElement('button');
   btn.className = 'btn panel side-btn';
   hud.actions.prepend(btn);
@@ -16,7 +16,8 @@ export function createEnvPanel({ environment, hud, labels = null }) {
   panel.className = 'envp panel side';
   panel.hidden = true;
   panel.innerHTML = `
-    <div class="row head"><b>Час і погода</b><button class="x" aria-label="Закрити">✕</button></div>
+    <div class="row head"><b>Погода і налаштування</b><button class="x" aria-label="Закрити">✕</button></div>
+    <details open><summary>Час і погода</summary>
     <div class="lbl">Час доби</div>
     <div class="seg" data-g="time"><button data-v="auto">Реальний (Київ)</button><button data-v="manual">Вручну</button></div>
     <label class="field" data-show="time"><span>Година <output data-o="hour"></output></span><input type="range" min="0" max="23.75" step="0.25" data-i="hour"></label>
@@ -24,14 +25,16 @@ export function createEnvPanel({ environment, hud, labels = null }) {
     <div class="seg" data-g="weather"><button data-v="auto">Як зараз у Подільську</button><button data-v="manual">Вручну</button></div>
     <div class="kinds" data-show="weather">${Object.entries(WEATHER_NAMES).map(([k, n]) => `<button class="small" data-kind="${k}">${ICON[k]} ${n}</button>`).join('')}</div>
     <label class="field" data-show="weather"><span>Вітер <output data-o="wind"></output></span><input type="range" min="0" max="25" step="1" data-i="wind"></label>
-    <div class="now"></div>
-    <div class="lbl">Вплив на ППО</div>
-    <div class="effects"></div>
+    <div class="now"></div></details>
+    <details><summary>Вплив погоди на ППО</summary><div class="effects"></div></details>
+    <details><summary>Налаштування</summary>
+    <div class="lbl">Звук</div>
+    <div class="seg" data-g="sound"><button data-s="on">Увімкнено</button><button data-s="off">Вимкнено</button></div>
     <div class="lbl">Підписи на карті</div>
     <div class="seg" data-g="labels"><button data-l="on">Показувати</button><button data-l="off">Сховати</button></div>
     <div class="lbl">Графіка</div>
     <div class="seg" data-g="quality">${Object.values(PRESETS).map((q) => `<button data-q="${q.name}" class="${q === QUALITY ? 'on' : ''}">${q.label}</button>`).join('')}</div>
-    <div class="note">Низька — для слабких телефонів. Гра перезавантажиться.</div>`;
+    <div class="note">Низька — для слабких телефонів. Гра перезавантажиться.</div></details>`;
   hud.root.appendChild(panel);
   const $ = (q) => panel.querySelector(q);
 
@@ -48,13 +51,20 @@ export function createEnvPanel({ environment, hud, labels = null }) {
   };
   setLabels(localStorage.getItem(LKEY) !== '0');
   panel.querySelectorAll('[data-l]').forEach((b) => b.addEventListener('click', () => setLabels(b.dataset.l === 'on')));
+  const setSound = (on) => {
+    audio?.setMuted(!on);
+    panel.querySelectorAll('[data-s]').forEach((b) => b.classList.toggle('on', (b.dataset.s === 'on') === on));
+  };
+  setSound(!audio?.muted);
+  panel.querySelectorAll('[data-s]').forEach((b) => b.addEventListener('click', () => setSound(b.dataset.s === 'on')));
   panel.querySelectorAll('[data-q]').forEach((b) => b.addEventListener('click', () => { if (b.dataset.q !== QUALITY.name) setQuality(b.dataset.q); }));
   $('[data-i="hour"]').addEventListener('input', (e) => environment.setTime(false, +e.target.value));
   $('[data-i="wind"]').addEventListener('input', (e) => environment.setWeather(false, { wind: +e.target.value }));
 
   function render() {
     const s = environment.state, w = s.weather, env = environment.env;
-    btn.textContent = `${ICON[w.kind]} ${fmtHour(s.hour)}`;
+    btn.innerHTML = `${ICON[w.kind]}<span class="t">${fmtHour(s.hour)}</span>`;
+    btn.title = 'Погода, час, звук, графіка';
     if (panel.hidden) return;
     for (const [g, auto] of [['time', s.autoTime], ['weather', s.autoWeather]]) {
       panel.querySelectorAll(`[data-g="${g}"] button`).forEach((b) => b.classList.toggle('on', (b.dataset.v === 'auto') === auto));

@@ -1,7 +1,7 @@
 // City buses: keep to the main streets, stop at transit stops (map editor) or every few hundred metres,
 // run from early morning to late evening.
 import * as THREE from 'three';
-import { heightAt } from '../world/height.js';
+import { roadHeight } from '../world/bridges.js';
 import { QUALITY } from '../quality.js';
 import { busGeometry, paintedMaterial } from '../render/streetModels.js';
 import { advance, placeAgent } from './traffic.js';
@@ -68,7 +68,7 @@ export function createBuses({ scene, graph }) {
         return;
       }
       const fx = -Math.sin(P.yaw) * LEN * 0.5, fz = -Math.cos(P.yaw) * LEN * 0.5;
-      const hF = heightAt(P.x + fx, P.z + fz), hB = heightAt(P.x - fx, P.z - fz);
+      const hF = roadHeight(P.x + fx, P.z + fz, fx, fz), hB = roadHeight(P.x - fx, P.z - fz, fx, fz);
       dummy.position.set(P.x, (hF + hB) / 2 + LIFT, P.z);
       dummy.rotation.set(Math.atan2(hF - hB, LEN), P.yaw, 0, 'YXZ');
       dummy.updateMatrix();

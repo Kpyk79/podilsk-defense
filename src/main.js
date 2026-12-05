@@ -12,16 +12,20 @@ import { createHud } from './ui/hud.js';
 import { createPlacement } from './ui/placement.js';
 import { createAudio } from './audio/sound.js';
 import { createAttackPanel } from './ui/attackPanel.js';
+import { createSaveGame } from './ui/saveGame.js';
+import { liteMaterials } from './render/liteMaterials.js';
 import { createFollow } from './ui/follow.js';
 import { createEnvPanel } from './ui/envPanel.js';
 import { createTargetTable } from './ui/targetTable.js';
 import { buildRoadGraph, ROAD_KINDS } from './city/roads.js';
 import { createTraffic } from './city/traffic.js';
 import { createBuses } from './city/buses.js';
+import { createTrains } from './city/trains.js';
 import { createStreetLights } from './city/streetLights.js';
 import { createEmergency } from './game/emergency.js';
 import { createEnvironment } from './world/environment.js';
 import { setHeightGrid, setSurfaceGrid } from './world/height.js';
+import { setBridges } from './world/bridges.js';
 import { QUALITY } from './quality.js';
 import { clearRoads } from './city/roadClear.js';
 import { createPois } from './game/poi.js';
@@ -63,7 +67,8 @@ async function loadHeights() {
 async function start() {
   await step(5, 'Завантаження карти…');
   const [raw] = await Promise.all([loadCity(), loadHeights()]);
-  const data = { ...raw, buildings: clearRoads(raw.buildings, raw.roads), greens: completeTracks(raw.greens) };
+  const data = { ...raw, buildings: clearRoads(raw.buildings, raw.roads, raw.rails), greens: completeTracks(raw.greens) };
+  setBridges(raw.bridges, raw.rails); // before anything is laid on the roads
   const view = createRenderer(document.getElementById('app'));
   await step(25, 'Будуємо вулиці…');
   const terrain = buildTerrain(data, view.scene);
@@ -79,6 +84,7 @@ async function start() {
   const carGraph = buildRoadGraph(data.roads, ROAD_KINDS.car);
   const walkGraph = buildRoadGraph(data.roads, ROAD_KINDS.walk);
   const buses = createBuses({ scene: view.scene, graph: carGraph });
+  const trains = createTrains({ scene: view.scene, rails: data.rails });
   const traffic = createTraffic({ scene: view.scene, carGraph, walkGraph, buses });
   const lights = createStreetLights({ scene: view.scene, roads: data.roads, city });
   await step(90, 'Розгортаємо ППО…');
@@ -95,8 +101,9 @@ async function start() {
   const follow = createFollow({ camera: view.camera, controls: view.controls, game, hud, setFreeTarget: view.setFreeTarget, onMove: (u) => placement.startMove(u) });
   placement = createPlacement({ camera: view.camera, dom: view.renderer.domElement, scene: view.scene, game, hud, onPick: follow.pick });
   attack = createAttackPanel({ game, hud, scene: view.scene, placement });
-  createEnvPanel({ environment, hud, labels });
+  createEnvPanel({ environment, hud, labels, audio });
   createTargetTable({ game, hud, follow });
+  createSaveGame({ game, hud });
   const pois = createPois({ scene: view.scene });
   createMapEditor({ pois, hud, placement });
   pois.onChange((list) => {
@@ -105,9 +112,10 @@ async function start() {
   });
   notify = (t) => hud.log(t);
 
-  if (import.meta.env.DEV) window.__dbg = { labels, view, city, game, effects, audio, follow, environment, traffic, emergency, lights, pois, buses, THREE };
+  if (import.meta.env.DEV) window.__dbg = { labels, view, city, game, effects, audio, follow, environment, traffic, emergency, lights, pois, buses, trains, THREE };
 
   // compile shaders before the first frame so nothing hitches mid-game
+  if (QUALITY.lite) { liteMaterials(view.scene); environment.refreshMaterials(); } // before compiling, so the cheap shaders are warmed up
   view.renderer.compile(view.scene, view.camera);
   await step(100, 'Готово');
   const loading = document.getElementById('loading');
@@ -131,6 +139,7 @@ async function start() {
     terrain.update(frame);
     environment.update(frame, view.controls.target);
     traffic.update(frame, { daylight: environment.env.daylight, alarmOn: game.state.waveActive, hour: environment.state.hour, view: view.controls.target });
+    trains.update(frame);
     labels.update();
     streaming.update();
     lights.update(1 - Math.min(1, environment.env.daylight / 0.45));

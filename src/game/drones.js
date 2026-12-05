@@ -4,9 +4,11 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { pointInPolygon } from '../lib/geo.js';
 import { heightAt } from '../world/height.js';
-import { shahedModel, cruiseMissileModel, screenMarker } from '../render/models.js';
+import { enemyModel, screenMarker } from '../render/models.js';
 
-const MODELS = { shahed: shahedModel, missile: cruiseMissileModel };
+// on-screen marker colour and size, engine sound, by enemy class
+const MARKER = { drone: ['#ff4a3a', 0.025], jet: ['#ff8a2a', 0.027], missile: ['#ffcf4a', 0.03], fpv: ['#ff4ad8', 0.02] };
+const SOUND = { drone: 'shahed', jet: 'missile', missile: 'missile', fpv: 'interceptor' };
 const tmp = new THREE.Vector3();
 const DEG = Math.PI / 180;
 
@@ -47,15 +49,21 @@ export function createDrones({ scene, city, effects, audio, hooks }) {
   }
 
   function spawn(kind, plan) {
-    const spec = CONFIG.drones[kind];
+    const spec = CONFIG.drones[kind], cls = spec.cls;
     const bearing = plan.direction + (Math.random() - 0.5) * plan.spread;
     // some shaheds only cross the town high up on their way to another target
-    const transit = kind === 'shahed' && Math.random() < (plan.transitShare ?? 0);
+    const transit = cls === 'drone' && Math.random() < (plan.transitShare ?? 0);
     const altitude = transit ? 1500 + Math.random() * 3500
-      : kind === 'missile' ? Math.min(spec.altitude, plan.altitude) : plan.altitude * (0.85 + Math.random() * 0.3);
-    const pos = spawnPoint(bearing, CONFIG.spawnRadius, altitude);
+      : cls === 'missile' ? Math.min(spec.altitude, plan.altitude)
+        : cls === 'drone' ? plan.altitude * (0.85 + Math.random() * 0.3) : spec.altitude * (0.8 + Math.random() * 0.4);
+    let pos = spawnPoint(bearing, CONFIG.spawnRadius, altitude);
     let aim, label;
-    if (transit) {
+    const unit = cls === 'fpv' && hooks.pickUnit?.();
+    if (unit) {
+      // FPVs hunt air-defence crews: launched a couple of km out from a relay
+      aim = new THREE.Vector3(unit.x, unit.y + 1.5, unit.z);
+      label = `Засіб ППО: ${unit.spec.short}`;
+    } else if (transit) {
       aim = spawnPoint(bearing + 180 + (Math.random() - 0.5) * 50, CONFIG.spawnRadius * 1.3, altitude);
       label = 'Транзит: проліт через місто';
     } else if (plan.targets.length) {
@@ -69,19 +77,20 @@ export function createDrones({ scene, city, effects, audio, hooks }) {
       aim = new THREE.Vector3(b.cx, b.top, b.cz);
       label = b.isApt ? 'Багатоповерхівка' : 'Приватний сектор';
     }
-    const obj = MODELS[kind]();
-    const marker = screenMarker(kind === 'missile' ? '#ffcf4a' : '#ff4a3a', kind === 'missile' ? 0.03 : 0.025);
+    if (cls === 'fpv') pos = spawnPoint(bearing, spec.range, 0).add(aim).setY(heightAt(aim.x, aim.z) + altitude);
+    const obj = enemyModel(kind);
+    const marker = screenMarker(...MARKER[cls]);
     obj.add(marker);
     obj.position.copy(pos);
     scene.add(obj);
-    const shahed = kind === 'shahed';
+    const linked = cls === 'drone' || cls === 'jet';
     list.push({
-      id: nextId++, kind, spec, obj, marker, pos, speed: spec.speed, hp: spec.hp, altitude,
+      id: nextId++, kind, spec, obj, marker, pos, speed: spec.speed, hp: spec.hp, altitude, prop: obj.getObjectByName('prop'),
       dir: new THREE.Vector3(aim.x - pos.x, 0, aim.z - pos.z).normalize(),
       aim, targetLabel: label, state: 'cruise', transit, wobble: Math.random() * 10,
-      vel: new THREE.Vector3(), spin: new THREE.Vector3(), sound: audio.engine(kind, pos),
-      mesh: shahed && Math.random() < plan.meshShare,
-      crpa: shahed && Math.random() < plan.crpaShare,
+      vel: new THREE.Vector3(), spin: new THREE.Vector3(), sound: audio.engine(SOUND[cls], pos),
+      mesh: linked && Math.random() < plan.meshShare,
+      crpa: linked && Math.random() < plan.crpaShare,
       navErr: new THREE.Vector3(), driftAng: Math.random() * Math.PI * 2, navState: 'GNSS: норма', link: '—',
     });
   }
@@ -116,7 +125,7 @@ export function createDrones({ scene, city, effects, audio, hooks }) {
     hooks.killed(d);
     d.marker.visible = false;
     effects.explosion(d.pos, 0.35, false);
-    if (d.kind === 'missile' && Math.random() < 0.5) { // warhead detonates in the air
+    if (d.spec.cls === 'missile' && Math.random() < 0.5) { // warhead detonates in the air
       effects.explosion(d.pos, 1.2, false);
       effects.chunks(d.pos, 6, 0.6);
       remove(d);
@@ -134,7 +143,18 @@ export function createDrones({ scene, city, effects, audio, hooks }) {
   /** GNSS jamming makes the drone think it is somewhere else; the mesh link can correct that. */
   function navigate(d, dt) {
     const J = CONFIG.jamming;
-    if (d.spec.nav === 'ins') { d.navState = 'Інерціальна + рельєф'; return; }
+    const nav = d.spec.nav;
+    if (nav === 'ins') { d.navState = 'Інерціальна + рельєф'; d.link = 'автономна'; return; }
+    if (nav === 'fiber') { d.navState = 'Оператор по оптоволокну'; d.link = 'оптоволокно: РЕБ не діє'; return; }
+    if (nav === 'rf') {
+      d.link = 'радіоканал';
+      d.navState = 'Оператор по радіо';
+      if (hooks.jammedAt(d.pos, 'rf')) { // control and video jammed: the operator loses it and it crashes
+        d.navState = 'Зв’язок подавлено РЕБ';
+        damage(d, 999);
+      }
+      return;
+    }
     const gnssJam = hooks.jammedAt(d.pos, 'gnss');
     const meshJam = d.mesh && hooks.jammedAt(d.pos, 'mesh');
     const linkUp = d.mesh && !meshJam;
@@ -181,6 +201,7 @@ export function createDrones({ scene, city, effects, audio, hooks }) {
       }
 
       navigate(d, dt);
+      if (d.state === 'falling') continue; // EW cut its link
       // where the drone will really go: its own (possibly wrong) idea of the target
       const goal = tmp.copy(d.aim).sub(d.navErr).clone();
       const flat = Math.hypot(goal.x - d.pos.x, goal.z - d.pos.z);
@@ -194,7 +215,9 @@ export function createDrones({ scene, city, effects, audio, hooks }) {
       d.wobble += dt;
       // cruise missiles hug the terrain; drones hold their altitude but never below 40 m above ground
       const ground = heightAt(d.pos.x, d.pos.z);
-      const cruiseY = (d.kind === 'missile' ? ground + d.altitude : Math.max(d.altitude, ground + 40)) + Math.sin(d.wobble * 0.7) * 4;
+      const hug = d.spec.cls === 'missile' || d.spec.cls === 'fpv';
+      // FPVs hop over roofs on the way (surfaceAt), missiles follow the terrain
+      const cruiseY = (hug ? (d.spec.cls === 'fpv' ? surfaceAt(d.pos.x, d.pos.z) : ground) + d.altitude : Math.max(d.altitude, ground + 40)) + Math.sin(d.wobble * 0.7) * 4;
       const want = diving
         ? goal.clone().sub(d.pos).normalize()
         : new THREE.Vector3(goal.x - d.pos.x, (cruiseY - d.pos.y) * 8, goal.z - d.pos.z).normalize();
@@ -205,17 +228,17 @@ export function createDrones({ scene, city, effects, audio, hooks }) {
       d.sound.update(d.pos);
       d.obj.lookAt(tmp.copy(d.pos).sub(d.dir)); // Object3D.lookAt turns +z to the point; models face -z
       d.obj.rotateZ(Math.sin(d.wobble * 0.9) * 0.08);
-      if (d.obj.userData.prop) d.obj.userData.prop.rotation.z += dt * 60;
-      if (d.kind === 'missile' && Math.random() < 0.6) effects.trail(tmp.copy(d.pos).addScaledVector(d.dir, -4), 'missile');
+      if (d.prop) d.prop.rotation[d.spec.cls === 'fpv' ? 'y' : 'z'] += dt * 60;
+      if ((d.spec.cls === 'missile' || d.spec.cls === 'jet') && Math.random() < 0.6) effects.trail(tmp.copy(d.pos).addScaledVector(d.dir, -4), 'missile');
       d.distToTarget = Math.hypot(d.aim.x - d.pos.x, d.aim.z - d.pos.z);
       d.eta = d.transit ? Infinity : d.distToTarget / d.speed;
 
       if (d.pos.y <= surfaceAt(d.pos.x, d.pos.z) + 0.5 || (diving && d.pos.distanceTo(goal) < 2)) {
-        blast(d.pos, spec.blastRadius, spec.blastDamage, d.kind === 'missile' ? 2 : 1.2);
+        blast(d.pos, spec.blastRadius, spec.blastDamage, { missile: 2, jet: 1.5, drone: 1.2, fpv: 0.4 }[spec.cls]);
         remove(d);
       }
     }
   }
 
-  return { list, spawn, update, damage, blast };
+  return { list, spawn, update, damage, blast, surfaceAt };
 }

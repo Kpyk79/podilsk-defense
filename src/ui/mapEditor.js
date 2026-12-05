@@ -4,7 +4,7 @@ import { POI_TYPES } from '../game/poi.js';
 export function createMapEditor({ pois, hud, placement }) {
   const btn = document.createElement('button');
   btn.className = 'btn panel side-btn';
-  btn.innerHTML = '🗺<span class="t"> Редактор</span>';
+  btn.innerHTML = '🗺<span class="t">Редактор</span>';
   btn.title = 'Позначити лікарні, пожежні, поліцію, магазини, зупинки';
   hud.actions.prepend(btn);
 

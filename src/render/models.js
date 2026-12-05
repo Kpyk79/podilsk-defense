@@ -43,46 +43,133 @@ export function screenMarker(color, size = 0.035) {
   return s;
 }
 
-export function shahedModel() {
-  const g = new THREE.Group();
+const DRONE_GREY = mat('#34373a', { roughness: 0.7 }), DRONE_DARK = mat('#1f2224', { roughness: 0.7 });
+const MISSILE_WHITE = mat('#c8ccc8', { metalness: 0.4 }), MISSILE_GREY = mat('#8a8f8c', { metalness: 0.5 });
+const flameMat = () => new THREE.SpriteMaterial({ map: dot, color: '#ffb060', blending: THREE.AdditiveBlending, depthWrite: false });
+
+function deltaWing(span, root, m, y = 0) {
   const shape = new THREE.Shape();
-  shape.moveTo(0, 1.6); shape.lineTo(1.25, -1.5); shape.lineTo(-1.25, -1.5); shape.closePath();
-  const wing = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.08, bevelEnabled: false }).rotateX(-Math.PI / 2), mat('#2b2d2c', { roughness: 0.75 }));
-  wing.position.y = -0.04;
-  g.add(wing);
-  const body = cyl(0.22, 3.2, mat('#3a3c38'));
-  body.rotation.x = 0;
-  g.add(body);
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.5, 10).rotateX(-Math.PI / 2), mat('#3a3c38'));
-  nose.position.z = -1.85;
+  shape.moveTo(0, root * 0.55); shape.lineTo(span / 2, -root * 0.45); shape.lineTo(span / 2 - 0.25, -root * 0.5);
+  shape.lineTo(-span / 2 + 0.25, -root * 0.5); shape.lineTo(-span / 2, -root * 0.45); shape.closePath();
+  const w = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.08, bevelEnabled: false }).rotateX(-Math.PI / 2), m);
+  w.position.y = y;
+  return w;
+}
+function body(r, len, m, noseLen, seg = 12) {
+  const g = new THREE.Group();
+  g.add(cyl(r, len, m, 'z', seg));
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(r, seg, 8, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(-Math.PI / 2).scale(1, 1, noseLen / r), m);
+  nose.position.z = -len / 2;
   g.add(nose);
-  for (const s of [-1, 1]) g.add(box(0.05, 0.6, 0.6, mat('#2b2d2c'), s * 1.2, 0.3, 1.2));
-  const prop = box(1.1, 0.06, 0.08, DARK, 0, 0, 1.65);
-  g.add(prop);
-  g.userData.prop = prop;
-  // the nose points to -z: aim it with obj.lookAt(pos - dir), Object3D.lookAt turns +z to the point
-  return shadows(g);
+  return g;
 }
 
-export function cruiseMissileModel() {
+// Models face -z; aim them with obj.lookAt(pos - dir) since Object3D.lookAt turns +z to the point.
+// The spinning propeller, if any, is the child named 'prop'.
+
+/** Герань-2 / Shahed-136: cropped delta wing with winglets, rear pusher propeller. */
+function geran2() {
   const g = new THREE.Group();
-  const white = mat('#c8ccc8', { metalness: 0.4 });
-  g.add(cyl(0.38, 6.5, white, 'z', 14));
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.38, 1.1, 14).rotateX(-Math.PI / 2), white);
-  nose.position.z = -3.8;
-  g.add(nose);
-  g.add(box(3.2, 0.05, 0.7, white, 0, -0.1, -0.3));
-  for (const r of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
-    const fin = box(0.05, 0.6, 0.5, white, 0, 0.45, 3);
+  g.add(deltaWing(2.5, 3.1, DRONE_GREY, -0.04));
+  g.add(body(0.24, 3.1, DRONE_GREY, 0.5));
+  for (const s of [-1, 1]) g.add(box(0.05, 0.62, 0.55, DRONE_DARK, s * 1.22, 0.25, 1.1)); // winglets
+  g.add(cyl(0.16, 0.35, DRONE_DARK).translateZ(1.7)); // engine
+  const prop = box(1.15, 0.07, 0.08, DRONE_DARK, 0, 0, 1.92);
+  prop.name = 'prop';
+  g.add(prop);
+  return g;
+}
+
+/** Jet Geran: same airframe, turbojet pod on the back instead of the propeller; the -5 is sleeker with swept wings. */
+function jetGeran(big) {
+  const g = new THREE.Group();
+  const m = big ? mat('#2a2d30', { roughness: 0.55, metalness: 0.4 }) : DRONE_GREY;
+  if (big) {
+    g.add(body(0.32, 4.4, m, 0.9));
+    const wing = deltaWing(3.0, 1.5, m, 0);
+    wing.position.z = 0.4;
+    g.add(wing);
+    const tail = deltaWing(1.4, 0.8, m, 0);
+    tail.position.z = 1.9;
+    g.add(tail);
+    g.add(box(0.05, 0.7, 0.7, m, 0, 0.4, 1.9));
+  } else {
+    g.add(deltaWing(2.5, 3.1, m, -0.04));
+    g.add(body(0.24, 3.1, m, 0.5));
+    for (const s of [-1, 1]) g.add(box(0.05, 0.62, 0.55, DRONE_DARK, s * 1.22, 0.25, 1.1));
+  }
+  const pod = cyl(0.2, 1.4, mat('#555a5c', { metalness: 0.7, roughness: 0.4 }), 'z', 10);
+  pod.position.set(0, big ? 0.42 : 0.38, big ? 1.4 : 1.0);
+  g.add(pod);
+  const flame = new THREE.Sprite(flameMat());
+  flame.scale.set(1.6, 1.6, 1);
+  flame.position.set(0, pod.position.y, pod.position.z + 0.9);
+  g.add(flame);
+  return g;
+}
+
+/** Kh-101: long stealthy body, wings folded out mid-body, engine nacelle under the tail. */
+function kh101() {
+  const g = new THREE.Group();
+  g.add(body(0.4, 6.6, MISSILE_GREY, 1.2, 14));
+  g.add(box(4.2, 0.05, 0.55, MISSILE_GREY, 0, -0.05, -0.2));
+  for (const r of [0, Math.PI / 2, -Math.PI / 2]) {
+    const fin = box(0.05, 0.55, 0.5, MISSILE_GREY, 0, 0.42, 3.1);
     fin.position.applyAxisAngle(new THREE.Vector3(0, 0, 1), r);
     fin.rotation.z = r;
     g.add(fin);
   }
-  const flame = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color: '#ffb060', blending: THREE.AdditiveBlending, depthWrite: false }));
+  g.add(cyl(0.22, 1.3, DRONE_DARK).translateY(-0.5).translateZ(2.4));
+  const flame = new THREE.Sprite(flameMat());
   flame.scale.set(2.2, 2.2, 1);
-  flame.position.z = 3.6;
+  flame.position.set(0, -0.5, 3.3);
   g.add(flame);
-  return shadows(g);
+  return g;
+}
+
+/** Banderol: a small cruise missile, white with straight wings and an X tail. */
+function banderol() {
+  const g = new THREE.Group();
+  g.add(body(0.26, 3.8, MISSILE_WHITE, 0.6, 12));
+  g.add(box(2.4, 0.04, 0.4, MISSILE_WHITE, 0, 0, 0));
+  for (const r of [Math.PI / 4, -Math.PI / 4, (3 * Math.PI) / 4, (-3 * Math.PI) / 4]) {
+    const fin = box(0.04, 0.45, 0.35, MISSILE_WHITE, 0, 0.3, 1.75);
+    fin.position.applyAxisAngle(new THREE.Vector3(0, 0, 1), r);
+    fin.rotation.z = r;
+    g.add(fin);
+  }
+  const flame = new THREE.Sprite(flameMat());
+  flame.scale.set(1.5, 1.5, 1);
+  flame.position.z = 2.2;
+  g.add(flame);
+  return g;
+}
+
+/** Attack FPV quad with a strapped-on RPG warhead; the fibre version carries a spool. */
+function fpvQuad(fiber) {
+  const g = new THREE.Group();
+  g.add(box(0.3, 0.1, 0.4, DRONE_DARK));
+  const prop = new THREE.Group();
+  prop.name = 'prop';
+  for (const [x, z] of [[-0.28, -0.28], [0.28, -0.28], [-0.28, 0.28], [0.28, 0.28]]) {
+    const arm = box(0.04, 0.03, 0.42, DRONE_DARK, x / 2, 0, z / 2);
+    arm.rotation.y = Math.atan2(x, z);
+    g.add(arm);
+    prop.add(box(0.32, 0.01, 0.03, mat('#777'), x, 0.05, z));
+  }
+  g.add(prop);
+  g.add(cyl(0.06, 0.55, mat('#4b5233'), 'z', 8).translateY(-0.08).translateZ(-0.35)); // RPG warhead
+  if (fiber) g.add(cyl(0.12, 0.18, mat('#d8d0b0'), 'x', 10).translateY(0.12).translateZ(0.12)); // fibre spool
+  g.scale.setScalar(1.6);
+  return g;
+}
+
+const DRONE_MODELS = { shahed: geran2, geran4: () => jetGeran(false), geran5: () => jetGeran(true), banderol, missile: kh101, fpv: () => fpvQuad(false), fpvFiber: () => fpvQuad(true) };
+const templates = {};
+/** A copy of the model for an enemy kind; geometry and materials are shared between copies. */
+export function enemyModel(kind) {
+  templates[kind] ??= shadows(DRONE_MODELS[kind]());
+  return templates[kind].clone();
 }
 
 export function interceptorModel() {

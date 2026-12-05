@@ -50,8 +50,12 @@ export function createEnvironment(view, effects) {
     weather: { kind: 'clear', temp: 15, cloud: 10, wind: 3, windDir: 250, visibility: 25000 },
   };
   const env = { daylight: 1, kind: 'clear', wind: 3, visibility: 25000, cloud: 10 };
-  const windowMats = [];
-  scene.traverse((o) => { if (o.material?.emissiveMap && !windowMats.includes(o.material)) { o.material.userData.baseEmissive = o.material.emissiveIntensity; windowMats.push(o.material); } });
+  let windowMats = null; // collected on first use: materials may still be swapped for cheaper ones after build
+  const collectWindows = () => {
+    const list = [];
+    scene.traverse((o) => { if (o.material?.emissiveMap && !list.includes(o.material)) { o.material.userData.baseEmissive ??= o.material.emissiveIntensity; list.push(o.material); } });
+    return list;
+  };
 
   // rain / snow around the camera target
   const N = QUALITY.precip;
@@ -125,6 +129,7 @@ export function createEnvironment(view, effects) {
     sky.visible = overcast < 0.8 && w.kind !== 'fog';
     scene.background = sky.visible ? null : fogColor;
 
+    windowMats ??= collectWindows();
     for (const m of windowMats) m.emissiveIntensity = m.userData.baseEmissive * (0.25 + 3 * (1 - daylight));
     const wet = w.kind === 'rain' || w.kind === 'storm';
     precip.visible = wet || w.kind === 'snow';
@@ -179,6 +184,8 @@ export function createEnvironment(view, effects) {
 
   return {
     state, env, update,
+    /** Call after materials were swapped (lite presets) so night windows drive the new ones. */
+    refreshMaterials: () => { windowMats = null; },
     effect: (spec) => sensorEffect(spec, env),
     onChange: (fn) => { listeners.add(fn); fn(state, env); },
     setTime(auto, hour) {
