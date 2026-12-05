@@ -102,6 +102,12 @@ export function buildStationSquare(scene, city) {
   });
 }
 
+/** Facade with a night glow: environment.js drives emissiveIntensity of every material with an emissiveMap. */
+function facadeMaterial() {
+  const { map, emissive } = stationFacade();
+  return new THREE.MeshStandardMaterial({ map, emissiveMap: emissive, emissive: '#ffffff', emissiveIntensity: 0.5, roughness: 0.85 });
+}
+
 /** Station front: the painted facade over its long wall facing the square, a pediment over the portico and two gables. */
 function stationFront(scene, city) {
   const st = city.buildings.find((b) => pointInPolygon(-110, -30, b.flat));
@@ -109,7 +115,7 @@ function stationFront(scene, city) {
   const A = [-122, -66.8], B = [-91.9, 1.8], len = Math.hypot(B[0] - A[0], B[1] - A[1]), h = st.h;
   const rot = Math.atan2(N[0], N[1]);
   const mid = [(A[0] + B[0]) / 2 + N[0] * 0.12, (A[1] + B[1]) / 2 + N[1] * 0.12];
-  const front = new THREE.Mesh(new THREE.PlaneGeometry(len, h).translate(0, h / 2, 0), new THREE.MeshStandardMaterial({ map: stationFacade(), roughness: 0.85 }));
+  const front = new THREE.Mesh(new THREE.PlaneGeometry(len, h).translate(0, h / 2, 0), facadeMaterial());
   front.position.set(mid[0], st.base, mid[1]);
   front.rotation.y = rot;
   front.receiveShadow = true;

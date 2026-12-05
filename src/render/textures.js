@@ -224,21 +224,28 @@ export function plazaTiles() {
   return tex(c);
 }
 
-/** Podilsk station facade (≈75 × 7.2 m): ochre walls, white trims, two floors of windows, central portico. */
+/**
+ * Podilsk station facade (≈75 × 7.2 m): ochre walls, white trims, two floors of windows, central portico.
+ * Returns { map, emissive }: at night the «ВОКЗАЛ» sign and the roofline lights glow, windows are warmly lit.
+ */
 export function stationFacade() {
   const W = 2048, H = 200, m = W / 75; // px per metre
   const [c, ctx] = base(W, H, '#e3c98a');
+  const [e, ex] = base(W, H, '#000000');
   grain(ctx, W, H, { blots: 300, size: 20, palette: ['#d9bf80', '#ead39a'], grainAmt: 8 });
   ctx.fillStyle = '#f4efe4';
   ctx.fillRect(0, 0, W, 14); ctx.fillRect(0, 96, W, 6); // cornice, floor band
+  ex.fillStyle = '#ffe9b0'; ex.fillRect(0, 2, W, 3); // light strip along the cornice
   ctx.fillStyle = '#9a9286'; ctx.fillRect(0, H - 14, W, 14); // plinth
   const cx = W / 2, porch = 9 * m;
+  let k = 0;
   for (let x = 1.6 * m; x < W - m; x += 3.4 * m) {
     if (Math.abs(x + 0.6 * m - cx) < porch / 2 + m) continue;
     for (const y of [28, 118]) { // white trim, then the window
       ctx.fillStyle = '#f4efe4'; ctx.fillRect(x - 5, y - 8, 1.2 * m + 10, 58);
       ctx.fillRect(x - 9, y - 14, 1.2 * m + 18, 7); // sandrik over the window
       drawWindow(ctx, x, y, 1.2 * m, 44, '#f4efe4');
+      if (k++ % 3 !== 1) { ex.fillStyle = k % 2 ? '#7a5a2a' : '#5a4422'; ex.fillRect(x, y, 1.2 * m, 44); }
     }
   }
   // portico: pilasters, door, arched window, the sign
@@ -246,12 +253,18 @@ export function stationFacade() {
   ctx.fillStyle = '#f8f4ea';
   for (const dx of [-porch / 2, porch / 2 - 18]) ctx.fillRect(cx + dx, 14, 18, H - 28);
   drawWindow(ctx, cx - 1.1 * m, 120, 2.2 * m, 62, '#f4efe4'); // glazed doors
+  ex.fillStyle = '#9a7a40'; ex.fillRect(cx - 1.1 * m, 120, 2.2 * m, 62);
   ctx.fillStyle = '#4d6b84';
-  ctx.beginPath(); ctx.arc(cx, 52, 1.3 * m, Math.PI, 0); ctx.fill();
-  ctx.fillRect(cx - 1.3 * m, 52, 2.6 * m, 34);
-  ctx.fillStyle = '#c0392b'; ctx.font = 'bold 22px sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText('ВОКЗАЛ', cx, 12);
-  return tex(c, { repeat: false });
+  ctx.beginPath(); ctx.arc(cx, 66, 1.3 * m, Math.PI, 0); ctx.fill();
+  ctx.fillRect(cx - 1.3 * m, 66, 2.6 * m, 26);
+  ex.fillStyle = '#8a6a36';
+  ex.beginPath(); ex.arc(cx, 66, 1.3 * m, Math.PI, 0); ex.fill();
+  ex.fillRect(cx - 1.3 * m, 66, 2.6 * m, 26);
+  for (const [g, color] of [[ctx, '#c0392b'], [ex, '#fff4d8']]) {
+    g.fillStyle = color; g.font = 'bold 19px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('ВОКЗАЛ', cx, 22);
+  }
+  return { map: tex(c, { repeat: false }), emissive: tex(e, { repeat: false }) };
 }
 
 /** Sidewalk: grey concrete tiles with a curb stone on each edge (u across ~2.2 m, v 8 m along). */
