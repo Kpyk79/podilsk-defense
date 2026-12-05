@@ -8,23 +8,17 @@ import { ICON } from './icons.js';
 const COMPASS = ['Пн', 'Пн-Сх', 'Сх', 'Пд-Сх', 'Пд', 'Пд-Зх', 'Зх', 'Пн-Зх'];
 export const compass = (deg) => COMPASS[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
 
-const pct = (v) => `${Math.round(v * 100)}%`;
-// counts of every enemy kind, then flight parameters, then the drones' protection
-const SECTIONS = [
-  { title: 'Склад атаки', open: true, fields: Object.entries(CONFIG.drones).map(([k, d]) => ({ k, label: d.name.replace(/ \(.*\)/, ''), min: 0, max: d.max, step: 1, fmt: (v) => v })) },
-  { title: 'Політ', fields: [
-    { k: 'altitude', label: 'Висота (шахеди)', min: 30, max: 2000, step: 10, fmt: (v) => `${v} м` },
-    { k: 'direction', label: 'Напрямок заходу', min: 0, max: 355, step: 5, fmt: (v) => `${v}° ${compass(v)}` },
-    { k: 'spread', label: 'Розкид', min: 0, max: 180, step: 5, fmt: (v) => `±${v / 2}°` },
-    { k: 'interval', label: 'Інтервал пусків', min: 0.2, max: 10, step: 0.1, fmt: (v) => `${(+v).toFixed(1)} с` },
-  ] },
-  { title: 'Захист від РЕБ', fields: [
-    { k: 'meshShare', label: 'З mesh-модемом', min: 0, max: 1, step: 0.05, fmt: pct },
-    { k: 'crpaShare', label: 'З антиглушінням CRPA', min: 0, max: 1, step: 0.05, fmt: pct },
-    { k: 'transitShare', label: 'Транзитом', min: 0, max: 1, step: 0.05, fmt: pct },
-  ] },
+// manual plan in plain words: counts with -/+, the rest as a few named choices
+const CLS = { drone: 'дрон-камікадзе', jet: 'реактивний дрон', missile: 'ракета', fpv: 'FPV, б’є зблизька' };
+const CHOICES = [
+  { title: 'Висота польоту', hint: 'для шахедів', set: (v) => ({ altitude: v }), get: (p) => p.altitude, opts: [['Низько', 50], ['Середньо', 140], ['Високо', 800], ['Дуже високо', 2000]] },
+  { title: 'Як летять', set: (v) => ({ spread: v }), get: (p) => p.spread, opts: [['Одним потоком', 10], ['Віялом', 60], ['Звідусіль', 180]] },
+  { title: 'Темп пусків', set: (v) => ({ interval: v }), get: (p) => p.interval, opts: [['Повільно', 4], ['Звичайно', 1.5], ['Шквал', 0.4]] },
+  { title: 'Захист від РЕБ', hint: 'mesh-зв’язок, антиглушіння, транзит', set: (v) => v, get: (p) => p.meshShare,
+    opts: [['Немає', { meshShare: 0, crpaShare: 0, transitShare: 0 }], ['Трохи', { meshShare: 0.2, crpaShare: 0.1, transitShare: 0.15 }], ['Багато', { meshShare: 0.5, crpaShare: 0.35, transitShare: 0.3 }]] },
 ];
-const FIELDS = SECTIONS.flatMap((x) => x.fields);
+const val = (v) => (typeof v === 'object' ? v.meshShare : v);
+const nearest = (c, p) => c.opts.reduce((best, o, i) => (Math.abs(val(o[1]) - c.get(p)) < Math.abs(val(c.opts[best][1]) - c.get(p)) ? i : best), 0);
 const MAX_TARGETS = 8;
 
 export function createAttackPanel({ game, hud, scene, placement }) {
@@ -45,19 +39,34 @@ export function createAttackPanel({ game, hud, scene, placement }) {
     <div class="seg"><button data-mode="auto">Автоматична</button><button data-mode="manual">Ручна</button></div>
     <div class="auto-info"></div>
     <div class="manual">
-      ${SECTIONS.map((sec) => `<details${sec.open ? ' open' : ''}><summary>${sec.title}</summary>${sec.fields.map((f) => `<label class="field">
-        <span>${f.label}</span><input type="range" data-k="${f.k}" min="${f.min}" max="${f.max}" step="${f.step}"><output data-o="${f.k}"></output></label>`).join('')}</details>`).join('')}
-      <div class="row targets"><span>Цілі: <b data-t></b></span>
-        <button class="small" data-act="pick">Обрати на карті</button><button class="small" data-act="clear">Очистити</button></div>
+      <div class="lbl">Хто летить <span class="total"></span></div>
+      <div class="roster">${Object.entries(CONFIG.drones).map(([k, d]) => `<div class="unit" data-u="${k}">
+        <span class="badge">${d.short}</span><span class="nm">${d.name.replace(/ \(.*\)/, '')}<small>${CLS[d.cls] ?? ''}</small></span>
+        <span class="step"><button data-d="-1" aria-label="Менше">−</button><b data-n="${k}"></b><button data-d="1" aria-label="Більше">+</button></span></div>`).join('')}</div>
+      <div class="lbl">Звідки заходять</div>
+      <div class="dial">${COMPASS.map((c, i) => `<button data-dir="${i * 45}" style="--a:${i * 45}deg">${c}</button>`).join('')}<span class="city">місто</span></div>
+      ${CHOICES.map((c, i) => `<div class="lbl">${c.title}${c.hint ? ` <small>${c.hint}</small>` : ''}</div>
+        <div class="chips-pick" data-c="${i}">${c.opts.map(([n], j) => `<button data-o="${j}">${n}</button>`).join('')}</div>`).join('')}
+      <div class="lbl">Цілі</div>
+      <div class="row targets"><span data-t></span>
+        <button class="small" data-act="pick">${ICON.target} Позначити на карті</button><button class="small" data-act="clear">Очистити</button></div>
     </div>`;
   hud.root.appendChild(panel);
 
   const $ = (s) => panel.querySelector(s);
-  for (const f of FIELDS) {
-    const input = $(`input[data-k="${f.k}"]`);
-    input.value = plan[f.k];
-    input.addEventListener('input', () => { plan[f.k] = +input.value; refresh(); });
-  }
+  panel.querySelectorAll('.unit').forEach((row) => {
+    const k = row.dataset.u, max = CONFIG.drones[k].max, stepBy = max > 40 ? 2 : 1;
+    row.querySelectorAll('[data-d]').forEach((b) => b.addEventListener('click', () => {
+      plan[k] = Math.max(0, Math.min(max, plan[k] + +b.dataset.d * stepBy));
+      refresh();
+    }));
+  });
+  panel.querySelectorAll('[data-dir]').forEach((b) => b.addEventListener('click', () => { plan.direction = +b.dataset.dir; refresh(); }));
+  panel.querySelectorAll('[data-c]').forEach((g) => g.querySelectorAll('[data-o]').forEach((b) => b.addEventListener('click', () => {
+    const c = CHOICES[+g.dataset.c];
+    Object.assign(plan, c.set(c.opts[+b.dataset.o][1]));
+    refresh();
+  })));
   btn.addEventListener('click', () => { const open = panel.hidden; hud.exclusive(panel); panel.hidden = !open; refresh(); });
   $('.x').addEventListener('click', () => { panel.hidden = true; stopPicking(); });
   panel.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => { game.setAttackMode(b.dataset.mode); refresh(); }));
@@ -117,9 +126,21 @@ export function createAttackPanel({ game, hud, scene, placement }) {
     $('.manual').hidden = !manual;
     $('.auto-info').hidden = manual;
     markers.forEach((m) => { m.visible = manual; });
-    for (const f of FIELDS) $(`[data-o="${f.k}"]`).textContent = f.fmt(plan[f.k]);
-    $('[data-t]').textContent = plan.targets.length ? plan.targets.length : 'випадкові будинки';
-    $('[data-act="pick"]').textContent = picking ? 'Готово' : 'Обрати на карті';
+    let total = 0;
+    for (const k of Object.keys(CONFIG.drones)) {
+      total += plan[k];
+      $(`[data-n="${k}"]`).textContent = plan[k];
+      $(`[data-u="${k}"]`).classList.toggle('zero', !plan[k]);
+    }
+    $('.total').textContent = `· разом ${total}`;
+    const dir = Math.round((((plan.direction % 360) + 360) % 360) / 45) % 8 * 45;
+    panel.querySelectorAll('[data-dir]').forEach((b) => b.classList.toggle('on', +b.dataset.dir === dir));
+    panel.querySelectorAll('[data-c]').forEach((g) => {
+      const on = nearest(CHOICES[+g.dataset.c], plan);
+      g.querySelectorAll('[data-o]').forEach((b) => b.classList.toggle('on', +b.dataset.o === on));
+    });
+    $('[data-t]').textContent = plan.targets.length ? `Позначено: ${plan.targets.length}` : 'Будь-які будинки';
+    $('[data-act="pick"]').innerHTML = picking ? 'Готово' : `${ICON.target} Позначити на карті`;
     $('[data-act="pick"]').classList.toggle('on', picking);
     const a = CONFIG.autoAttack(game.state.wave + 1);
     $('.auto-info').innerHTML = `Наступна хвиля ${game.state.wave + 1}: ${Object.entries(CONFIG.drones).filter(([k]) => a[k]).map(([k, d]) => `<b>${a[k]}</b> ${d.short}`).join(', ')};
