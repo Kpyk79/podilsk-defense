@@ -9,6 +9,7 @@ import { buildParks } from './city/parks.js';
 import { withStationSquare, buildStationSquare } from './city/stationSquare.js';
 import { isCathedral, buildCathedral } from './city/cathedral.js';
 import { shevchenkoGreens, buildShevchenko } from './city/shevchenko.js';
+import { buildPlatforms } from './city/platforms.js';
 import { buildStadiums, completeTracks } from './city/stadiums.js';
 import { createGame } from './game/game.js';
 import { createHud } from './ui/hud.js';
@@ -82,6 +83,7 @@ async function start() {
   buildParks(data, view.scene);
   buildStationSquare(view.scene, city);
   buildShevchenko(view.scene);
+  buildPlatforms(view.scene);
   buildCathedral(view.scene, city.buildings.find((b) => isCathedral([0, 'cathedral', b.flat])));
   buildStadiums(data, view.scene);
 
