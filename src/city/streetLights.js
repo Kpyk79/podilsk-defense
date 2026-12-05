@@ -81,5 +81,5 @@ export function createStreetLights({ scene, roads, city }) {
     pools.visible = halos.visible = on;
   }
 
-  return { update, count: n };
+  return { update, count: n, spots };
 }

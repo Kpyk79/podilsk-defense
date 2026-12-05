@@ -16,6 +16,7 @@ import { buildPlaceSigns } from './city/placeSigns.js';
 import { isFireStation, buildFireStation } from './city/fireStation.js';
 import { buildStadiums, completeTracks } from './city/stadiums.js';
 import { buildBeaches } from './city/beaches.js';
+import { buildNewYear } from './city/newYear.js';
 import { createGame } from './game/game.js';
 import { createHud } from './ui/hud.js';
 import { createPlacement } from './ui/placement.js';
@@ -108,6 +109,7 @@ async function start() {
   const departures = yards.departures(carGraph);
   traffic.setVenues(data.places ?? []); // people run errands: shops, cafés, banks, offices, the station
   const lights = createStreetLights({ scene: view.scene, roads: data.roads, city });
+  const newYear = buildNewYear(view.scene, lights.spots);
   await step(90, 'Розгортаємо ППО…');
   const audio = createAudio(view.camera);
   const effects = createEffects(view.scene, view.camera, view.renderer, audio);
@@ -164,7 +166,9 @@ async function start() {
     trains.update(frame);
     labels.update();
     streaming.update();
-    lights.update(1 - Math.min(1, environment.env.daylight / 0.45));
+    const night = 1 - Math.min(1, environment.env.daylight / 0.45);
+    lights.update(night);
+    newYear.update(night);
     view.camera.position.sub(shakeOffset);
     follow.update(Math.min(timer.getDelta(), 0.1));
     view.update();
