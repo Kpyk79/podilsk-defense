@@ -194,7 +194,7 @@ async function start() {
     streaming.update();
     const night = 1 - Math.min(1, environment.env.daylight / 0.45);
     lights.update(night);
-    SEARCH_BEAM.visible = night > 0.3;
+    SEARCH_BEAM.visible = night > 0.3 && game.state.waveActive; // lit only during an attack
     newYear.update(night);
     view.camera.position.sub(shakeOffset);
     follow.update(Math.min(timer.getDelta(), 0.1));
