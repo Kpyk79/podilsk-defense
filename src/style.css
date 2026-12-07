@@ -57,7 +57,7 @@ button:focus-visible, input:focus-visible + i, summary:focus-visible { outline: 
 .side details[open] > summary::after { transform: rotate(-135deg); margin-top: 6px; }
 .side summary::-webkit-details-marker { display: none; }
 .envp .note { margin-top: 4px; font-size: 11px; color: var(--muted, #9a9a9a); }
-.telemetry { left: 274px; right: auto; width: 270px; }
+.telemetry { left: 12px; right: auto; top: auto; bottom: calc(80px + var(--safe-b)); width: 270px; } /* bottom left over the shop button, off the middle of the view */
 .row { display: flex; align-items: center; gap: 8px; }
 .row.head { justify-content: space-between; margin-bottom: 8px; font-size: 14px; }
 .x { font: inherit; background: var(--raise); border: 0; color: var(--muted); cursor: pointer; font-size: 16px; width: 32px; height: 32px; border-radius: 50%; display: grid; place-content: center; transition: background 0.15s, color 0.15s; }
@@ -232,7 +232,7 @@ input[type='range']:active::-webkit-slider-thumb { transform: scale(1.15); }
   .row.head { margin-bottom: 4px; }
   .targets-tbl { left: 8px; right: auto; width: min(300px, calc(100% - 16px)); bottom: calc(120px + var(--safe-b)); } /* 8px above the shop button */
   .feed { top: calc(74px + var(--safe-t)); width: calc(100% - 24px); }
-  .telemetry { left: 8px; right: 8px; width: auto; top: calc(70px + var(--safe-t)); max-height: min(48vh, calc(100% - 262px - var(--safe-t) - var(--safe-b))); }
+  .telemetry { left: 8px; right: 8px; width: auto; top: calc(70px + var(--safe-t)); bottom: auto; max-height: min(48vh, calc(100% - 262px - var(--safe-t) - var(--safe-b))); }
   /* side panels become a bottom sheet over the build bar, within thumb reach */
   .attack, .envp, .mapedit, .shop, .favs { left: 6px; right: 6px; width: auto; top: auto; bottom: calc(68px + var(--safe-b)); max-height: calc(100% - 150px - var(--safe-t) - var(--safe-b)); border-radius: 22px; padding-top: 18px; }
   .attack::before, .envp::before, .mapedit::before, .shop::before, .favs::before { content: ''; position: absolute; top: 7px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: rgba(255, 255, 255, 0.25); }
