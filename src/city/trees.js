@@ -8,6 +8,7 @@ import { roadDepth } from './roadClear.js';
 import { tileKey } from '../render/streaming.js';
 
 const DENSITY = { firs: 1 / 34, treerow: 1 / 28, forest: 1 / 45, park: 1 / 55, cemetery: 1 / 90, orchard: 1 / 70, scrub: 1 / 200 };
+const SPORT = new Set(['pitch', 'court', 'stadium', 'track']); // town trees keep off playing fields
 const TOWN = new Set(['park', 'cemetery', 'treerow', 'firs']); // in-town greens always get full density, outside the shared budget
 
 /** Bare winter crown: a leader and splayed limbs with a twig each, sized like the leafy crown. */
@@ -57,6 +58,8 @@ export function buildTrees(data, city, scene, { avoid = () => false } = {}) {
   const townTrees = town.reduce((s, a) => s + a[2], 0);
   const wanted = areas.reduce((s, a) => s + (TOWN.has(a[0]) ? 0 : a[2]), 0);
   const scale = Math.min(1, Math.max(0, QUALITY.trees - gardens.length - townTrees) / Math.max(1, wanted));
+  const sports = data.greens.filter(([k]) => SPORT.has(k)).map(([, f]) => f);
+  const onSport = (x, z) => sports.some((f) => pointInPolygon(x, z, f));
   const spots = []; // [x, z, scale, conifer]
   for (const [kind, flat, want] of areas) {
     const inTown = TOWN.has(kind);
@@ -66,7 +69,7 @@ export function buildTrees(data, city, scene, { avoid = () => false } = {}) {
       const x = bb.minX + rnd() * (bb.maxX - bb.minX), z = bb.minZ + rnd() * (bb.maxZ - bb.minZ);
       if (!pointInPolygon(x, z, flat)) continue;
       // keep alleys and roads clear, and no trees inside buildings
-      if (inTown && (onRoad(x, z) > -2 || avoid(x, z) || city.near(x, z, 4).some((o) => pointInPolygon(x, z, o.flat)))) continue;
+      if (inTown && (onRoad(x, z) > -2 || avoid(x, z) || onSport(x, z) || city.near(x, z, 4).some((o) => pointInPolygon(x, z, o.flat)))) continue;
       spots.push([x, z, 1 + rnd() * 0.7, kind === 'firs' || (kind === 'forest' && rnd() < 0.45)]);
       i++;
     }
