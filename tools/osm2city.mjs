@@ -22,7 +22,8 @@ const PAVED = new Set([550143726, 191157155]); // asphalt, not dirt: the lane al
 const PAVED_STREETS = new Set(['Одеська вулиця', 'Львівська вулиця', 'провулок Новоселів']);
 // streets OSM leaves unconnected: [kind, [[lat, lon], …]]
 const EXTRA_ROADS = [
-  ['residential', [[47.7358544, 29.5556429], [47.7365423, 29.5572575]]], // Kotsiubynskoho through to the lane by Kolosok kindergarten
+  // the street north of the Kotsiubynskoho corner runs on straight to the lane by Kolosok kindergarten (from its bend, not the corner)
+  ['residential', [[47.7353188, 29.5558072], [47.7365423, 29.5572575]]],
 ];
 const EXTRA_GREENS = [
   // sports ground between Sportyvna and Pivnichna streets: grass field with a football pitch
