@@ -158,7 +158,7 @@ export const CONFIG = {
     fpv: { cls: 'fpv', name: 'FPV-дрон', short: 'FPV', speed: 38, hp: 1, altitude: 35, diveDist: 120, blastRadius: 9, blastDamage: 60, radius: 0.9, turnRate: 2.5, reward: 25, nav: 'rf', max: 40, range: 2200, prey: ['ped', 'car'] },
     fpvFiber: { cls: 'fpv', name: 'FPV на оптоволокні', short: 'FPV-ОВ', speed: 30, hp: 1, altitude: 25, diveDist: 100, blastRadius: 9, blastDamage: 60, radius: 0.9, turnRate: 2.5, reward: 35, nav: 'fiber', max: 30, range: 1600, prey: ['ped', 'car'] },
     // small fixed-wing kamikaze flown over radio: hunts AD crews and vehicles; small and low, so anti-FPV weapons take it
-    molniya: { cls: 'fpv', name: 'Молнія (ударний БпЛА-літак)', short: 'МЛН', speed: 30, hp: 2, altitude: 90, diveDist: 250, blastRadius: 12, blastDamage: 120, radius: 1.4, turnRate: 1.2, reward: 60, nav: 'rf', max: 30, range: 2500, prey: ['unit', 'car'] },
+    molniya: { cls: 'fpv', name: 'Молнія (ударний БпЛА-літак)', short: 'МЛН', speed: 30, hp: 2, altitude: 90, diveDist: 250, blastRadius: 12, blastDamage: 120, radius: 1.4, turnRate: 1.2, reward: 60, nav: 'rf', max: 30, range: 2500, prey: ['unit', 'car'], sound: 'molniya' },
   },
 
   // navigation under jamming

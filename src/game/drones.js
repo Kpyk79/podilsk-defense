@@ -8,7 +8,7 @@ import { enemyModel, screenMarker } from '../render/models.js';
 
 // on-screen marker colour and size, engine sound, by enemy class
 const MARKER = { drone: ['#ff4a3a', 0.025], jet: ['#ff8a2a', 0.027], missile: ['#ffcf4a', 0.03], fpv: ['#ff4ad8', 0.02] };
-const SOUND = { drone: 'shahed', jet: 'missile', missile: 'missile', fpv: 'interceptor' };
+const SOUND = { drone: 'shahed', jet: 'missile', missile: 'missile', fpv: 'fpv' }; // spec.sound overrides (molniya)
 const tmp = new THREE.Vector3();
 const DEG = Math.PI / 180;
 
@@ -88,7 +88,7 @@ export function createDrones({ scene, city, effects, audio, hooks }) {
       id: nextId++, kind, spec, obj, marker, pos, speed: spec.speed, hp: spec.hp, altitude, prop: obj.getObjectByName('prop'),
       dir: new THREE.Vector3(aim.x - pos.x, 0, aim.z - pos.z).normalize(),
       aim, prey, targetLabel: label, state: 'cruise', transit, wobble: Math.random() * 10,
-      vel: new THREE.Vector3(), spin: new THREE.Vector3(), sound: audio.engine(SOUND[cls], pos),
+      vel: new THREE.Vector3(), spin: new THREE.Vector3(), sound: audio.engine(spec.sound ?? SOUND[cls], pos),
       mesh: linked && Math.random() < plan.meshShare,
       crpa: linked && Math.random() < plan.crpaShare,
       navErr: new THREE.Vector3(), driftAng: Math.random() * Math.PI * 2, navState: 'GNSS: норма', link: '—',

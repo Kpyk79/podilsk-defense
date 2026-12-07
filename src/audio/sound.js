@@ -30,7 +30,7 @@ export function createAudio(camera) {
   }
 
   // real CC0 recordings (public/sfx, see CREDITS.md); synthesized sounds cover the gap until they load
-  const SAMPLES = ['explosion', 'explosion-far', 'shot', 'shahed', 'launch', 'jet', 'quadcopter'];
+  const SAMPLES = ['explosion', 'explosion-far', 'shot', 'shahed', 'launch', 'jet', 'quadcopter', 'fpv', 'molniya'];
   const buffers = {};
   function loadSamples() {
     for (const name of SAMPLES) {
@@ -160,7 +160,7 @@ export function createAudio(camera) {
     n.stop(t + 2.7);
   }
 
-  /** Looping engine attached to a moving object. kind: 'shahed' (moped buzz) or 'missile' (jet roar). */
+  /** Looping engine attached to a moving object. kind: 'shahed', 'interceptor', 'fpv', 'molniya' (props) or 'missile' (jet roar). */
   function engine(kind, pos) {
     if (!ready()) return { update() {}, stop() {} };
     const out = panner(pos, kind === 'missile' ? 120 : 70);
@@ -169,7 +169,7 @@ export function createAudio(camera) {
     vol.gain.linearRampToValueAtTime(kind === 'missile' ? 0.5 : 0.35, ctx.currentTime + 1);
     vol.connect(out);
     const nodes = [];
-    const loopName = { shahed: 'shahed', missile: 'jet', interceptor: 'quadcopter' }[kind];
+    const loopName = { shahed: 'shahed', missile: 'jet', interceptor: 'quadcopter', fpv: 'fpv', molniya: 'molniya' }[kind];
     if (buffers[loopName]) {
       const s = ctx.createBufferSource();
       s.buffer = buffers[loopName];
@@ -178,7 +178,7 @@ export function createAudio(camera) {
       s.connect(vol);
       s.start(ctx.currentTime, Math.random() * s.buffer.duration); // desync engines in a swarm
       nodes.push({ start() {}, stop: (t) => s.stop(t) });
-    } else if (kind === 'shahed' || kind === 'interceptor') {
+    } else if (kind !== 'missile') {
       // two-stroke engine: detuned saws chopped by a fast square LFO, softened by a low-pass
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
