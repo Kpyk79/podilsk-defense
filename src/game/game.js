@@ -165,23 +165,26 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
   }
 
   /** Moves a unit to (x, z); it is out of action while redeploying. */
-  /** Arcade: pay to raise a placed unit's level (reach, rate of fire, ammo). */
+  /** Raises a unit to `level`: the upgraded spec, the EW cover ring grown with the reach. */
+  function setLevel(u, level) {
+    const base = CONFIG.defenses[u.type];
+    u.level = level;
+    u.spec = upgradedSpec(base, level);
+    const k = u.spec.range / base.range;
+    u.zone?.scale.set(k, 1, k);
+  }
+  /** Pay to raise a placed unit's level (reach, rate of fire, ammo). */
   function upgrade(u) {
-    if (!arcade()) return 'Прокачка є лише в аркаді';
     if (!u.alive) return 'Знищений засіб не прокачати';
     const level = u.level ?? 1, cost = upgradeCost(u.spec, level, A);
     if (cost === null) return 'Найвищий рівень';
     if (state.money < cost) return 'Не вистачає грошей';
-    u.level = level + 1;
     u.upgraded = (u.upgraded ?? 0) + cost;
-    const base = CONFIG.defenses[u.type];
-    u.spec = upgradedSpec(base, u.level);
-    const k = u.spec.range / base.range;
-    u.zone?.scale.set(k, 1, k); // the EW cover ring grows with the reach
+    setLevel(u, level + 1);
     set({ money: state.money - cost }, { type: 'upgraded', level: u.level });
     return null;
   }
-  const nextUpgrade = (u) => (arcade() && u.alive ? upgradeCost(CONFIG.defenses[u.type], u.level ?? 1, A) : null);
+  const nextUpgrade = (u) => (u.alive ? upgradeCost(CONFIG.defenses[u.type], u.level ?? 1, A) : null);
 
   /** Starts an arcade run instead of the usual defence (only before the first wave). */
   function startArcade() {
@@ -234,18 +237,30 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
     return null;
   }
 
-  /** At the all-clear damaged homes are rebuilt from the budget, cheapest first, while the money lasts. */
-  function repair(money) {
+  /** Damaged homes the budget can rebuild now, cheapest first: { list, spent, popBack, all } (all: every damaged one). */
+  function repairPlan(money = state.money) {
     const cost = (b) => Math.ceil(b.pop * b.damage * CONFIG.repairPerPerson);
-    let spent = 0, popBack = 0, count = 0;
-    for (const b of city.buildings.filter((o) => o.damage > 0 && !collapsing.includes(o)).sort((p, q) => cost(p) - cost(q))) {
-      const c = cost(b);
-      if (spent + c > money) break;
-      spent += c; popBack += b.pop * b.damage; count++;
+    const all = city.buildings.filter((o) => o.damage > 0 && !collapsing.includes(o)).sort((p, q) => cost(p) - cost(q));
+    const list = [];
+    let spent = 0, popBack = 0;
+    for (const b of all) {
+      if (spent + cost(b) > money) break;
+      spent += cost(b); popBack += b.pop * b.damage; list.push(b);
+    }
+    return { list, spent, popBack, all: all.length };
+  }
+  /** The player's call: rebuild what the budget allows, between waves. */
+  function rebuild() {
+    if (state.waveActive) return 'Відбудова — лише після відбою';
+    const r = repairPlan();
+    if (!r.all) return 'Руйнувань немає';
+    if (!r.list.length) return 'Не вистачає грошей на відбудову';
+    for (const b of r.list) {
       if (b.fire) { effects.removeFire?.(b.fire); b.fire = null; }
       if (city.rebuild) city.rebuild(b); else Object.assign(b, { hp: b.maxHp, damage: 0, destroyed: false, collapse: 0 });
     }
-    return { spent, popBack, count };
+    set({ money: state.money - r.spent, popLost: Math.max(0, state.popLost - r.popBack) }, { type: 'rebuilt', spent: r.spent, count: r.list.length, left: r.all - r.list.length });
+    return null;
   }
 
   function endWave() {
@@ -253,14 +268,12 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
     const base = CONFIG.waveReward + Math.round(safe * CONFIG.rewardPerSafePercent);
     audio.allClear();
     if (!arcade()) {
-      const r = repair(state.money + base);
-      return set({ waveActive: false, money: state.money + base - r.spent, popLost: Math.max(0, state.popLost - r.popBack) }, { type: 'waveEnd', reward: base, repair: r.spent, repaired: r.count });
+      return set({ waveActive: false, money: state.money + base }, { type: 'waveEnd', reward: base });
     }
     // arcade: interest on what was saved (before this pay), a bonus for a wave with no hits, then a short break
     const interest = interestOn(state.money, A), clean = ((state.popLost - lostAtStart) / state.popTotal) * 100 < A.cleanBelow ? A.cleanBonus : 0, reward = base + interest + clean;
-    const r = repair(state.money + reward);
-    set({ waveActive: false, money: state.money + reward - r.spent, popLost: Math.max(0, state.popLost - r.popBack), score: state.score + clean + 100 * state.wave, nextIn: A.breakSec },
-      { type: 'waveEnd', reward, interest, clean, fines: Math.round(waveFined), repair: r.spent, repaired: r.count });
+    set({ waveActive: false, money: state.money + reward, score: state.score + clean + 100 * state.wave, nextIn: A.breakSec },
+      { type: 'waveEnd', reward, interest, clean, fines: Math.round(waveFined) });
   }
 
   function update(dt) {
@@ -310,7 +323,7 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
     return {
       v: 1, buildings: city.buildings.length, at: Date.now(),
       state: Object.fromEntries(SAVED_STATE.map((k) => [k, state[k]])),
-      units: defenses.units.filter((u) => u.alive).map((u) => ({ type: u.type, x: u.x, z: u.z, heading: u.root.rotation.y, kills: u.kills })),
+      units: defenses.units.filter((u) => u.alive).map((u) => ({ type: u.type, x: u.x, z: u.z, heading: u.root.rotation.y, kills: u.kills, level: u.level ?? 1 })),
       damaged: city.buildings.filter((b) => b.damage > 0).map((b) => [b.id, b.hp, b.damage]),
     };
   }
@@ -337,7 +350,13 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
     }
     for (const u of (Array.isArray(snap.units) ? snap.units : []).slice(0, 200)) {
       if (!CONFIG.defenses[u?.type] || !Number.isFinite(u.x) || !Number.isFinite(u.z) || Math.abs(u.x) > CONFIG.placeHalfSize || Math.abs(u.z) > CONFIG.placeHalfSize) continue;
-      defenses.place(u.type, u.x, u.z, +u.heading || 0).kills = Math.max(0, Math.round(+u.kills) || 0);
+      const unit = defenses.place(u.type, u.x, u.z, +u.heading || 0);
+      unit.kills = Math.max(0, Math.round(+u.kills) || 0);
+      const level = Math.min(A.maxLevel, Math.max(1, Math.round(+u.level) || 1));
+      if (level > 1) { // what it paid comes from the rules, not the save
+        for (let l = 1; l < level; l++) unit.upgraded = (unit.upgraded ?? 0) + upgradeCost(CONFIG.defenses[u.type], l, A);
+        setLevel(unit, level);
+      }
     }
     set(patch, 'loaded');
     return true;
@@ -345,7 +364,7 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
 
   return {
     snapshot, restore,
-    state, update, place, canPlace, startWave, nextPlan, sell, refundOf, relocate, upgrade, nextUpgrade, startArcade,
+    state, update, place, canPlace, startWave, nextPlan, sell, refundOf, relocate, upgrade, nextUpgrade, startArcade, repairPlan, rebuild,
     setSpeed: (speed) => set({ speed }),
     setAttackMode: (attackMode) => { if (!arcade()) set({ attackMode }); },
     onChange: (fn) => { listeners.add(fn); fn(state); },

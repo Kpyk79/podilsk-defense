@@ -134,9 +134,9 @@ export function createFollow({ camera, controls, game, hud, setFreeTarget = () =
       title.textContent = `${r.spec.name} #${r.id}${r.level > 1 ? ` · рів. ${r.level}` : ''}`;
       const s = r.spec;
       actions.hidden = false;
-      // arcade: the next level's price; hidden in the defence mode
+      // the next level's price
       const up = game.nextUpgrade(r);
-      upBtn.hidden = game.state.mode !== 'arcade' || !r.alive;
+      upBtn.hidden = !r.alive;
       upBtn.textContent = up === null ? 'Макс. рівень' : `Прокачати −${up.toLocaleString('uk-UA')}`;
       upBtn.disabled = up === null || game.state.money < up;
       if (!sellBtn.dataset.confirm) {

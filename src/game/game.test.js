@@ -30,11 +30,15 @@ describe('save and load', () => {
     expect(a.place(TYPE, 100, 200)).toBe(null);
     playWave(a);
     a.units[0].kills = 7;
+    a.state.money = 1e6;
+    expect(a.upgrade(a.units[0])).toBe(null); // upgrades work outside the arcade too
     const snap = JSON.parse(JSON.stringify(a.snapshot())); // through text, as in localStorage
     const b = newGame();
     expect(b.restore(snap)).toBe(true);
     expect(b.state).toMatchObject({ wave: 1, money: a.state.money, kills: a.state.kills });
-    expect(b.units.map((u) => [u.type, u.x, u.z, u.kills])).toEqual([[TYPE, 100, 200, 7]]);
+    expect(b.units.map((u) => [u.type, u.x, u.z, u.kills, u.level])).toEqual([[TYPE, 100, 200, 7, 2]]);
+    expect(b.units[0].spec.range).toBeGreaterThan(CONFIG.defenses[TYPE].range);
+    expect(b.refundOf(b.units[0])).toBe(a.refundOf(a.units[0])); // the upgrade's price counts in the refund
   });
 
   it('a broken or tampered save is refused or clamped, never trusted', () => {
@@ -64,17 +68,20 @@ describe('wave all-clear pay', () => {
     expect(g.state.money).toBe(CONFIG.startMoney + CONFIG.waveReward + 100 * CONFIG.rewardPerSafePercent);
   });
 
-  it('damaged homes are rebuilt from the budget, cheapest first, only while the money lasts', () => {
+  it('damaged homes are rebuilt only when the player says so, cheapest first, while the money lasts', () => {
     const a = { ...house(0), damage: 0.5, hp: 50 }, b = { ...house(1), pop: 1e6, damage: 1, hp: 0, destroyed: true }; // b: far too dear
     const g = newGame(town([a, b]));
     g.state.popLost = 5 + 1e6;
-    const safe = 100 - (g.state.popLost / g.state.popTotal) * 100;
     playWave(g);
+    expect(a.damage).toBe(0.5); // the all-clear spends nothing by itself
+    const money = g.state.money, price = Math.ceil(10 * 0.5 * CONFIG.repairPerPerson);
+    expect(g.repairPlan()).toMatchObject({ spent: price, all: 2 });
+    expect(g.rebuild()).toBe(null);
     expect(a).toMatchObject({ damage: 0, hp: 100, destroyed: false });
     expect(b.damage).toBe(1);
     expect(g.state.popLost).toBe(1e6);
-    const pay = CONFIG.waveReward + Math.round(safe * CONFIG.rewardPerSafePercent);
-    expect(g.state.money).toBe(CONFIG.startMoney + pay - Math.ceil(10 * 0.5 * CONFIG.repairPerPerson));
+    expect(g.state.money).toBe(money - price);
+    expect(g.rebuild()).toBe('Не вистачає грошей на відбудову');
   });
 
   it('arcade: reward, interest on savings and the clean-wave bonus, then a break before the next wave', () => {

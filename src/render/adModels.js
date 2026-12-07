@@ -192,7 +192,33 @@ export function ewStationModel(color) {
   return { root: shadows(root), dish };
 }
 
+/** Searchlight beam of the mobile fire group: shown only at night (main.js sets .visible). */
+export const SEARCH_BEAM = new THREE.MeshBasicMaterial({ color: '#fff4d0', transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, visible: false });
+const LENS = new THREE.MeshBasicMaterial({ color: '#fff6dc' });
+
+/** MVG pickup: the twin MG and a crewman on the bed with a hand searchlight that follows the gun. */
+function mvgModel() {
+  const m = mgTruckModel();
+  const man = soldier(0.75, 0.55);
+  man.position.y = -0.05; // on the bed (yaw sits 1.4 m up), right of the gun
+  m.yaw.add(man);
+  const lamp = new THREE.Group();
+  lamp.position.set(0.75, 0.6, 0.25); // at his chest, in the gun's pitch frame
+  lamp.add(cyl(0.17, 0.35, DARK, 'z', 12));
+  const lens = new THREE.Mesh(new THREE.CircleGeometry(0.15, 12), LENS);
+  lens.position.z = -0.18;
+  lens.rotation.y = Math.PI;
+  lamp.add(lens);
+  const beam = new THREE.Mesh(new THREE.ConeGeometry(6, 70, 16, 1, true).rotateX(Math.PI / 2).translate(0, 0, -35), SEARCH_BEAM);
+  beam.position.z = -0.2;
+  lamp.add(beam);
+  m.pitch.add(lamp);
+  shadows(m.root);
+  beam.castShadow = beam.receiveShadow = false;
+  return m;
+}
+
 export const AD_MODELS = {
-  soldier: soldierModel, mgTruck: mgTruckModel, zu23: zu23Model, gepard: gepardModel, interceptorVan: interceptorVanModel,
+  soldier: soldierModel, mgTruck: mvgModel, zu23: zu23Model, gepard: gepardModel, interceptorVan: interceptorVanModel,
   manpadsTeam: manpadsTeamModel, sam: samModel, patriot: patriotModel, ewStation: ewStationModel,
 };

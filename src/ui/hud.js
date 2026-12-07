@@ -83,6 +83,20 @@ export function createHud(game, { onSelect, audio, getPlan = () => undefined }) 
   hush.addEventListener('click', () => { audio?.stopSiren?.(); hush.hidden = true; });
   const showHush = (on, ms) => { clearTimeout(hushTimer); hush.hidden = !on; if (on) hushTimer = setTimeout(() => { hush.hidden = true; }, ms); };
 
+  // rebuilding is the player's call: a button between waves while anything is damaged
+  const fix = el('button', 'repairbtn btn panel');
+  fix.hidden = true;
+  root.appendChild(fix);
+  fix.addEventListener('click', () => { const err = game.rebuild(); if (err) toast(err); });
+  game.onChange((s) => {
+    const r = s.waveActive || s.gameOver ? null : game.repairPlan();
+    fix.hidden = !r?.all;
+    if (fix.hidden) return;
+    fix.disabled = !r.list.length;
+    fix.innerHTML = `${ICON.wrench}<span>${r.list.length ? `Відбудувати ${r.list.length < r.all ? `${r.list.length} з ${r.all}` : r.all} буд. −${fmt(r.spent)}` : `Відбудова: бракує грошей`}</span>`;
+    fix.title = `Пошкоджено будинків: ${r.all}. Гроші з міського бюджету, спершу найдешевші.`;
+  });
+
   const toastEl = el('div', 'toast panel');
   msgs.append(toastEl, feed);
   let toastTimer;
@@ -124,7 +138,8 @@ export function createHud(game, { onSelect, audio, getPlan = () => undefined }) 
     if (event === 'waveStart') toast(`Хвиля ${s.wave}: ${Object.entries(CONFIG.drones).filter(([k]) => s.lastPlan[k]).map(([k, d]) => `${s.lastPlan[k]} ${d.short}`).join(', ')}; захід з ${compass(s.lastPlan.direction)}`, 3500);
     if (event?.type === 'casualties') log(`Влучання в місті: ${event.killed ? `загинуло ${event.killed}, ` : ''}поранено ${event.injured}`);
     if (event?.type === 'sold') toast(event.refund ? `Засіб продано: +${fmt(event.refund)}` : 'Уламки прибрано');
-    if (event?.type === 'waveEnd') toast(`Відбій тривоги. Бюджет +${fmt(event.reward)}${event.interest ? ` (відсотки +${fmt(event.interest)})` : ''}${event.clean ? ` · без руйнувань +${fmt(event.clean)}` : ''}${event.fines ? ` · штрафи −${fmt(event.fines)}` : ''}${event.repair ? ` · відбудова ${event.repaired} буд. −${fmt(event.repair)}` : ''}`, 4000);
+    if (event?.type === 'waveEnd') toast(`Відбій тривоги. Бюджет +${fmt(event.reward)}${event.interest ? ` (відсотки +${fmt(event.interest)})` : ''}${event.clean ? ` · без руйнувань +${fmt(event.clean)}` : ''}${event.fines ? ` · штрафи −${fmt(event.fines)}` : ''}`, 4000);
+    if (event?.type === 'rebuilt') toast(`Відбудовано ${event.count} буд. −${fmt(event.spent)}${event.left ? ` · ще ${event.left} чекають грошей` : ''}`, 3500);
     if (event?.type === 'upgraded') toast(`Засіб прокачано до ${event.level} рівня`);
     if (event === 'mode' && leaderboardOn()) run = startRun().catch(() => null);
     if (event === 'mode') toast(`Аркада: першу хвилю запускаєш сам, далі хвиля щохвилини, і кожна сильніша за попередню. Поразка — коли зруйновано ${CONFIG.arcade.losePercent}% міста`, 4500);

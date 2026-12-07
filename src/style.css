@@ -367,7 +367,14 @@ input[type='range']:active::-webkit-slider-thumb { transform: scale(1.15); }
 .hush .i { font-size: 17px; color: #ffb4a8; }
 .hud:has(.hush:not([hidden])) .targets-tbl { bottom: calc(120px + var(--safe-b)); } /* the targets table makes room for it */
 .hush[hidden] { display: none; }
-@media (max-width: 900px) { .hush { right: 8px; bottom: calc(70px + var(--safe-b)); } } /* over the wave button, level with the shop button */
+/* "rebuild" button (hud.js): the same spot between waves, lifted over the siren button while that shows */
+.repairbtn { position: absolute; right: 12px; bottom: calc(76px + var(--safe-b)); display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; font-size: 13px; border-radius: 12px; border-color: rgba(240, 167, 58, 0.6); }
+.repairbtn > svg { font-size: 17px; color: var(--accent); }
+.repairbtn[hidden] { display: none; }
+.repairbtn:disabled { opacity: 0.6; }
+.hud:has(.hush:not([hidden])) .repairbtn { bottom: calc(120px + var(--safe-b)); }
+.hud:has(.repairbtn:not([hidden])) .targets-tbl { bottom: calc(120px + var(--safe-b)); }
+@media (max-width: 900px) { .hush, .repairbtn { right: 8px; bottom: calc(70px + var(--safe-b)); } .hud:has(.hush:not([hidden])) .repairbtn { bottom: calc(114px + var(--safe-b)); } } /* over the wave button, level with the shop button */
 
 /* favourite places (favorites.js): a star under the compass, the list in a side panel */
 .favbtn { position: absolute; left: 12px; top: calc(68px + var(--safe-t)); width: 48px; height: 48px; padding: 0; border-radius: 50%; display: grid; place-content: center; font-size: 22px; color: #ffc94a; cursor: pointer; }
