@@ -32,6 +32,8 @@ const EXTRA_GREENS = [
   ['pitch', [[47.734591, 29.560126], [47.734712, 29.560909], [47.733835, 29.561209], [47.733714, 29.560427]], 'soccer'],
   // park around the Holodomor memorial on Soborna street
   ['park', [[47.723569,29.549835], [47.722868,29.549827], [47.722422,29.551066], [47.722553,29.551376], [47.723101,29.551485]]],
+  // birches between Uspenska street and the church fence at no. 17
+  ['treerow', [[47.757678, 29.535222], [47.75773, 29.535616], [47.757708, 29.535622], [47.757655, 29.535228]]],
 ];
 const H_BY_TYPE = {
   apartments: 15, industrial: 9, warehouse: 8, commercial: 9, retail: 6, school: 10, hospital: 12,
