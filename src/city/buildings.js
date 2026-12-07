@@ -278,7 +278,8 @@ export function buildBuildings(data, scene, { modelled = () => false } = {}) {
       const s = r.start * 3, e = (r.start + r.count) * 3;
       tris.push({ key: r.key, pos: o.pos.slice(s, e), col: o.col.slice(s, e), nrm: g.attributes.normal.array.slice(s, e), uv: g.attributes.uv.array.slice(r.start * 2, (r.start + r.count) * 2) });
     });
-    if (!fracture.shatter(b, { walls: b.wallSpec, low: b.low, tris }, blast, power, delay, settle)) return false;
+    b.ruin = fracture.shatter(b, { walls: b.wallSpec, low: b.low, tris }, blast, power, delay, settle);
+    if (!b.ruin) return false;
     b.shattered = true;
     redraw(b);
     return true;
@@ -312,5 +313,12 @@ export function buildBuildings(data, scene, { modelled = () => false } = {}) {
     b.onRedraw?.(char, b.shattered ? 0 : squash); // buildings with their own model (the cathedral), signs on the wall
   }
 
-  return { buildings, meshes, near, redraw, shatter, updateDebris: fracture.update };
+  /** Building b stands whole again: its rubble goes and its box comes back, clean. */
+  function rebuild(b) {
+    if (b.ruin) { scene.remove(b.ruin.mesh); b.ruin.geo.dispose(); b.ruin = null; }
+    Object.assign(b, { hp: b.maxHp, damage: 0, destroyed: false, collapse: 0, fall: null, shattered: false });
+    redraw(b);
+  }
+
+  return { buildings, meshes, near, redraw, rebuild, shatter, updateDebris: fracture.update };
 }

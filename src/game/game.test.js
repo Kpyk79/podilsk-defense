@@ -18,7 +18,8 @@ vi.mock('./defenses.js', () => ({
 const { createGame } = await import('./game.js');
 
 const house = (id) => ({ id, pop: 10, hp: 100, maxHp: 100, damage: 0, base: 0, flat: [0, 0, 1, 0, 1, 1] });
-const newGame = () => createGame({ scene: null, city: { buildings: [house(0), house(1)], redraw() {}, near: () => [] }, effects: {}, conditions: {} });
+const town = (buildings = [house(0), house(1)]) => ({ buildings, redraw() {}, near: () => [] });
+const newGame = (city = town()) => createGame({ scene: null, city, effects: {}, conditions: {} });
 const TYPE = Object.keys(CONFIG.defenses)[0];
 /** Runs the game until the current wave's all-clear (the fake drones never arrive, so the wave just plays out). */
 const playWave = (g) => { expect(g.startWave()).toBe(null); for (let i = 0; i < 5000 && g.state.waveActive; i++) g.update(0.1); };
@@ -61,6 +62,19 @@ describe('wave all-clear pay', () => {
     const g = newGame();
     playWave(g);
     expect(g.state.money).toBe(CONFIG.startMoney + CONFIG.waveReward + 100 * CONFIG.rewardPerSafePercent);
+  });
+
+  it('damaged homes are rebuilt from the budget, cheapest first, only while the money lasts', () => {
+    const a = { ...house(0), damage: 0.5, hp: 50 }, b = { ...house(1), pop: 1e6, damage: 1, hp: 0, destroyed: true }; // b: far too dear
+    const g = newGame(town([a, b]));
+    g.state.popLost = 5 + 1e6;
+    const safe = 100 - (g.state.popLost / g.state.popTotal) * 100;
+    playWave(g);
+    expect(a).toMatchObject({ damage: 0, hp: 100, destroyed: false });
+    expect(b.damage).toBe(1);
+    expect(g.state.popLost).toBe(1e6);
+    const pay = CONFIG.waveReward + Math.round(safe * CONFIG.rewardPerSafePercent);
+    expect(g.state.money).toBe(CONFIG.startMoney + pay - Math.ceil(10 * 0.5 * CONFIG.repairPerPerson));
   });
 
   it('arcade: reward, interest on savings and the clean-wave bonus, then a break before the next wave', () => {

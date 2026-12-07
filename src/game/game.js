@@ -226,15 +226,33 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
     return null;
   }
 
+  /** At the all-clear damaged homes are rebuilt from the budget, cheapest first, while the money lasts. */
+  function repair(money) {
+    const cost = (b) => Math.ceil(b.pop * b.damage * CONFIG.repairPerPerson);
+    let spent = 0, popBack = 0, count = 0;
+    for (const b of city.buildings.filter((o) => o.damage > 0 && !collapsing.includes(o)).sort((p, q) => cost(p) - cost(q))) {
+      const c = cost(b);
+      if (spent + c > money) break;
+      spent += c; popBack += b.pop * b.damage; count++;
+      if (b.fire) { effects.removeFire?.(b.fire); b.fire = null; }
+      if (city.rebuild) city.rebuild(b); else Object.assign(b, { hp: b.maxHp, damage: 0, destroyed: false, collapse: 0 });
+    }
+    return { spent, popBack, count };
+  }
+
   function endWave() {
     const safe = 100 - (state.popLost / state.popTotal) * 100;
     const base = CONFIG.waveReward + Math.round(safe * CONFIG.rewardPerSafePercent);
     audio.allClear();
-    if (!arcade()) return set({ waveActive: false, money: state.money + base }, { type: 'waveEnd', reward: base });
+    if (!arcade()) {
+      const r = repair(state.money + base);
+      return set({ waveActive: false, money: state.money + base - r.spent, popLost: Math.max(0, state.popLost - r.popBack) }, { type: 'waveEnd', reward: base, repair: r.spent, repaired: r.count });
+    }
     // arcade: interest on what was saved (before this pay), a bonus for a wave with no hits, then a short break
     const interest = interestOn(state.money, A), clean = ((state.popLost - lostAtStart) / state.popTotal) * 100 < A.cleanBelow ? A.cleanBonus : 0, reward = base + interest + clean;
-    set({ waveActive: false, money: state.money + reward, score: state.score + clean + 100 * state.wave, nextIn: A.breakSec },
-      { type: 'waveEnd', reward, interest, clean, fines: Math.round(waveFined) });
+    const r = repair(state.money + reward);
+    set({ waveActive: false, money: state.money + reward - r.spent, popLost: Math.max(0, state.popLost - r.popBack), score: state.score + clean + 100 * state.wave, nextIn: A.breakSec },
+      { type: 'waveEnd', reward, interest, clean, fines: Math.round(waveFined), repair: r.spent, repaired: r.count });
   }
 
   function update(dt) {
