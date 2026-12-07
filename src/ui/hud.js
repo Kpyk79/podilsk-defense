@@ -71,8 +71,10 @@ export function createHud(game, { onSelect, audio, getPlan = () => undefined }) 
   speedBtn.addEventListener('click', () => game.setSpeed(game.state.speed === 1 ? 2 : game.state.speed === 2 ? 4 : 1));
   waveBtn.addEventListener('click', () => { const err = game.startWave(getPlan()); if (err) toast(err); });
 
-  // while the alert or all-clear siren sounds, a button on the main screen silences it (the alert itself goes on)
-  const hush = el('button', 'hush btn panel', `${ICON.mute}<span>Вимкнути сирену</span>`);
+  // while the alert or all-clear siren sounds, a button over the wave button silences it (the alert itself goes on)
+  const hush = el('button', 'hush btn panel', `${ICON.mute}<span>Сирена</span>`);
+  hush.title = 'Вимкнути сирену';
+  hush.setAttribute('aria-label', 'Вимкнути сирену');
   hush.hidden = true;
   root.appendChild(hush);
   let hushTimer;

@@ -344,10 +344,11 @@ input[type='range']:active::-webkit-slider-thumb { transform: scale(1.15); }
 }
 
 /* "mute the siren" button, shown while the alert siren wails (hud.js) */
-.hush { position: absolute; left: 50%; top: calc(74px + var(--safe-t)); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; font-size: 14px; border-color: rgba(217, 72, 59, 0.7); animation: fadeIn 0.25s ease-out; }
-.hush .i { font-size: 20px; color: #ffb4a8; }
+.hush { position: absolute; right: 12px; bottom: calc(76px + var(--safe-b)); display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; font-size: 13px; border-radius: 12px; border-color: rgba(217, 72, 59, 0.7); animation: fadeIn 0.25s ease-out; }
+.hush .i { font-size: 17px; color: #ffb4a8; }
+.hud:has(.hush:not([hidden])) .targets-tbl { bottom: calc(120px + var(--safe-b)); } /* the targets table makes room for it */
 .hush[hidden] { display: none; }
-@media (max-width: 900px) { .hush { top: calc(64px + var(--safe-t)); } }
+@media (max-width: 900px) { .hush { right: 8px; bottom: calc(70px + var(--safe-b)); } } /* over the wave button, level with the shop button */
 
 /* favourite places (favorites.js): a star under the compass, the list in a side panel */
 .favbtn { position: absolute; left: 12px; top: calc(68px + var(--safe-t)); width: 48px; height: 48px; padding: 0; border-radius: 50%; display: grid; place-content: center; font-size: 22px; color: #ffc94a; cursor: pointer; }
