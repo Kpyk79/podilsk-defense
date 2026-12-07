@@ -38,8 +38,10 @@ export function createHud(game, { onSelect, audio, getPlan = () => undefined }) 
   hint.querySelector('.x').addEventListener('click', () => { hint.remove(); try { localStorage.setItem(HINT_KEY, '1'); } catch { /* private mode: shown again next time */ } });
 
   // short feed of what the emergency services and AD are doing
+  // messages: top left under the stats, so the middle of the view stays clear
+  const msgs = el('div', 'msgs');
+  root.appendChild(msgs);
   const feed = el('div', 'feed');
-  root.appendChild(feed);
   function log(text) {
     const line = el('div', 'panel', text);
     feed.prepend(line);
@@ -82,7 +84,7 @@ export function createHud(game, { onSelect, audio, getPlan = () => undefined }) 
   const showHush = (on, ms) => { clearTimeout(hushTimer); hush.hidden = !on; if (on) hushTimer = setTimeout(() => { hush.hidden = true; }, ms); };
 
   const toastEl = el('div', 'toast panel');
-  root.appendChild(toastEl);
+  msgs.append(toastEl, feed);
   let toastTimer;
   function toast(text, ms = 2200) {
     toastEl.textContent = text;
