@@ -7,6 +7,7 @@ import { heightAt } from '../world/height.js';
 import { tileKey } from '../render/streaming.js';
 import { kiosks, hangarBox, barrelHangar } from './kiosks.js';
 import { createFracture } from './fracture.js';
+import { raiseSlabs } from './slabs.js';
 
 const APT_TYPES = new Set(['apartments', 'commercial', 'retail', 'school', 'hospital', 'office', 'public', 'kindergarten', 'train_station']);
 const HOUSE_WALLS = ['#f3efe6', '#efe2c4', '#e8d9b5', '#dfe6ea', '#f0d8c4', '#dfe6cf', '#ece6f0', '#e9e2d6'];
@@ -142,7 +143,7 @@ export function buildBuildings(data, scene, { modelled = () => false } = {}) {
   const buildings = [];
 
   const markets = (data.greens ?? []).filter(([kind]) => kind === 'market').map(([, flat]) => flat);
-  for (const [rawH, type, flat] of data.buildings) {
+  for (const [rawH, type, flat] of raiseSlabs(data.buildings)) {
     const area = polygonArea(flat);
     if (area < 6) continue;
     const [cx, cz] = centroid(flat);
