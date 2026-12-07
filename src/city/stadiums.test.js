@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { orientedBox, pitchLines, completeTracks } from './stadiums.js';
+import { orientedBox, pitchLines, completeTracks, fenceEdges } from './stadiums.js';
 
 // a 100 x 64 field rotated by 30°
 const rot = (x, z, t = Math.PI / 6) => [x * Math.cos(t) - z * Math.sin(t), x * Math.sin(t) + z * Math.cos(t)];
@@ -35,5 +35,19 @@ describe('completeTracks', () => {
     const ovalTrack = out[0][1];
     expect(ovalTrack.length).toBeGreaterThan(40); // rounded ends
     for (let i = 0; i < ovalTrack.length; i += 2) expect(Math.abs(ovalTrack[i + 1])).toBeLessThanOrEqual(35 + 1e-9);
+  });
+  it('a track too narrow for an oval is a school football field, not a running track', () => {
+    const out = completeTracks([['track', [0, 0, 120, 0, 120, 38, 0, 38]]]);
+    expect(out.map(([k, , s]) => `${k}:${s}`)).toEqual(['pitch:soccer']);
+    expect(orientedBox(out[0][1]).a).toBeCloseTo(19 * 1.6); // not the whole 120 m strip
+  });
+});
+
+describe('stadium fence', () => {
+  it('fences only the sides of the chosen stadium that run along a main road', () => {
+    const stadium = ['stadium', [0, 0, 120, 0, 120, 80, 0, 80]];
+    const roads = [['primary', 12, [-50, -10, 200, -10]], ['footway', 2, [-50, 90, 200, 90]]];
+    expect(fenceEdges([stadium], roads, [60, 40])).toEqual([[0, 0, 120, 0]]);
+    expect(fenceEdges([stadium], roads, [500, 500])).toEqual([]); // any other stadium has no fence
   });
 });

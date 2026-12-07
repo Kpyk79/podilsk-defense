@@ -74,7 +74,7 @@ function oval({ cx, cz, ux, uz, a, b }, n = 12) {
 
 /**
  * Running tracks mapped as a bare area (no field inside) become an oval ring: the track, a grass infield on top
- * and, when there is room, a football pitch in the middle.
+ * and, when there is room, a football pitch in the middle. A narrow one is a school ground: just a football field.
  */
 export function completeTracks(greens) {
   const pitches = greens.filter(([k]) => k === 'pitch').map(([, f]) => centroid(f));
@@ -83,6 +83,12 @@ export function completeTracks(greens) {
     if (kind !== 'track' || pitches.some(([x, z]) => pointInPolygon(x, z, flat))) return [g];
     const box = orientedBox(flat);
     if (box.b < 8) return [g]; // a straight sprint lane, leave it
+    // too narrow for a running oval (a real one is 50 m+ across): a school sports ground, drawn as a plain football field
+    if (box.b < 25) {
+      const { cx, cz, ux, uz, b } = box, a = Math.min(box.a, b * 1.6); // field proportions, centred on the mapped area
+      const W = (u, v) => [cx + u * ux - v * uz, cz + u * uz + v * ux];
+      return [['pitch', [...W(-a, -b), ...W(a, -b), ...W(a, b), ...W(-a, b)], 'soccer']];
+    }
     const lane = Math.min(8, Math.max(4, box.b * 0.25));
     const inner = { ...box, a: box.a - lane, b: box.b - lane };
     const out = [['track', oval(box)], ['infield', oval(inner)]];
@@ -146,5 +152,45 @@ export function buildStadiums(data, scene) {
     mesh.castShadow = true;
     scene.add(mesh);
   }
-  return { lines: lines.length, masts: masts.length };
+
+  // a tall white fence along the sides of a stadium that face a main road
+  // concrete panels between square posts every ~3 m, with a cap along the top
+  const walls = fenceEdges(data.greens, data.roads).flatMap(([ax, az, bx, bz]) => {
+    const L = Math.hypot(bx - ax, bz - az), yaw = -Math.atan2(bz - az, bx - ax), y = Math.min(heightAt(ax, az), heightAt(bx, bz)) - 0.3;
+    const at = (g, u) => g.translate(u, 0, 0).rotateY(yaw).translate((ax + bx) / 2, y, (az + bz) / 2);
+    const parts = [at(new THREE.BoxGeometry(L, FENCE_H, 0.16).translate(0, FENCE_H / 2, 0), 0), at(new THREE.BoxGeometry(L, 0.12, 0.3).translate(0, FENCE_H + 0.06, 0), 0)];
+    for (let k = 0, n = Math.max(1, Math.round(L / 3)); k <= n; k++) parts.push(at(new THREE.BoxGeometry(0.36, FENCE_H + 0.25, 0.36).translate(0, (FENCE_H + 0.25) / 2, 0), -L / 2 + (L * k) / n));
+    return parts;
+  });
+  if (walls.length) {
+    const fence = new THREE.Mesh(mergeGeometries(walls), new THREE.MeshStandardMaterial({ color: '#eeece6', roughness: 0.9, emissive: '#5a5852', // white even on its shaded side
+      // the ground layers are pulled forward with polygon offset (terrain.js); pull the fence further, or the field shows through it
+      polygonOffset: true, polygonOffsetFactor: -24, polygonOffsetUnits: -96 }));
+    fence.castShadow = fence.receiveShadow = true;
+    fence.userData.stream = true;
+    scene.add(fence);
+  }
+  return { lines: lines.length, masts: masts.length, fences: walls.length };
+}
+
+const FENCE_H = 2.8;
+const MAIN_ROADS = new Set(['trunk', 'primary', 'secondary', 'tertiary']);
+const CENTRAL_STADIUM = [-68, -471]; // the town stadium on Соборна вулиця: the only one with the tall white fence
+const segDist = (px, pz, ax, az, bx, bz) => {
+  const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz || 1)));
+  return Math.hypot(px - ax - t * dx, pz - az - t * dz);
+};
+/** Sides [ax, az, bx, bz] of the stadium around `at` that run within 12 m of a main road's edge: those get a fence. */
+export function fenceEdges(greens, roads, at = CENTRAL_STADIUM) {
+  const main = roads.filter(([k]) => MAIN_ROADS.has(k));
+  const out = [];
+  for (const [kind, f] of greens) {
+    if (kind !== 'stadium' || !pointInPolygon(at[0], at[1], f)) continue;
+    for (let i = 0; i < f.length; i += 2) {
+      const j = (i + 2) % f.length, mx = (f[i] + f[j]) / 2, mz = (f[i + 1] + f[j + 1]) / 2;
+      const near = main.some(([, w, r]) => { for (let q = 0; q + 3 < r.length; q += 2) if (segDist(mx, mz, r[q], r[q + 1], r[q + 2], r[q + 3]) - w / 2 < 12) return true; return false; });
+      if (near) out.push([f[i], f[i + 1], f[j], f[j + 1]]);
+    }
+  }
+  return out;
 }

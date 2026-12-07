@@ -35,8 +35,10 @@ export function createMapEditor({ pois, hud, placement, labels = null }) {
     const err = pois.add(tool, p.x, p.z);
     hud.toast(err ?? `${POI_TYPES[tool].icon} ${POI_TYPES[tool].name}: додано`);
   }
-  // the player's own pins always show while editing, even if hidden in the marker settings
-  function close() { panel.hidden = true; btn.classList.remove('on'); setTool(null); pois.setVisible(labels?.marks.mine ?? true); }
+  function close() { panel.hidden = true; btn.classList.remove('on'); setTool(null); }
+  // the player's own pins always show while editing, even if hidden in the marker settings; however the panel
+  // gets hidden (closed here, or by another side panel opening), the marker setting applies again
+  new MutationObserver(() => { if (panel.hidden) pois.setVisible(labels?.marks.mine ?? true); }).observe(panel, { attributes: true, attributeFilter: ['hidden'] });
 
   btn.addEventListener('click', () => {
     if (!panel.hidden) return close();

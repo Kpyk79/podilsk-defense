@@ -15,7 +15,7 @@ export const PRESETS = {
   low: {
     name: 'low', label: 'Низька', pixelRatio: 1, minPixelRatio: 0.6, antialias: false, shadowMap: 0, shadowSize: 600, bloom: false,
     trees: 2500, treeDetail: 0, particles: 1000, cars: 160, peds: 200, buses: 8, lamps: 700, terrainStep: 60,
-    flashLights: 1, debris: 60, precip: 1000, drawDistance: 2000, lite: true, parked: 0.3, maxZoom: 3000, // parked: share of yard parking stalls with a car
+    flashLights: 1, debris: 60, precip: 1000, drawDistance: 2000, lite: true, parked: 0.3, maxZoom: 2500, // parked: share of yard parking stalls with a car
   },
 };
 const KEY = 'podilsk-quality';
