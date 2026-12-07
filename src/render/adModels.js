@@ -196,26 +196,30 @@ export function ewStationModel(color) {
 export const SEARCH_BEAM = new THREE.MeshBasicMaterial({ color: '#fff4d0', transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, visible: false });
 const LENS = new THREE.MeshBasicMaterial({ color: '#fff6dc' });
 
-/** MVG pickup: the twin MG and a crewman on the bed with a hand searchlight that follows the gun. */
+/**
+ * MVG pickup: the twin MG and a crewman on the bed with a hand searchlight. The light turns on its own
+ * (light.yaw / light.pitch, same conventions as the gun): it sweeps the sky, then holds the target for the gunner (defenses.js).
+ */
 function mvgModel() {
   const m = mgTruckModel();
-  const man = soldier(0.75, 0.55);
-  man.position.y = -0.05; // on the bed (yaw sits 1.4 m up), right of the gun
-  m.yaw.add(man);
+  const yaw = new THREE.Group();
+  yaw.position.set(0.75, 1.35, 2.1); // on the bed behind the gun mount
+  yaw.add(soldier());
   const lamp = new THREE.Group();
-  lamp.position.set(0.75, 0.6, 0.25); // at his chest, in the gun's pitch frame
+  lamp.position.set(0, 1.3, -0.3); // at his chest
   lamp.add(cyl(0.17, 0.35, DARK, 'z', 12));
   const lens = new THREE.Mesh(new THREE.CircleGeometry(0.15, 12), LENS);
   lens.position.z = -0.18;
   lens.rotation.y = Math.PI;
   lamp.add(lens);
-  const beam = new THREE.Mesh(new THREE.ConeGeometry(6, 70, 16, 1, true).rotateX(Math.PI / 2).translate(0, 0, -35), SEARCH_BEAM);
+  const beam = new THREE.Mesh(new THREE.ConeGeometry(16, 600, 16, 1, true).rotateX(Math.PI / 2).translate(0, 0, -300), SEARCH_BEAM);
   beam.position.z = -0.2;
   lamp.add(beam);
-  m.pitch.add(lamp);
+  yaw.add(lamp);
+  m.root.add(yaw);
   shadows(m.root);
   beam.castShadow = beam.receiveShadow = false;
-  return m;
+  return { ...m, light: { yaw, pitch: lamp } };
 }
 
 export const AD_MODELS = {

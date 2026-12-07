@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { interceptTime, segmentPointDist2 } from '../lib/geo.js';
 import { interceptorModel, screenMarker, rangeRing } from '../render/models.js';
-import { AD_MODELS, quadModel } from '../render/adModels.js';
+import { AD_MODELS, quadModel, SEARCH_BEAM } from '../render/adModels.js';
 import { steer } from './drones.js';
 import { heightAt } from '../world/height.js';
 
@@ -168,8 +168,29 @@ export function createDefenses({ scene, drones, effects, audio, conditions = (s)
     return [worldYaw - u.root.rotation.y, Math.asin(THREE.MathUtils.clamp(dir.y, -1, 1))];
   }
 
+  /**
+   * MVG searchlight: sweeps the sky until the gun has a target, then swings onto it and holds it.
+   * Returns true while the target is lit. At night the gunner fires only at a lit target.
+   */
+  function updateLight(u, dt) {
+    const L = u.light;
+    const d = u.target && drones.list.includes(u.target) ? u.target : null;
+    let yaw, pitch;
+    if (d) [yaw, pitch] = aimAngles(u, d.pos.clone().sub(L.pitch.getWorldPosition(new THREE.Vector3())).normalize());
+    else {
+      u.sweep = (u.sweep ?? Math.random() * 20) + dt;
+      yaw = (u.sweep * 0.3 + Math.sin(u.sweep * 0.9) * 0.5) % (Math.PI * 2); // a slow circle with a swing
+      pitch = 0.4 + 0.2 * Math.sin(u.sweep * 0.7);
+    }
+    L.yaw.rotation.y = approach(L.yaw.rotation.y, yaw, 1.4 * dt);
+    L.pitch.rotation.x = approach(L.pitch.rotation.x, pitch, 1.4 * dt);
+    return !!d && angleErr(yaw, L.yaw.rotation.y) + Math.abs(pitch - L.pitch.rotation.x) < 0.04;
+  }
+
   function updateGun(u, dt) {
     const s = u.spec;
+    const lit = u.light ? updateLight(u, dt) : true;
+    const dark = u.light && SEARCH_BEAM.visible; // main.js shows the beam at night
     if (u.dish) u.dish.rotation.y += dt * 3;
     u.cooldown -= dt;
     if (stoppage(u, dt)) return;
@@ -190,8 +211,8 @@ export function createDefenses({ scene, drones, effects, audio, conditions = (s)
     const [yaw, pitch] = aimAngles(u, aim);
     u.yaw.rotation.y = approach(u.yaw.rotation.y, yaw, s.turnRate * dt);
     u.pitch.rotation.x = approach(u.pitch.rotation.x, pitch, s.turnRate * dt);
-    const ready = tracking(u, d, dt);
-    u.status = `${ready ? 'Вогонь' : 'Наведення'}: ${d.spec.name}, ${Math.round(d.pos.distanceTo(muzzle))} м`;
+    const ready = tracking(u, d, dt) && (lit || !dark);
+    u.status = `${ready ? 'Вогонь' : dark && !lit ? 'Прожектор шукає ціль' : 'Наведення'}: ${d.spec.name}, ${Math.round(d.pos.distanceTo(muzzle))} м`;
     if (!ready || angleErr(yaw, u.yaw.rotation.y) + Math.abs(pitch - u.pitch.rotation.x) > 0.05 || u.cooldown > 0) return;
     u.shots++;
     u.rounds--;
