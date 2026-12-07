@@ -44,10 +44,9 @@ describe('completeTracks', () => {
 });
 
 describe('stadium fence', () => {
-  it('fences only the sides of the chosen stadium that run along a main road', () => {
+  it('fences the chosen stadium all round, and no other', () => {
     const stadium = ['stadium', [0, 0, 120, 0, 120, 80, 0, 80]];
-    const roads = [['primary', 12, [-50, -10, 200, -10]], ['footway', 2, [-50, 90, 200, 90]]];
-    expect(fenceEdges([stadium], roads, [60, 40])).toEqual([[0, 0, 120, 0]]);
-    expect(fenceEdges([stadium], roads, [500, 500])).toEqual([]); // any other stadium has no fence
+    expect(fenceEdges([stadium], [60, 40])).toEqual([[0, 0, 120, 0], [120, 0, 120, 80], [120, 80, 0, 80], [0, 80, 0, 0]]);
+    expect(fenceEdges([stadium], [500, 500])).toEqual([]);
   });
 });

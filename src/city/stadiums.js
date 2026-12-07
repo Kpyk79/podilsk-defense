@@ -153,9 +153,9 @@ export function buildStadiums(data, scene) {
     scene.add(mesh);
   }
 
-  // a tall white fence along the sides of a stadium that face a main road
+  // a tall white fence all round the central stadium
   // concrete panels between square posts every ~3 m, with a cap along the top
-  const walls = fenceEdges(data.greens, data.roads).flatMap(([ax, az, bx, bz]) => {
+  const walls = fenceEdges(data.greens).flatMap(([ax, az, bx, bz]) => {
     const L = Math.hypot(bx - ax, bz - az), yaw = -Math.atan2(bz - az, bx - ax), y = Math.min(heightAt(ax, az), heightAt(bx, bz)) - 0.3;
     const at = (g, u) => g.translate(u, 0, 0).rotateY(yaw).translate((ax + bx) / 2, y, (az + bz) / 2);
     const parts = [at(new THREE.BoxGeometry(L, FENCE_H, 0.16).translate(0, FENCE_H / 2, 0), 0), at(new THREE.BoxGeometry(L, 0.12, 0.3).translate(0, FENCE_H + 0.06, 0), 0)];
@@ -174,23 +174,12 @@ export function buildStadiums(data, scene) {
 }
 
 const FENCE_H = 2.8;
-const MAIN_ROADS = new Set(['trunk', 'primary', 'secondary', 'tertiary']);
 const CENTRAL_STADIUM = [-68, -471]; // the town stadium on Соборна вулиця: the only one with the tall white fence
-const segDist = (px, pz, ax, az, bx, bz) => {
-  const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz || 1)));
-  return Math.hypot(px - ax - t * dx, pz - az - t * dz);
-};
-/** Sides [ax, az, bx, bz] of the stadium around `at` that run within 12 m of a main road's edge: those get a fence. */
-export function fenceEdges(greens, roads, at = CENTRAL_STADIUM) {
-  const main = roads.filter(([k]) => MAIN_ROADS.has(k));
-  const out = [];
-  for (const [kind, f] of greens) {
-    if (kind !== 'stadium' || !pointInPolygon(at[0], at[1], f)) continue;
-    for (let i = 0; i < f.length; i += 2) {
-      const j = (i + 2) % f.length, mx = (f[i] + f[j]) / 2, mz = (f[i + 1] + f[j + 1]) / 2;
-      const near = main.some(([, w, r]) => { for (let q = 0; q + 3 < r.length; q += 2) if (segDist(mx, mz, r[q], r[q + 1], r[q + 2], r[q + 3]) - w / 2 < 12) return true; return false; });
-      if (near) out.push([f[i], f[i + 1], f[j], f[j + 1]]);
-    }
-  }
-  return out;
+
+/** Sides [ax, az, bx, bz] of the stadium around `at`: the fence runs all round it. */
+export function fenceEdges(greens, at = CENTRAL_STADIUM) {
+  const st = greens.find(([kind, f]) => kind === 'stadium' && pointInPolygon(at[0], at[1], f));
+  if (!st) return [];
+  const f = st[1];
+  return Array.from({ length: f.length / 2 }, (_, k) => { const i = k * 2, j = (i + 2) % f.length; return [f[i], f[i + 1], f[j], f[j + 1]]; });
 }
