@@ -71,13 +71,13 @@ export function createHud(game, { onSelect, audio, getPlan = () => undefined }) 
   speedBtn.addEventListener('click', () => game.setSpeed(game.state.speed === 1 ? 2 : game.state.speed === 2 ? 4 : 1));
   waveBtn.addEventListener('click', () => { const err = game.startWave(getPlan()); if (err) toast(err); });
 
-  // while the alert siren wails, a button on the main screen silences it (the alert itself goes on)
+  // while the alert or all-clear siren sounds, a button on the main screen silences it (the alert itself goes on)
   const hush = el('button', 'hush btn panel', `${ICON.mute}<span>Вимкнути сирену</span>`);
   hush.hidden = true;
   root.appendChild(hush);
   let hushTimer;
   hush.addEventListener('click', () => { audio?.stopSiren?.(); hush.hidden = true; });
-  const showHush = (on) => { clearTimeout(hushTimer); hush.hidden = !on; if (on) hushTimer = setTimeout(() => { hush.hidden = true; }, 36000); };
+  const showHush = (on, ms) => { clearTimeout(hushTimer); hush.hidden = !on; if (on) hushTimer = setTimeout(() => { hush.hidden = true; }, ms); };
 
   const toastEl = el('div', 'toast panel');
   root.appendChild(toastEl);
@@ -115,8 +115,8 @@ export function createHud(game, { onSelect, audio, getPlan = () => undefined }) 
     waveBtn.innerHTML = s.waveActive ? `${ICON.alert}<span class="t">Тривога…</span>` : `${ICON.play}<span class="t">${s.attackMode === 'manual' ? 'Атака' : 'Хвиля'} ${s.wave + 1}${s.nextIn > 0 ? ` · ${Math.ceil(s.nextIn)} с` : ''}</span>`;
     waveBtn.title = s.waveActive ? 'Повітряна тривога' : s.attackMode === 'manual' ? 'Запустити заплановану атаку' : 'Почати наступну хвилю';
     speedBtn.innerHTML = `${ICON.ff}<span class="t">×${s.speed}</span>`;
-    if (event === 'waveStart') showHush(!audio?.muted);
-    if (event?.type === 'waveEnd') showHush(false);
+    if (event === 'waveStart') showHush(!audio?.muted, 36000); // as long as the sirens in sound.js
+    if (event?.type === 'waveEnd') showHush(!audio?.muted, 25000);
     if (event === 'waveStart') toast(`Хвиля ${s.wave}: ${Object.entries(CONFIG.drones).filter(([k]) => s.lastPlan[k]).map(([k, d]) => `${s.lastPlan[k]} ${d.short}`).join(', ')}; захід з ${compass(s.lastPlan.direction)}`, 3500);
     if (event?.type === 'casualties') log(`Влучання в місті: ${event.killed ? `загинуло ${event.killed}, ` : ''}поранено ${event.injured}`);
     if (event?.type === 'sold') toast(event.refund ? `Засіб продано: +${fmt(event.refund)}` : 'Уламки прибрано');
