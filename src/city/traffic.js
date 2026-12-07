@@ -383,5 +383,20 @@ export function createTraffic({ scene, carGraph, walkGraph, buses = null }) {
     hops = null;
   }
 
-  return { update, blast, setHotspots, setVenues, setShelters, cars, peds, get density() { return density; } };
+  /** A random car ('car') or person on the street ('ped') for a hunting drone: { label, alive(), at(v) → v at its position }, or null. */
+  function prey(kind) {
+    const Q = { x: 0, z: 0, yaw: 0 };
+    if (kind === 'car') {
+      const active = Math.round(nCars * density);
+      const pool = cars.filter((c) => c.wreck <= 0 && c.idx < active && !(alarm && c.parkChance < 0.35));
+      const c = pool[Math.floor(Math.random() * pool.length)];
+      return c ? { label: 'Автомобіль', alive: () => c.wreck <= 0, at: (v) => { placeAgent(c, carGraph.nodes, carSide(c), Q); return v.set(Q.x, heightAt(Q.x, Q.z) + 1, Q.z); } } : null;
+    }
+    const active = nPeds * density, free = (p, i) => p.dead <= 0 && !(p.inside > 0) && i < active && !sheltered(p);
+    const pool = peds.map((p, i) => i).filter((i) => free(peds[i], i));
+    const i = pool[Math.floor(Math.random() * pool.length)], p = peds[i];
+    return p ? { label: 'Люди на вулиці', alive: () => free(p, i), at: (v) => { placeAgent(p, walkGraph.nodes, pedSide(p), Q); return v.set(Q.x, heightAt(Q.x, Q.z) + 1, Q.z); } } : null;
+  }
+
+  return { update, blast, prey, setHotspots, setVenues, setShelters, cars, peds, get density() { return density; } };
 }

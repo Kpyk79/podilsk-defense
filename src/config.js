@@ -155,8 +155,10 @@ export const CONFIG = {
     geran5: { cls: 'jet', name: 'Герань-5 (реактивна)', short: 'Г-5', speed: 165, hp: 5, altitude: 500, diveDist: 1000, blastRadius: 40, blastDamage: 420, radius: 2.8, turnRate: 0.4, reward: 220, nav: 'gnss', max: 30 },
     banderol: { cls: 'missile', name: 'Бандероль (мала крилата ракета)', short: 'БНД', speed: 190, hp: 4, altitude: 70, diveDist: 400, blastRadius: 35, blastDamage: 380, radius: 1.6, turnRate: 0.8, reward: 160, nav: 'ins', max: 30 },
     missile: { cls: 'missile', name: 'Крилата ракета Х-101', short: 'Х-101', speed: 230, hp: 6, altitude: 60, diveDist: 400, blastRadius: 55, blastDamage: 700, radius: 2, turnRate: 0.9, reward: 200, nav: 'ins', max: 30 },
-    fpv: { cls: 'fpv', name: 'FPV-дрон', short: 'FPV', speed: 38, hp: 1, altitude: 35, diveDist: 120, blastRadius: 9, blastDamage: 60, radius: 0.9, turnRate: 2.5, reward: 25, nav: 'rf', max: 40, range: 2200 },
-    fpvFiber: { cls: 'fpv', name: 'FPV на оптоволокні', short: 'FPV-ОВ', speed: 30, hp: 1, altitude: 25, diveDist: 100, blastRadius: 9, blastDamage: 60, radius: 0.9, turnRate: 2.5, reward: 35, nav: 'fiber', max: 30, range: 1600 },
+    fpv: { cls: 'fpv', name: 'FPV-дрон', short: 'FPV', speed: 38, hp: 1, altitude: 35, diveDist: 120, blastRadius: 9, blastDamage: 60, radius: 0.9, turnRate: 2.5, reward: 25, nav: 'rf', max: 40, range: 2200, prey: ['ped', 'car'] },
+    fpvFiber: { cls: 'fpv', name: 'FPV на оптоволокні', short: 'FPV-ОВ', speed: 30, hp: 1, altitude: 25, diveDist: 100, blastRadius: 9, blastDamage: 60, radius: 0.9, turnRate: 2.5, reward: 35, nav: 'fiber', max: 30, range: 1600, prey: ['ped', 'car'] },
+    // small fixed-wing kamikaze flown over radio: hunts AD crews and vehicles; small and low, so anti-FPV weapons take it
+    molniya: { cls: 'fpv', name: 'Молнія (ударний БпЛА-літак)', short: 'МЛН', speed: 30, hp: 2, altitude: 90, diveDist: 250, blastRadius: 12, blastDamage: 120, radius: 1.4, turnRate: 1.2, reward: 60, nav: 'rf', max: 30, range: 2500, prey: ['unit', 'car'] },
   },
 
   // navigation under jamming
@@ -178,6 +180,7 @@ export const CONFIG = {
       missile: Math.max(0, n - 2),
       fpv: Math.max(0, (n - 1) * 2),
       fpvFiber: Math.max(0, n - 3),
+      molniya: Math.max(0, Math.round((n - 2) * 0.7)),
       altitude: [140, 90, 300, 60, 600][n % 5],
       direction: dir,
       spread: 40 + Math.min(80, n * 6),

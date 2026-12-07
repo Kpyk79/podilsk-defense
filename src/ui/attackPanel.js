@@ -22,7 +22,7 @@ const nearest = (c, p) => c.opts.reduce((best, o, i) => (Math.abs(val(o[1]) - c.
 const MAX_TARGETS = 8;
 
 export function createAttackPanel({ game, hud, scene, placement }) {
-  const plan = { shahed: 12, geran4: 0, geran5: 0, banderol: 0, missile: 2, fpv: 0, fpvFiber: 0, altitude: 140, direction: 90, spread: 40, interval: 1.5, meshShare: 0.2, crpaShare: 0.1, transitShare: 0.15, targets: [] };
+  const plan = { shahed: 12, geran4: 0, geran5: 0, banderol: 0, missile: 2, fpv: 0, fpvFiber: 0, molniya: 0, altitude: 140, direction: 90, spread: 40, interval: 1.5, meshShare: 0.2, crpaShare: 0.1, transitShare: 0.15, targets: [] };
   const markers = [];
 
   const btn = document.createElement('button');

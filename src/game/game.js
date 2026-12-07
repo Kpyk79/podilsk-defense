@@ -35,10 +35,7 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
       impact,
       escaped: () => set({ escaped: state.escaped + 1 }),
       jammedAt: (pos, jam) => defenses.jammedAt(pos, jam),
-      pickUnit: () => {
-        const alive = defenses.units.filter((u) => u.alive && u.spec.kind !== 'ew');
-        return alive.length ? alive[Math.floor(Math.random() * alive.length)] : null;
-      },
+      pickPrey,
       nearestUnit: (pos, maxDist) => {
         let best = null, bd = maxDist;
         for (const u of defenses.units) {
@@ -53,6 +50,17 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
     scene, drones, effects, audio, conditions, groundRisk, surfaceAt: (x, z) => drones.surfaceAt(x, z),
     impact: (pos, r, dmg) => drones.blast(pos, r, dmg, 0.5), // our own missiles/drones falling in town
   });
+
+  /** A target for a hunting drone among `kinds` ('unit' AD crews, 'car', 'ped'): { label, alive(), at(v) } or null. */
+  function pickPrey(kinds) {
+    for (const kind of [...kinds].sort(() => Math.random() - 0.5)) {
+      if (kind !== 'unit') { const p = traffic?.prey?.(kind); if (p) return p; continue; }
+      const alive = defenses.units.filter((u) => u.alive && u.spec.kind !== 'ew');
+      const u = alive[Math.floor(Math.random() * alive.length)];
+      if (u) return { label: `Засіб ППО: ${u.spec.short}`, alive: () => u.alive, at: (v) => v.set(u.x, u.y + 1.5, u.z) };
+    }
+    return null;
+  }
 
   function killed(d) {
     const ev = { type: 'kill', cls: d.spec.cls };

@@ -3,7 +3,7 @@ import { CONFIG } from '../config.js';
 
 // the real drones and AD build 3D models; these fakes keep only what the rules read
 vi.mock('./drones.js', () => ({
-  createDrones: () => ({ list: [], spawn() {}, update() {}, blast() {}, surfaceAt: () => 0 }),
+  createDrones: ({ hooks }) => { globalThis.droneHooks = hooks; return { list: [], spawn() {}, update() {}, blast() {}, surfaceAt: () => 0 }; },
 }));
 vi.mock('./defenses.js', () => ({
   createDefenses: () => {
@@ -19,7 +19,7 @@ const { createGame } = await import('./game.js');
 
 const house = (id) => ({ id, pop: 10, hp: 100, maxHp: 100, damage: 0, base: 0, flat: [0, 0, 1, 0, 1, 1] });
 const town = (buildings = [house(0), house(1)]) => ({ buildings, redraw() {}, near: () => [] });
-const newGame = (city = town()) => createGame({ scene: null, city, effects: {}, conditions: {} });
+const newGame = (city = town(), traffic) => createGame({ scene: null, city, effects: {}, conditions: {}, traffic });
 const TYPE = Object.keys(CONFIG.defenses)[0];
 /** Runs the game until the current wave's all-clear (the fake drones never arrive, so the wave just plays out). */
 const playWave = (g) => { expect(g.startWave()).toBe(null); for (let i = 0; i < 5000 && g.state.waveActive; i++) g.update(0.1); };
@@ -87,5 +87,22 @@ describe('wave all-clear pay', () => {
     expect(events[0]).toMatchObject({ reward: base + interest + A.cleanBonus, interest, clean: A.cleanBonus, fines: 0 });
     expect(g.state.money).toBe(A.startMoney + base + interest + A.cleanBonus);
     expect(g.state.nextIn).toBe(A.breakSec);
+  });
+});
+
+describe('hunting drones', () => {
+  it('pick an AD crew or traffic by their prey list, following the target as it moves', () => {
+    const car = { label: 'Автомобіль', alive: () => true, at: (v) => v.set(1, 2, 3) };
+    const g = newGame(town(), { prey: (k) => (k === 'car' ? car : null) });
+    const v = { set(x, y, z) { Object.assign(this, { x, y, z }); return this; } };
+    expect(droneHooks.pickPrey(['ped'])).toBe(null); // nobody on the street
+    expect(droneHooks.pickPrey(['ped', 'car'])).toBe(car);
+    const u = g.place(TYPE, 100, 200) === null && g.units[0];
+    const p = droneHooks.pickPrey(['unit']);
+    expect(p.label).toContain(u.spec.short);
+    expect(p.at(v)).toMatchObject({ x: 100, z: 200 });
+    u.alive = false;
+    expect(p.alive()).toBe(false);
+    expect(droneHooks.pickPrey(['unit'])).toBe(null);
   });
 });

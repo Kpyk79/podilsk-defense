@@ -164,7 +164,28 @@ function fpvQuad(fiber) {
   return g;
 }
 
-const DRONE_MODELS = { shahed: geran2, geran4: () => jetGeran(false), geran5: () => jetGeran(true), banderol, missile: kh101, fpv: () => fpvQuad(false), fpvFiber: () => fpvQuad(true) };
+/** Molniya: a small high-wing plane with twin tail booms and a pusher propeller. */
+function molniya() {
+  const g = new THREE.Group();
+  g.add(box(0.28, 0.26, 1.5, DRONE_DARK));
+  g.add(box(2.4, 0.04, 0.32, DRONE_DARK, 0, 0.15, -0.1)); // wing
+  for (const x of [-0.35, 0.35]) {
+    g.add(box(0.05, 0.05, 1.1, DRONE_DARK, x, 0.12, 0.6)); // tail booms
+    g.add(box(0.04, 0.3, 0.2, DRONE_DARK, x, 0.27, 1.1)); // fins
+  }
+  g.add(box(0.75, 0.03, 0.18, DRONE_DARK, 0, 0.27, 1.1)); // tailplane
+  g.add(cyl(0.08, 0.4, mat('#4b5233'), 'z', 8).translateZ(-0.9)); // warhead in the nose
+  const prop = new THREE.Group();
+  prop.name = 'prop';
+  prop.userData.axis = 'z';
+  prop.position.z = 0.8;
+  prop.add(box(0.6, 0.04, 0.02, mat('#777')));
+  g.add(prop);
+  g.scale.setScalar(1.6);
+  return g;
+}
+
+const DRONE_MODELS = { molniya, shahed: geran2, geran4: () => jetGeran(false), geran5: () => jetGeran(true), banderol, missile: kh101, fpv: () => fpvQuad(false), fpvFiber: () => fpvQuad(true) };
 const templates = {};
 /** A copy of the model for an enemy kind; geometry and materials are shared between copies. */
 export function enemyModel(kind) {
