@@ -257,8 +257,8 @@ export function createDefenses({ scene, drones, effects, audio, conditions = (s)
     if (u.env.grounded) { u.status = `Політи неможливі: ${u.env.notes.at(-1)}`; return; }
     const base = u.muzzle.getWorldPosition(new THREE.Vector3());
     const target = chooseTarget(u, base, fpvs);
-    u.status = `Дронів: ${u.stock} на базі, ${own} у повітрі`;
-    if (!target || u.stock <= 0 || u.cooldown > 0 || !tracking(u, target, dt)) return;
+    u.status = `Дронів: ${u.stock} на базі, ${own} у повітрі${own >= s.pilots ? ' (обидва оператори зайняті)' : ''}`;
+    if (!target || u.stock <= 0 || own >= s.pilots || u.cooldown > 0 || !tracking(u, target, dt)) return;
     u.locked = null; // the next launch needs its own target check
     if (fpvs.some((f) => f.target === target)) return; // one interceptor per target at a time
     u.stock--;

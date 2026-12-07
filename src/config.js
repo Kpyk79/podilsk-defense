@@ -93,8 +93,8 @@ export const CONFIG = {
       kind: 'drone', name: 'Група з дронами-перехоплювачами', short: 'ДП', model: 'interceptorVan', group: 'ППО', sensor: 'fpv',
       vs: ['Шахеди', 'Реактивні Герані'], // shown in the shop: what it is good against
       desc: 'Розрахунок запускає одноразові перехоплювачі типу P1-SUN / Sting: вони не повертаються — таранять ціль або самоліквідуються. Не літають у сильний вітер і грозу.',
-      ttx: ['Тип: P1-SUN (SkyFall), Sting (Wild Hornets)', 'Швидкість до 310 км/год', 'Стеля до 5 км', 'Радіус 15–23 км (у грі 3,2 км)', 'БЧ ~800 г', 'Одноразові: назад не повертаються', 'Ліміт вітру 14 м/с'],
-      cost: 1800, range: 3200, maxAlt: 5000, stock: 6, rebuild: 18, launchInterval: 2.5, reaction: 4,
+      ttx: ['Тип: P1-SUN (SkyFall), Sting (Wild Hornets)', 'Швидкість до 310 км/год', 'Стеля до 5 км', 'Радіус 15–23 км (у грі 3,2 км)', 'БЧ ~800 г', 'Одноразові: назад не повертаються', 'Розрахунок веде 2 дрони одночасно', 'Ліміт вітру 14 м/с'],
+      cost: 1800, range: 3200, maxAlt: 5000, stock: 6, pilots: 2, rebuild: 18, launchInterval: 2.5, reaction: 4, // pilots: drones flown at once
       drone: { speed: 86, accel: 30, turnRate: 3.2, killChance: 0.7, battery: 300, radius: 4 },
     },
     manpads: {
