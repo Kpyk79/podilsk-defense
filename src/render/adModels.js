@@ -138,9 +138,9 @@ export function patriotModel() {
   return base;
 }
 
-export function interceptorVanModel() {
+export function interceptorVanModel(_, body = '#3d4433') {
   const root = new THREE.Group();
-  root.add(box(2, 1.9, 5, mat('#3d4433', { roughness: 0.8 }), 0, 1.35, 0));
+  root.add(box(2, 1.9, 5, mat(body, { roughness: 0.8 }), 0, 1.35, 0));
   root.add(box(1.8, 0.7, 0.05, GLASS, 0, 1.7, -2.51));
   wheels(root, 4.4, 2, 2);
   const mast = cyl(0.06, 4, STEEL, 'y');
@@ -223,6 +223,6 @@ function mvgModel() {
 }
 
 export const AD_MODELS = {
-  soldier: soldierModel, mgTruck: mvgModel, zu23: zu23Model, gepard: gepardModel, interceptorVan: interceptorVanModel,
+  soldier: soldierModel, mgTruck: mvgModel, zu23: zu23Model, gepard: gepardModel, interceptorVan: interceptorVanModel, jetInterceptorVan: () => interceptorVanModel(null, '#2e3640'),
   manpadsTeam: manpadsTeamModel, sam: samModel, patriot: patriotModel, ewStation: ewStationModel,
 };

@@ -405,7 +405,7 @@ export function createDefenses({ scene, drones, effects, audio, conditions = (s)
         continue;
       }
       if (!f.target || f.target.state === 'falling' || !drones.list.includes(f.target)) {
-        f.target = drones.list.find((d) => d.state !== 'falling' && !fpvs.some((o) => o !== f && o.target === d) && d.pos.distanceTo(f.p) < 2500) ?? null;
+        f.target = drones.list.find((d) => d.state !== 'falling' && (f.unit.spec.targets?.includes(d.spec.cls) ?? true) && d.speed <= f.spec.speed && !fpvs.some((o) => o !== f && o.target === d) && d.pos.distanceTo(f.p) < 2500) ?? null;
       }
       let goal;
       if (f.target) {
