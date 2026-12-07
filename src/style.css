@@ -483,6 +483,14 @@ body:not(.lite) .mm-card { backdrop-filter: blur(14px); }
 .alertmap.live .am-list li b { color: #ff8a7a; }
 @keyframes amPulse { 50% { opacity: 0.55; } }
 @media (prefers-reduced-motion: reduce) { .alertmap.live .am-sector { animation: none; } }
-@media (max-width: 900px) { .alertmap { left: 10px; top: calc(118px + var(--safe-t)); width: 150px; padding: 6px 8px 8px; } }
+@media (max-width: 900px) {
+  .alertmap { left: 10px; top: calc(118px + var(--safe-t)); width: 150px; padding: 6px 8px 8px; font-size: 11px; }
+  .alertmap .am-head b { font-size: 12px; }
+  .alertmap .am-list p { margin: 4px 0 3px; }
+  .alertmap .am-list ul { gap: 3px; }
+  .alertmap .am-list li { padding: 1px 5px; font-size: 10px; }
+}
+/* phones: the alert map must end above the targets table (bottom 176px + its ~50px), so keep only the totals when short */
+@media (max-width: 900px) and (max-height: 700px) { .alertmap .am-list ul { display: none; } }
 @media (max-height: 520px) { .alertmap { top: calc(66px + var(--safe-t)); width: 130px; } .alertmap .am-list ul { display: none; } }
 body.in-menu .alertmap { display: none; }
