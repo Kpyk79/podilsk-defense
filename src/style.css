@@ -227,7 +227,7 @@ input[type='range']:active::-webkit-slider-thumb { transform: scale(1.15); }
   .telemetry { font-size: 12px; padding: 8px 12px; }
   .telemetry dl { grid-template-columns: auto 1fr auto 1fr; gap: 3px 8px; }
   .row.head { margin-bottom: 4px; }
-  .targets-tbl { left: 12px; right: auto; width: min(300px, calc(100% - 24px)); bottom: calc(176px + var(--safe-b)); }
+  .targets-tbl { left: 8px; right: auto; width: min(300px, calc(100% - 16px)); bottom: calc(120px + var(--safe-b)); } /* 8px above the shop button */
   .feed { top: calc(74px + var(--safe-t)); width: calc(100% - 24px); }
   .stat.hurt span { display: none; }
   .telemetry { left: 8px; right: 8px; width: auto; top: calc(70px + var(--safe-t)); max-height: min(48vh, calc(100% - 262px - var(--safe-t) - var(--safe-b))); }
@@ -490,7 +490,7 @@ body:not(.lite) .mm-card { backdrop-filter: blur(14px); }
   .alertmap .am-list ul { gap: 3px; }
   .alertmap .am-list li { padding: 1px 5px; font-size: 10px; }
 }
-/* phones: the alert map must end above the targets table (bottom 176px + its ~50px), so keep only the totals when short */
+/* phones: the alert map must end above the targets table (bottom 120px + its ~50px), so keep only the totals when short */
 @media (max-width: 900px) and (max-height: 700px) { .alertmap .am-list ul { display: none; } }
 @media (max-height: 520px) { .alertmap { top: calc(66px + var(--safe-t)); width: 130px; } .alertmap .am-list ul { display: none; } }
 body.in-menu .alertmap { display: none; }
