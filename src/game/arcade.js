@@ -26,9 +26,12 @@ export function upgradedSpec(base, level) {
   return s;
 }
 
-/** An automatic wave made denser and quicker for the arcade. */
-export function arcadePlan(plan, drones, a) {
-  const p = { ...plan, interval: plan.interval * a.pace };
-  for (const [k, d] of Object.entries(drones)) p[k] = Math.min(d.max, Math.round((plan[k] ?? 0) * a.density));
+/** Attacker multiplier of arcade wave `wave`: grows step by step from densityStart up to density. */
+export const arcadeDensity = (wave, a) => (wave == null ? a.density : Math.min(a.density, a.densityStart + a.densityStep * (wave - 1)));
+
+/** An automatic wave made denser and quicker for the arcade; its power builds up with the wave number. */
+export function arcadePlan(plan, drones, a, wave) {
+  const p = { ...plan, interval: plan.interval * a.pace }, k = arcadeDensity(wave, a);
+  for (const [key, d] of Object.entries(drones)) p[key] = Math.min(d.max, Math.round((plan[key] ?? 0) * k));
   return p;
 }

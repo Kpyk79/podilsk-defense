@@ -210,7 +210,7 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
 
   let queue = [], spawnTimer = 0, plan = null;
   /** The arcade's next wave, known ahead so the alert map can show where it comes from. */
-  const nextPlan = () => arcadePlan(CONFIG.autoAttack(state.wave + 1), CONFIG.drones, A);
+  const nextPlan = () => arcadePlan(CONFIG.autoAttack(state.wave + 1), CONFIG.drones, A, state.wave + 1);
   function startWave(manualPlan) {
     if (state.waveActive || state.gameOver) return 'Атака вже триває';
     const wave = state.wave + 1;

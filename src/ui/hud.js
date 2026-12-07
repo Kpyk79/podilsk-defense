@@ -121,7 +121,7 @@ export function createHud(game, { onSelect, audio, getPlan = () => undefined }) 
     if (event?.type === 'waveEnd') toast(`Відбій тривоги. Бюджет +${fmt(event.reward)}${event.interest ? ` (відсотки +${fmt(event.interest)})` : ''}${event.clean ? ` · без руйнувань +${fmt(event.clean)}` : ''}${event.fines ? ` · штрафи −${fmt(event.fines)}` : ''}`, 4000);
     if (event?.type === 'upgraded') toast(`Засіб прокачано до ${event.level} рівня`);
     if (event === 'mode' && leaderboardOn()) run = startRun().catch(() => null);
-    if (event === 'mode') toast(`Аркада: першу хвилю запускаєш сам, далі без пауз. Поразка — коли зруйновано ${CONFIG.arcade.losePercent}% міста`, 4500);
+    if (event === 'mode') toast(`Аркада: першу хвилю запускаєш сам, далі хвиля щохвилини, і кожна сильніша за попередню. Поразка — коли зруйновано ${CONFIG.arcade.losePercent}% міста`, 4500);
     if (s.gameOver && !shownGameOver) {
       shownGameOver = true;
       let best = 0, record = false;

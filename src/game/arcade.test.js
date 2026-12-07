@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { comboMoney, fineDue, comboMult, interestOn, upgradeCost, upgradedSpec, arcadePlan } from './arcade.js';
+import { comboMoney, fineDue, comboMult, interestOn, upgradeCost, upgradedSpec, arcadePlan, arcadeDensity } from './arcade.js';
 
-const A = { comboStep: 3, comboMax: 5, interest: 0.1, interestCap: 2000, upgradeShare: 0.6, maxLevel: 3, density: 1.5, pace: 0.5 };
+const A = { comboStep: 3, comboMax: 5, interest: 0.1, interestCap: 2000, upgradeShare: 0.6, maxLevel: 3, density: 1.5, pace: 0.5, densityStart: 0.6, densityStep: 0.1 };
 
 describe('arcade economy', () => {
   it('combo grows every 3 kills and caps at x5', () => {
@@ -37,5 +37,9 @@ describe('arcade economy', () => {
   it('arcade waves are denser and quicker, within each drone cap', () => {
     const p = arcadePlan({ shahed: 10, fpv: 30, interval: 2 }, { shahed: { max: 80 }, fpv: { max: 40 } }, A);
     expect(p).toMatchObject({ shahed: 15, fpv: 40, interval: 1 });
+  });
+  it('wave power builds up gradually and stops at full density', () => {
+    expect([1, 2, 5, 10, 30].map((w) => +arcadeDensity(w, A).toFixed(2))).toEqual([0.6, 0.7, 1, 1.5, 1.5]);
+    expect(arcadePlan({ shahed: 10, interval: 2 }, { shahed: { max: 80 } }, A, 1).shahed).toBe(6);
   });
 });

@@ -54,7 +54,7 @@ export function createMainMenu({ game, hud, audio, camera, controls, labels }) {
     { id: 'arcade', label: 'Аркада', gold: true,
       card: async (box) => {
         const best = num(BEST_KEY);
-        box.innerHTML = `<h3>Аркада</h3><p>Безкінечні хвилі без пауз, комбо за збиття поспіль, прокачка зброї, відсотки на заощадження, штрафи за влучання.</p>${best ? `<p>Твій рекорд: <b class="gold">${fmt(best)}</b></p>` : ''}<button class="btn panel primary mm-play" data-play="arcade">Грати в аркаду</button>${leaderboardOn() ? '<div class="top3"><p class="muted">Завантаження лідерів…</p></div>' : ''}`;
+        box.innerHTML = `<h3>Аркада</h3><p>Безкінечні хвилі щохвилини, і кожна сильніша за попередню, комбо за збиття поспіль, прокачка зброї, відсотки на заощадження, штрафи за влучання.</p>${best ? `<p>Твій рекорд: <b class="gold">${fmt(best)}</b></p>` : ''}<button class="btn panel primary mm-play" data-play="arcade">Грати в аркаду</button>${leaderboardOn() ? '<div class="top3"><p class="muted">Завантаження лідерів…</p></div>' : ''}`;
         if (!leaderboardOn()) return;
         const rows = await topScores(3).catch(() => null);
         const top = box.querySelector('.top3');

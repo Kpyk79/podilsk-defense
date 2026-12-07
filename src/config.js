@@ -13,8 +13,9 @@ export const CONFIG = {
   // arcade mode (game/arcade.js): endless quicker waves, combo, interest, fines, upgrades
   arcade: {
     startMoney: 8000,
-    breakSec: 12, // pause between waves before the next one starts by itself
+    breakSec: 60, // pause between waves before the next one starts by itself (the wave button starts it sooner)
     density: 1.25, pace: 0.65, // more attackers, launched closer together
+    densityStart: 0.6, densityStep: 0.05, // the power builds up: x0.6 of the defence's wave at first, full density by wave 14
     comboWindow: 4, comboStep: 3, comboMax: 5, // kills within 4 s chain; +x1 every 3 kills
     comboMoney: 0.25, // the combo multiplies points fully, money only by this share of it (x5 -> x2 money)
     interest: 0.1, interestCap: 2000,
