@@ -441,3 +441,8 @@ body:not(.lite) .mm-card { backdrop-filter: blur(14px); }
   .mm-card .mm-close { display: grid; }
   .mm-card:not(.info) .mm-close { display: grid; }
 }
+.mm-card .kinds { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0 6px; }
+.mm-card .kinds button { font: inherit; font-size: 13px; display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; border-radius: 999px; cursor: pointer;
+  color: var(--muted); background: transparent; border: 1px solid var(--line); transition: background 0.15s, color 0.15s; }
+.mm-card .kinds button.on { color: var(--text); background: var(--raise); border-color: rgba(255, 255, 255, 0.22); }
+.mm-card .kinds button:not(.on) span { filter: grayscale(1); opacity: 0.5; }

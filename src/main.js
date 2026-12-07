@@ -138,7 +138,7 @@ async function start() {
   createEnvPanel({ environment, hud, labels, audio });
   createTargetTable({ game, hud, follow });
   createSaveGame({ game, hud });
-  createMainMenu({ game, hud, audio, camera: view.camera, controls: view.controls });
+  createMainMenu({ game, hud, audio, camera: view.camera, controls: view.controls, labels });
   const pois = createPois({ scene: view.scene });
   createMapEditor({ pois, hud, placement });
   pois.onChange((list) => {
