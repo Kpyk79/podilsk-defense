@@ -17,10 +17,10 @@ describe('leaderboard client', () => {
   it('calls the submit function and the table over REST', async () => {
     const fetch = vi.fn(async () => ({ ok: true, json: async () => [] }));
     vi.stubGlobal('fetch', fetch);
-    await submitScore({ name: 'Оля', score: 10, wave: 2, kills: 3 }, B);
+    await submitScore({ run: 'r1', name: 'Оля', score: 10, wave: 2, kills: 3 }, B);
     await topScores(5, B);
     expect(fetch.mock.calls[0][0]).toBe('https://x.supabase.co/rest/v1/rpc/submit_score');
-    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ p_name: 'Оля', p_score: 10, p_wave: 2, p_kills: 3 });
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ p_run: 'r1', p_name: 'Оля', p_score: 10, p_wave: 2, p_kills: 3 });
     expect(fetch.mock.calls[1][0]).toContain('order=score.desc');
     expect(fetch.mock.calls[0][1].headers.apikey).toBe(B.key);
     vi.unstubAllGlobals();

@@ -1,9 +1,9 @@
 // Leaderboard views: the list of best arcade results, and the "send my result" form after an arcade run.
-import { enabled, topScores, submitScore, placeOf, cleanName, NAME_KEY } from '../net/leaderboard.js';
+import { enabled, topScores, submitScore, placeOf, cleanName, startRun, NAME_KEY } from '../net/leaderboard.js';
 
 const fmt = (n) => Math.round(n).toLocaleString('uk-UA');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-export { enabled as leaderboardOn };
+export { enabled as leaderboardOn, startRun };
 
 /** Ordered list of results; the row with id `mine` is marked. */
 export const boardHtml = (rows, mine = null) => (rows.length
@@ -25,7 +25,7 @@ export function openBoard() {
   fill(m.querySelector('.list'));
 }
 
-/** "Send my result" form placed right after `host` (the score line of the arcade game-over window). result: { score, wave, kills }. */
+/** "Send my result" form placed right after `host` (the score line of the arcade game-over window). result: { run (promise of the run ticket), score, wave, kills }. */
 export function submitForm(host, result) {
   const box = document.createElement('div');
   box.className = 'sendscore';
@@ -41,7 +41,9 @@ export function submitForm(host, result) {
     try { localStorage.setItem(NAME_KEY, name); } catch { /* private mode */ }
     form.querySelector('button').disabled = true;
     try {
-      const id = await submitScore({ name, ...result });
+      const run = await result.run;
+      if (!run) throw new Error('гра почалась без зв’язку з сервером');
+      const id = await submitScore({ ...result, run, name });
       const place = await placeOf(result.score).catch(() => null);
       form.outerHTML = `<p class="final">Надіслано${place ? `: <b>${place} місце</b>` : ''}</p>`;
       fill(list, id);

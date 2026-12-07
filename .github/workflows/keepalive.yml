@@ -1,0 +1,20 @@
+name: Keep the leaderboard awake
+
+# A free Supabase project pauses after a week without requests; one read every 3 days keeps it up.
+on:
+  schedule:
+    - cron: '17 6 */3 * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read one leaderboard row
+        # the publishable key is public by design (it is in the game's code too)
+        run: |
+          curl --fail --silent --show-error --max-time 30 \
+            -H "apikey: sb_publishable_1uw8FwkPwYpC2bVFkHDtUQ_Q7gvAuEh" \
+            "https://ormzckbfawfokkbmnpnn.supabase.co/rest/v1/scores?select=id&limit=1"

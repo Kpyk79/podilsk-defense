@@ -4,7 +4,7 @@ import { compass } from './attackPanel.js';
 import { ICON } from './icons.js';
 import { createShop } from './shop.js';
 import { BEST_KEY } from './saveGame.js';
-import { leaderboardOn, submitForm } from './leaderboardUi.js';
+import { leaderboardOn, submitForm, startRun } from './leaderboardUi.js';
 
 const el = (tag, cls, html = '') => {
   const e = document.createElement(tag);
@@ -87,7 +87,7 @@ export function createHud(game, { onSelect, audio, getPlan = () => undefined }) 
     toastTimer = setTimeout(() => toastEl.classList.remove('show'), ms);
   }
 
-  let shownGameOver = false;
+  let shownGameOver = false, run = null; // run: the arcade run's leaderboard ticket (a promise)
   game.onChange((s, event) => {
     const safe = Math.max(0, 100 - (s.popLost / s.popTotal) * 100);
     val('money').textContent = fmt(s.money);
@@ -120,6 +120,7 @@ export function createHud(game, { onSelect, audio, getPlan = () => undefined }) 
     if (event?.type === 'sold') toast(event.refund ? `Засіб продано: +${fmt(event.refund)}` : 'Уламки прибрано');
     if (event?.type === 'waveEnd') toast(`Відбій тривоги. Бюджет +${fmt(event.reward)}${event.interest ? ` (відсотки +${fmt(event.interest)})` : ''}${event.clean ? ` · без руйнувань +${fmt(event.clean)}` : ''}${event.fines ? ` · штрафи −${fmt(event.fines)}` : ''}`, 4000);
     if (event?.type === 'upgraded') toast(`Засіб прокачано до ${event.level} рівня`);
+    if (event === 'mode' && leaderboardOn()) run = startRun().catch(() => null);
     if (event === 'mode') toast(`Аркада: першу хвилю запускаєш сам, далі без пауз. Поразка — коли зруйновано ${CONFIG.arcade.losePercent}% міста`, 4500);
     if (s.gameOver && !shownGameOver) {
       shownGameOver = true;
@@ -134,7 +135,7 @@ export function createHud(game, { onSelect, audio, getPlan = () => undefined }) 
         <p>Хвиль відбито: ${Math.max(0, s.wave - 1)} · Збито: ${s.kills} · Зруйновано будинків: ${s.buildingsLost}<br>Загинуло: ${s.killed} · Поранено: ${s.injured}</p>
         <button class="btn panel primary">Спробувати ще</button></div>`);
       m.querySelector('button').addEventListener('click', () => location.reload());
-      if (s.mode === 'arcade' && s.score > 0 && leaderboardOn()) submitForm(m.querySelector('.final'), { score: s.score, wave: s.wave, kills: s.kills });
+      if (s.mode === 'arcade' && s.score > 0 && leaderboardOn()) submitForm(m.querySelector('.final'), { run, score: s.score, wave: s.wave, kills: s.kills });
       document.body.appendChild(m);
     }
   });
