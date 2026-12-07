@@ -29,6 +29,7 @@ import { liteMaterials } from './render/liteMaterials.js';
 import { createFollow } from './ui/follow.js';
 import { createCompassRose } from './ui/compassRose.js';
 import { createFavorites } from './ui/favorites.js';
+import { createAlertMap } from './ui/alertMap.js';
 import { createEnvPanel } from './ui/envPanel.js';
 import { createTargetTable } from './ui/targetTable.js';
 import { buildRoadGraph, ROAD_KINDS } from './city/roads.js';
@@ -131,6 +132,7 @@ async function start() {
   let placement = null, attack = null;
   const hud = createHud(game, { onSelect: (k) => placement?.setKind(k), audio, getPlan: () => attack.plan() });
   createCompassRose({ root: hud.root, camera: view.camera, controls: view.controls });
+  createAlertMap({ game, hud });
   createFavorites({ root: hud.root, camera: view.camera, controls: view.controls, exclusive: hud.exclusive });
   const follow = createFollow({ camera: view.camera, controls: view.controls, game, hud, setFreeTarget: view.setFreeTarget, onMove: (u) => placement.startMove(u) });
   placement = createPlacement({ camera: view.camera, dom: view.renderer.domElement, scene: view.scene, game, hud, onPick: follow.pick });
@@ -140,7 +142,8 @@ async function start() {
   createSaveGame({ game, hud });
   createMainMenu({ game, hud, audio, camera: view.camera, controls: view.controls, labels });
   const pois = createPois({ scene: view.scene });
-  createMapEditor({ pois, hud, placement });
+  createMapEditor({ pois, hud, placement, labels });
+  labels.onMarks((m) => pois.setVisible(m.mine));
   pois.onChange((list) => {
     emergency.setBases(list);
     traffic.setHotspots([...list.filter((p) => p.type === 'shop' || p.type === 'stop'), ...busStops]);

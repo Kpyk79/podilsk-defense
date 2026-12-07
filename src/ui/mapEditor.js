@@ -2,7 +2,7 @@
 import { POI_TYPES } from '../game/poi.js';
 import { ICON } from './icons.js';
 
-export function createMapEditor({ pois, hud, placement }) {
+export function createMapEditor({ pois, hud, placement, labels = null }) {
   const btn = document.createElement('button');
   btn.className = 'btn panel side-btn';
   btn.innerHTML = `${ICON.map}<span class="t">Редактор</span>`;
@@ -35,13 +35,15 @@ export function createMapEditor({ pois, hud, placement }) {
     const err = pois.add(tool, p.x, p.z);
     hud.toast(err ?? `${POI_TYPES[tool].icon} ${POI_TYPES[tool].name}: додано`);
   }
-  function close() { panel.hidden = true; btn.classList.remove('on'); setTool(null); }
+  // the player's own pins always show while editing, even if hidden in the marker settings
+  function close() { panel.hidden = true; btn.classList.remove('on'); setTool(null); pois.setVisible(labels?.marks.mine ?? true); }
 
   btn.addEventListener('click', () => {
     if (!panel.hidden) return close();
     hud.exclusive(panel);
     panel.hidden = false;
     btn.classList.add('on');
+    pois.setVisible(true);
   });
   $('.x').addEventListener('click', close);
   panel.querySelectorAll('[data-t]').forEach((b) => b.addEventListener('click', () => setTool(tool === b.dataset.t ? null : b.dataset.t)));

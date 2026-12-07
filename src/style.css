@@ -441,8 +441,48 @@ body:not(.lite) .mm-card { backdrop-filter: blur(14px); }
   .mm-card .mm-close { display: grid; }
   .mm-card:not(.info) .mm-close { display: grid; }
 }
-.mm-card .kinds { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0 6px; }
-.mm-card .kinds button { font: inherit; font-size: 13px; display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; border-radius: 999px; cursor: pointer;
+.marks .kinds { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0 6px; }
+.marks .kinds button { font: inherit; font-size: 13px; display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; border-radius: 999px; cursor: pointer;
   color: var(--muted); background: transparent; border: 1px solid var(--line); transition: background 0.15s, color 0.15s; }
-.mm-card .kinds button.on { color: var(--text); background: var(--raise); border-color: rgba(255, 255, 255, 0.22); }
-.mm-card .kinds button:not(.on) span { filter: grayscale(1); opacity: 0.5; }
+.marks .kinds button.on { color: var(--text); background: var(--raise); border-color: rgba(255, 255, 255, 0.22); }
+.marks .kinds button:not(.on) span { filter: grayscale(1); opacity: 0.5; }
+
+/* marker settings (marksUi.js) in the in-game settings panel */
+.marks .mm-row span small { display: block; font-size: 11px; color: var(--muted); }
+.marks .kinds[hidden] { display: none; }
+.marksbox .mm-row { font-size: 13px; padding: 8px 0; }
+.marksbox .seg { margin: 0; }
+
+/* arcade air-alert map (alertMap.js): under the star on a computer, top-left under the stats on a phone */
+.alertmap { position: absolute; left: 12px; top: calc(126px + var(--safe-t)); width: 220px; padding: 8px 10px 10px; font-size: 12px; }
+.alertmap[hidden] { display: none; }
+.alertmap .am-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; }
+.alertmap .am-head b { font-size: 13px; color: var(--accent); }
+.alertmap.live .am-head b { color: #ff8a7a; }
+.alertmap .am-head .x { font-size: 12px; }
+.alertmap.min .am-head .x { transform: rotate(45deg); }
+.alertmap.min svg, .alertmap.min .am-list ul { display: none; }
+.alertmap svg { display: block; width: 100%; height: auto; }
+.alertmap .am-bg { fill: #1a1d23; stroke: rgba(255, 255, 255, 0.12); stroke-width: 0.4; }
+.alertmap .am-ring { fill: none; stroke: rgba(255, 255, 255, 0.07); stroke-width: 0.3; stroke-dasharray: 1 1.5; }
+.alertmap .am-border { fill: none; stroke: #8a93a6; stroke-width: 0.5; stroke-dasharray: 2 1; }
+.alertmap .am-land { font: 600 2.6px system-ui, sans-serif; fill: #6b7280; letter-spacing: 0.3px; }
+.alertmap .am-sector { fill: rgba(240, 167, 58, 0.28); stroke: rgba(240, 167, 58, 0.7); stroke-width: 0.4; }
+.alertmap.live .am-sector { fill: rgba(217, 72, 59, 0.34); stroke: rgba(255, 110, 90, 0.85); animation: amPulse 1.6s ease-in-out infinite; }
+.alertmap .am-arrow line { stroke: #f0a73a; stroke-width: 1; stroke-dasharray: 2 1.2; }
+.alertmap .am-arrow path { fill: #f0a73a; }
+.alertmap.live .am-arrow line { stroke: #ff6e5a; } .alertmap.live .am-arrow path { fill: #ff6e5a; }
+.alertmap .am-town { fill: #9aa3b5; }
+.alertmap .am-home { fill: #fff; }
+.alertmap .am-name { font: 500 3px system-ui, sans-serif; fill: #b9c0cc; }
+.alertmap .am-podilsk { font-weight: 800; fill: #fff; font-size: 3.4px; }
+.alertmap .am-list p { margin: 6px 0 4px; }
+.alertmap .am-list ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+.alertmap .am-list li { padding: 2px 7px; border-radius: 999px; background: var(--raise); font-size: 11px; }
+.alertmap .am-list li b { color: var(--accent); }
+.alertmap.live .am-list li b { color: #ff8a7a; }
+@keyframes amPulse { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .alertmap.live .am-sector { animation: none; } }
+@media (max-width: 900px) { .alertmap { left: 10px; top: calc(118px + var(--safe-t)); width: 150px; padding: 6px 8px 8px; } }
+@media (max-height: 520px) { .alertmap { top: calc(66px + var(--safe-t)); width: 130px; } .alertmap .am-list ul { display: none; } }
+body.in-menu .alertmap { display: none; }

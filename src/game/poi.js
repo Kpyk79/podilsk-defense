@@ -46,6 +46,7 @@ export function createPois({ scene }) {
   const textures = {};
   let list = [];
   const sprites = [];
+  let shown = true;
 
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (err) { console.warn('Could not save places:', err.message); }
@@ -59,6 +60,7 @@ export function createPois({ scene }) {
       s.center.set(0.5, 0.05); // the pin tip sits on the spot
       s.position.set(p.x, heightAt(p.x, p.z) + 1, p.z);
       s.renderOrder = 9;
+      s.visible = shown;
       scene.add(s);
       sprites.push(s);
     }
@@ -97,7 +99,7 @@ export function createPois({ scene }) {
       return null;
     },
     exportJson: () => JSON.stringify(list, null, 1),
-    setVisible: (v) => sprites.forEach((s) => { s.visible = v; }),
+    setVisible: (v) => { shown = v; sprites.forEach((s) => { s.visible = v; }); },
     onChange: (fn) => { listeners.add(fn); fn(list); },
   };
 }

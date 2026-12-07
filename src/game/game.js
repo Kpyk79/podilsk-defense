@@ -209,10 +209,12 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
   }
 
   let queue = [], spawnTimer = 0, plan = null;
+  /** The arcade's next wave, known ahead so the alert map can show where it comes from. */
+  const nextPlan = () => arcadePlan(CONFIG.autoAttack(state.wave + 1), CONFIG.drones, A);
   function startWave(manualPlan) {
     if (state.waveActive || state.gameOver) return 'Атака вже триває';
     const wave = state.wave + 1;
-    plan = arcade() ? arcadePlan(CONFIG.autoAttack(wave), CONFIG.drones, A) : manualPlan ? sanitizePlan(manualPlan) : CONFIG.autoAttack(wave);
+    plan = arcade() ? nextPlan() : manualPlan ? sanitizePlan(manualPlan) : CONFIG.autoAttack(wave);
     lostAtStart = state.popLost; waveFined = 0;
     queue = Object.keys(CONFIG.drones).flatMap((k) => Array(plan[k] ?? 0).fill(k));
     if (!queue.length) return 'Немає жодного засобу атаки';
@@ -316,7 +318,7 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
 
   return {
     snapshot, restore,
-    state, update, place, canPlace, startWave, sell, refundOf, relocate, upgrade, nextUpgrade, startArcade,
+    state, update, place, canPlace, startWave, nextPlan, sell, refundOf, relocate, upgrade, nextUpgrade, startArcade,
     setSpeed: (speed) => set({ speed }),
     setAttackMode: (attackMode) => { if (!arcade()) set({ attackMode }); },
     onChange: (fn) => { listeners.add(fn); fn(state); },

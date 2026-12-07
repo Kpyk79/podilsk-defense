@@ -19,7 +19,7 @@ export const PLACE_NAMES = {
 // marker settings, remembered on this device: street names, place pins, hidden place kinds, size
 export const MARK_KEY = 'podilsk-marks';
 export const MARK_SIZES = { small: 0.8, normal: 1, large: 1.3 };
-const MARK_DEFAULTS = { streets: true, pins: true, hidden: [], size: 'normal' };
+const MARK_DEFAULTS = { streets: true, pins: true, mine: true, hidden: [], size: 'normal' }; // mine: the player's own places (poi.js)
 /** Saved marker settings; anything malformed falls back to the defaults. */
 export function loadMarks(storage = globalThis.localStorage) {
   let o = null;
@@ -27,6 +27,7 @@ export function loadMarks(storage = globalThis.localStorage) {
   return {
     streets: typeof o?.streets === 'boolean' ? o.streets : MARK_DEFAULTS.streets,
     pins: typeof o?.pins === 'boolean' ? o.pins : MARK_DEFAULTS.pins,
+    mine: typeof o?.mine === 'boolean' ? o.mine : MARK_DEFAULTS.mine,
     hidden: Array.isArray(o?.hidden) ? o.hidden.filter((k) => k in PLACE_NAMES) : [],
     size: o?.size in MARK_SIZES ? o.size : MARK_DEFAULTS.size,
   };
@@ -85,6 +86,7 @@ export function createMapLabels({ scene, data, camera, controls }) {
   const group = new THREE.Group();
   scene.add(group);
   let visible = true, tick = 0, marks = loadMarks();
+  const watchers = new Set();
   const wanted = (it) => (it.pin ? marks.pins && !marks.hidden.includes(it.kind) : marks.streets);
   const sized = (it) => it.sprite.scale.set(it.w * PX * MARK_SIZES[marks.size], it.h * PX * MARK_SIZES[marks.size], 1);
 
@@ -136,6 +138,9 @@ export function createMapLabels({ scene, data, camera, controls }) {
       try { localStorage.setItem(MARK_KEY, JSON.stringify(marks)); } catch { /* private mode: not remembered */ }
       for (const it of items) if (it.sprite) sized(it);
       tick = 9;
+      watchers.forEach((fn) => fn(marks));
     },
+    /** Calls fn with the marker settings now and after every change. */
+    onMarks(fn) { watchers.add(fn); fn(marks); },
   };
 }

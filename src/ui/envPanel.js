@@ -4,6 +4,7 @@ import { WEATHER_NAMES } from '../world/conditions.js';
 import { compass } from './attackPanel.js';
 import { PRESETS, QUALITY, setQuality } from '../quality.js';
 import { ICON } from './icons.js';
+import { marksHtml, wireMarks } from './marksUi.js';
 
 const fmtHour = (h) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
 const wxIcon = (kind, daylight) => (kind === 'clear' && daylight < 0.1 ? ICON.night : ICON[kind]);
@@ -36,6 +37,7 @@ export function createEnvPanel({ environment, hud, labels = null, audio = null }
     <section data-pane="set" hidden>
       ${sw('sound', 'Звук')}
       ${sw('labels', 'Підписи на карті', 'вулиці, магазини, зупинки')}
+      ${labels ? `<details class="marksbox"><summary>Позначки на карті</summary><div></div></details>` : ''}
       <div class="lbl">Графіка</div>
       <div class="seg" data-g="quality">${Object.values(PRESETS).map((q) => `<button data-q="${q.name}" class="${q === QUALITY ? 'on' : ''}">${q.label}</button>`).join('')}</div>
       <div class="note">Низька — для слабких телефонів. Гра перезавантажиться.</div>
@@ -66,6 +68,13 @@ export function createEnvPanel({ environment, hud, labels = null, audio = null }
   };
   setLabels(localStorage.getItem(LKEY) !== '0');
   swi('labels').addEventListener('change', (e) => setLabels(e.target.checked));
+  // drawn on each open, so it shows what was set in the main menu meanwhile
+  $('.marksbox')?.addEventListener('toggle', (e) => {
+    if (!e.target.open) return;
+    const box = e.target.lastElementChild;
+    box.innerHTML = marksHtml(labels.marks);
+    wireMarks(box, labels);
+  });
   const setSound = (on) => { audio?.setMuted(!on); swi('sound').checked = on; };
   setSound(!audio?.muted);
   swi('sound').addEventListener('change', (e) => setSound(e.target.checked));

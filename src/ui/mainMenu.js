@@ -7,7 +7,7 @@ import { readSave, clearSave, BEST_KEY } from './saveGame.js';
 import { leaderboardOn, boardHtml } from './leaderboardUi.js';
 import { topScores } from '../net/leaderboard.js';
 import { ICON } from './icons.js';
-import { PLACE_NAMES, PLACE_STYLE } from '../city/mapLabels.js';
+import { marksHtml, wireMarks } from './marksUi.js';
 
 const fmt = (n) => Math.round(n).toLocaleString('uk-UA');
 const HINT_KEY = 'podilsk-hint-closed';
@@ -97,38 +97,11 @@ export function createMainMenu({ game, hud, audio, camera, controls, labels }) {
       <div class="mm-row"><span>Графіка</span><div class="seg">${Object.values(PRESETS).map((q) => `<button data-q="${q.name}" class="${q === QUALITY ? 'on' : ''}">${q.label}</button>`).join('')}</div></div>
       <p class="muted">Зміна графіки перезавантажить гру.</p>
       <div class="mm-row"><span>Підказка на старті</span><button class="small" data-s="hint">Показати знову</button></div>
-      ${labels ? marksHtml(labels.marks) : ''}`;
+      ${labels ? `<h4>Позначки на карті</h4>${marksHtml(labels.marks)}` : ''}`;
     box.querySelector('[data-s="sound"]').addEventListener('change', (e) => audio?.setMuted(!e.target.checked));
     box.querySelectorAll('[data-q]').forEach((b) => b.addEventListener('click', () => { if (b.dataset.q !== QUALITY.name) setQuality(b.dataset.q); }));
-    if (labels) wireMarks(box);
+    if (labels) wireMarks(box, labels);
     box.querySelector('[data-s="hint"]').addEventListener('click', (e) => { try { localStorage.removeItem(HINT_KEY); } catch { /* private mode */ } e.target.textContent = 'Буде після перезапуску'; });
-  }
-
-  // marker settings: street names, place pins (all or by kind), their size
-  const SIZE_LABEL = { small: 'Малі', normal: 'Звичайні', large: 'Великі' };
-  function marksHtml(m) {
-    return `<h4>Позначки на карті</h4>
-      <label class="mm-row"><span>Назви вулиць</span><input type="checkbox" data-m="streets" ${m.streets ? 'checked' : ''}></label>
-      <label class="mm-row"><span>Позначки місць</span><input type="checkbox" data-m="pins" ${m.pins ? 'checked' : ''}></label>
-      <div class="mm-row"><span>Розмір</span><div class="seg">${Object.entries(SIZE_LABEL).map(([k, t]) => `<button data-size="${k}" class="${m.size === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>
-      <div class="kinds"${m.pins ? '' : ' hidden'}>${Object.entries(PLACE_NAMES).map(([k, t]) => `<button data-kind="${k}" class="${m.hidden.includes(k) ? '' : 'on'}" aria-pressed="${!m.hidden.includes(k)}"><span>${PLACE_STYLE[k][0]}</span>${t}</button>`).join('')}</div>`;
-  }
-  function wireMarks(box) {
-    box.querySelectorAll('[data-m]').forEach((c) => c.addEventListener('change', () => {
-      labels.setMarks({ [c.dataset.m]: c.checked });
-      box.querySelector('.kinds').hidden = !labels.marks.pins;
-    }));
-    box.querySelectorAll('[data-size]').forEach((b) => b.addEventListener('click', () => {
-      labels.setMarks({ size: b.dataset.size });
-      box.querySelectorAll('[data-size]').forEach((x) => x.classList.toggle('on', x === b));
-    }));
-    box.querySelectorAll('[data-kind]').forEach((b) => b.addEventListener('click', () => {
-      const k = b.dataset.kind, hidden = labels.marks.hidden;
-      const next = hidden.includes(k) ? hidden.filter((x) => x !== k) : [...hidden, k];
-      labels.setMarks({ hidden: next });
-      b.classList.toggle('on', !next.includes(k));
-      b.setAttribute('aria-pressed', String(!next.includes(k)));
-    }));
   }
 
   function close() {
