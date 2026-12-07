@@ -30,6 +30,8 @@ import { createFollow } from './ui/follow.js';
 import { createCompassRose } from './ui/compassRose.js';
 import { createFavorites } from './ui/favorites.js';
 import { createAlertMap } from './ui/alertMap.js';
+import { createAchievements } from './game/achievements.js';
+import { createAchievementPop } from './ui/achievementPop.js';
 import { createEnvPanel } from './ui/envPanel.js';
 import { createTargetTable } from './ui/targetTable.js';
 import { buildRoadGraph, ROAD_KINDS } from './city/roads.js';
@@ -133,6 +135,7 @@ async function start() {
   const hud = createHud(game, { onSelect: (k) => placement?.setKind(k), audio, getPlan: () => attack.plan() });
   createCompassRose({ root: hud.root, camera: view.camera, controls: view.controls });
   createAlertMap({ game, hud });
+  createAchievements({ game, onUnlock: createAchievementPop(hud.root) });
   createFavorites({ root: hud.root, camera: view.camera, controls: view.controls, exclusive: hud.exclusive });
   const follow = createFollow({ camera: view.camera, controls: view.controls, game, hud, setFreeTarget: view.setFreeTarget, onMove: (u) => placement.startMove(u) });
   placement = createPlacement({ camera: view.camera, dom: view.renderer.domElement, scene: view.scene, game, hud, onPick: follow.pick });

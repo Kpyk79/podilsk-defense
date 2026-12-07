@@ -55,11 +55,12 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
   });
 
   function killed(d) {
-    if (!arcade()) return set({ kills: state.kills + 1, money: state.money + d.spec.reward });
+    const ev = { type: 'kill', cls: d.spec.cls };
+    if (!arcade()) return set({ kills: state.kills + 1, money: state.money + d.spec.reward }, ev);
     streak = clock - lastKill <= A.comboWindow ? streak + 1 : 1;
     lastKill = clock;
     const combo = comboMult(streak, A);
-    set({ kills: state.kills + 1, money: state.money + comboMoney(d.spec.reward, combo, A), score: state.score + d.spec.reward * combo, combo });
+    set({ kills: state.kills + 1, money: state.money + comboMoney(d.spec.reward, combo, A), score: state.score + d.spec.reward * combo, combo }, ev);
   }
 
   /** Arcade fine for harm to the town (charged in the 'damage' update that follows); summed up at the all-clear. */

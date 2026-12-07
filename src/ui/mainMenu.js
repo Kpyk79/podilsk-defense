@@ -8,6 +8,7 @@ import { leaderboardOn, boardHtml } from './leaderboardUi.js';
 import { topScores } from '../net/leaderboard.js';
 import { ICON } from './icons.js';
 import { marksHtml, wireMarks } from './marksUi.js';
+import { ACHIEVEMENTS, loadUnlocked } from '../game/achievements.js';
 
 const fmt = (n) => Math.round(n).toLocaleString('uk-UA');
 const HINT_KEY = 'podilsk-hint-closed';
@@ -66,6 +67,10 @@ export function createMainMenu({ game, hud, audio, camera, controls, labels }) {
         const rows = await topScores(20).catch(() => null);
         box.innerHTML = `<h3>Таблиця лідерів</h3>${rows ? boardHtml(rows) : '<p class="muted">Таблиця зараз недоступна.</p>'}`;
       } },
+    { id: 'ach', label: 'Досягнення', info: true, card: () => {
+      const got = loadUnlocked();
+      return `<h3>Досягнення <small class="muted">${got.size} з ${ACHIEVEMENTS.length}</small></h3><ul class="achs">${ACHIEVEMENTS.map((a) => `<li class="${got.has(a.id) ? 'got' : ''}"><span>${a.icon}</span><b>${a.name}</b><small>${a.desc}</small></li>`).join('')}</ul>`;
+    } },
     { id: 'settings', label: 'Налаштування', info: true, card: (box) => settings(box) },
     { id: 'how', label: 'Як грати', info: true, card: () => `<h3>Як грати</h3>${HOW}` },
   ].filter(Boolean);
