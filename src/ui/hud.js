@@ -22,10 +22,10 @@ export function createHud(game, { onSelect, audio, getPlan = () => undefined }) 
     <div class="stat money"><b data-k="money"></b><span>Бюджет</span></div>
     <div class="stat"><b data-k="wave"></b><span>Хвиля</span></div>
     <div class="stat health"><b><span data-k="safe"></span><small data-k="hit"></small></b><span>Місто ціле</span><div class="track"><div class="fill"></div></div></div>
-    <div class="stat"><b data-k="enemies"></b><span>У повітрі</span></div>
+    <div class="stat enemies"><b data-k="enemies"></b><span>У повітрі</span></div>
     <div class="stat kills"><b data-k="kills"></b><span>Збито</span></div>
     <div class="stat score" hidden><b><span data-k="score"></span><small data-k="combo"></small></b><span>Очки</span></div>
-    <div class="stat hurt"><b data-k="hurt"></b><span>Загиблі / поранені</span></div>`);
+    <div class="stat hurt"><b data-k="hurt"></b><span><i class="long">Загиблі / поранені</i><i class="short" title="Загиблі / поранені">Заг. / пор.</i></span></div>`);
   root.appendChild(stats);
   const val = (k) => stats.querySelector(`[data-k="${k}"]`);
   const fill = stats.querySelector('.fill');

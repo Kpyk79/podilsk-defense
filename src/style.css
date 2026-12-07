@@ -36,6 +36,9 @@ button:focus-visible, input:focus-visible + i, summary:focus-visible { outline: 
 .stat { display: flex; flex-direction: column; line-height: 1.1; }
 .stat b { font-size: 18px; font-variant-numeric: tabular-nums; }
 .stat span { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.stat.hurt i { font-style: normal; }
+.stat.hurt .short { display: none; }
+@media (max-width: 900px) { .stat.hurt .long { display: none; } .stat.hurt .short { display: inline; } } /* the full label would not fit under the number */
 .money b { color: var(--accent); }
 .health { width: auto; min-width: 120px; }
 .health .track { height: 6px; background: #3a3633; border-radius: 3px; overflow: hidden; margin-top: 4px; }
@@ -229,7 +232,6 @@ input[type='range']:active::-webkit-slider-thumb { transform: scale(1.15); }
   .row.head { margin-bottom: 4px; }
   .targets-tbl { left: 8px; right: auto; width: min(300px, calc(100% - 16px)); bottom: calc(120px + var(--safe-b)); } /* 8px above the shop button */
   .feed { top: calc(74px + var(--safe-t)); width: calc(100% - 24px); }
-  .stat.hurt span { display: none; }
   .telemetry { left: 8px; right: 8px; width: auto; top: calc(70px + var(--safe-t)); max-height: min(48vh, calc(100% - 262px - var(--safe-t) - var(--safe-b))); }
   /* side panels become a bottom sheet over the build bar, within thumb reach */
   .attack, .envp, .mapedit, .shop, .favs { left: 6px; right: 6px; width: auto; top: auto; bottom: calc(68px + var(--safe-b)); max-height: calc(100% - 150px - var(--safe-t) - var(--safe-b)); border-radius: 22px; padding-top: 18px; }
@@ -242,7 +244,7 @@ input[type='range']:active::-webkit-slider-thumb { transform: scale(1.15); }
   .actions .btn.primary { flex: 1.6 1 0; min-width: 0; }
 }
 @keyframes sheetIn { from { opacity: 0.4; transform: translateY(40px); } }
-@media (max-width: 420px) { .stat.kills { display: none; } .actions { gap: 3px; } .actions .btn .t { font-size: 9.5px; } }
+@media (max-width: 420px) { .stat.kills, .hud.arcade .stat.enemies { display: none; } /* the arcade alert map shows what is in the air */ .stats { gap: 7px; padding: 6px 8px; } .stat b { font-size: 13.5px; } .stat span { font-size: 9px; letter-spacing: 0.02em; } .health { min-width: 62px; } .actions { gap: 3px; } .actions .btn .t { font-size: 9.5px; } }
 .small.danger { border-color: #8a3a32; color: #ffb4a8; }
 .small.danger.on { background: #8a3a32; color: #fff; }
 .mapedit .kinds button em { font-style: normal; opacity: 0.7; margin-left: 2px; }
