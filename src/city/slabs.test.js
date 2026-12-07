@@ -17,4 +17,9 @@ describe('panel blocks', () => {
     expect(out[4][0]).toBe(4);
     expect(out[5][0]).toBe(7);
   });
+  it('raises a cluster of low slabs on its own, but not on farm land', () => {
+    const rows = [0, 40, 80, 120].map((z) => [4, 'yes', rect(0, z, 60, 12)]);
+    expect(raiseSlabs(rows).every(([h]) => h === FIVE_STOREYS)).toBe(true);
+    expect(raiseSlabs(rows, [rect(-10, -10, 100, 200)]).every(([h]) => h === 4)).toBe(true);
+  });
 });

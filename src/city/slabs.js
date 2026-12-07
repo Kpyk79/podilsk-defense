@@ -1,6 +1,7 @@
 // Soviet five-storey blocks ("khrushchevkas") often have no height or floor count in OSM, so the converter makes
-// them one-storey. A long narrow residential slab standing among known apartment blocks is taken for one.
-import { polygonArea, centroid } from '../lib/geo.js';
+// them one-storey. A long narrow residential slab among other blocks (known apartment buildings or more such
+// slabs) is taken for one, unless it stands on farm or industrial land, where long sheds look the same.
+import { polygonArea, centroid, pointInPolygon } from '../lib/geo.js';
 import { orientedBox } from './stadiums.js';
 
 const TYPES = new Set(['yes', 'residential', 'apartments']); // not 'house': Microsoft footprints with guessed heights
@@ -14,15 +15,19 @@ export function isSlab(flat) {
   return len >= 35 && wid >= 9 && wid <= 16 && polygonArea(flat) / (len * wid) > 0.8;
 }
 
-/** data.buildings rows [h, type, flat] with low slabs among apartment blocks raised to five storeys. */
-export function raiseSlabs(rows) {
-  const apts = rows.filter(([h, t]) => t === 'apartments' || (h >= 12 && t !== 'industrial')).map(([, , f]) => centroid(f));
-  return rows.map((row) => {
-    const [h, type, flat] = row;
-    if (h >= 9 || !TYPES.has(type) || !isSlab(flat)) return row;
-    const [x, z] = centroid(flat);
+const lowSlab = ([h, type, flat]) => h < 9 && TYPES.has(type) && isSlab(flat);
+
+/** data.buildings rows [h, type, flat] with low slabs among blocks raised to five storeys.
+ * zones: farm / industrial land polygons (flat) where slabs are left as they are. */
+export function raiseSlabs(rows, zones = []) {
+  const slab = rows.map(lowSlab);
+  const blocks = rows.flatMap((row, i) => (slab[i] || row[1] === 'apartments' || (row[0] >= 12 && row[1] !== 'industrial') ? [[i, ...centroid(row[2])]] : []));
+  return rows.map((row, i) => {
+    if (!slab[i]) return row;
+    const [x, z] = centroid(row[2]);
+    if (zones.some((f) => pointInPolygon(x, z, f))) return row;
     let n = 0;
-    for (const [ax, az] of apts) if (Math.hypot(ax - x, az - z) < NEAR && ++n >= MIN_NEIGHBOURS) return [FIVE_STOREYS, type, flat];
+    for (const [j, bx, bz] of blocks) if (j !== i && Math.hypot(bx - x, bz - z) < NEAR && ++n >= MIN_NEIGHBOURS) return [FIVE_STOREYS, row[1], row[2]];
     return row;
   });
 }

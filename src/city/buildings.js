@@ -143,7 +143,8 @@ export function buildBuildings(data, scene, { modelled = () => false } = {}) {
   const buildings = [];
 
   const markets = (data.greens ?? []).filter(([kind]) => kind === 'market').map(([, flat]) => flat);
-  for (const [rawH, type, flat] of raiseSlabs(data.buildings)) {
+  const zones = (data.greens ?? []).filter(([kind]) => kind === 'farm' || kind === 'industrial').map(([, flat]) => flat);
+  for (const [rawH, type, flat] of raiseSlabs(data.buildings, zones)) {
     const area = polygonArea(flat);
     if (area < 6) continue;
     const [cx, cz] = centroid(flat);
