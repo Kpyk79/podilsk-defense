@@ -4,6 +4,7 @@ import { compass } from './attackPanel.js';
 import { ICON } from './icons.js';
 import { createShop } from './shop.js';
 import { BEST_KEY } from './saveGame.js';
+import { leaderboardOn, submitForm } from './leaderboardUi.js';
 
 const el = (tag, cls, html = '') => {
   const e = document.createElement(tag);
@@ -133,6 +134,7 @@ export function createHud(game, { onSelect, audio, getPlan = () => undefined }) 
         <p>Хвиль відбито: ${Math.max(0, s.wave - 1)} · Збито: ${s.kills} · Зруйновано будинків: ${s.buildingsLost}<br>Загинуло: ${s.killed} · Поранено: ${s.injured}</p>
         <button class="btn panel primary">Спробувати ще</button></div>`);
       m.querySelector('button').addEventListener('click', () => location.reload());
+      if (s.mode === 'arcade' && s.score > 0 && leaderboardOn()) submitForm(m.querySelector('.final'), { score: s.score, wave: s.wave, kills: s.kills });
       document.body.appendChild(m);
     }
   });

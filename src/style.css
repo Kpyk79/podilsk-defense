@@ -376,3 +376,19 @@ input[type='range']:active::-webkit-slider-thumb { transform: scale(1.15); }
 .hud.arcade .attackbtn { display: none; }
 .final b { color: #ffc94a; font-size: 18px; }
 .unit-actions .up:not(:disabled) { color: #ffc94a; }
+
+/* leaderboard (leaderboardUi.js) */
+.modal.top { z-index: 60; }
+.board { list-style: none; counter-reset: place; margin: 8px 0 12px; padding: 0; max-height: 50vh; overflow-y: auto; text-align: left; }
+.board li { counter-increment: place; display: flex; align-items: baseline; gap: 8px; padding: 7px 10px; border-radius: 10px; font-size: 14px; }
+.board li:nth-child(odd) { background: var(--raise); }
+.board li::before { content: counter(place); width: 22px; color: var(--muted); font-weight: 800; }
+.board li:nth-child(-n+3)::before { color: #ffc94a; }
+.board li.me { box-shadow: inset 0 0 0 1px #ffc94a; }
+.board .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board .wv { color: var(--muted); font-size: 12px; }
+.board b { color: #ffc94a; }
+.sendscore form { display: flex; gap: 6px; margin: 8px 0; }
+.sendscore input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.15); background: var(--raise); color: inherit; }
+.sendscore .btn { min-height: 40px; padding: 0 12px; white-space: nowrap; font-size: 14px; }
+.muted { color: var(--muted); font-size: 13px; }
