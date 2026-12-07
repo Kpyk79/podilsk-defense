@@ -46,7 +46,10 @@ describe('completeTracks', () => {
 describe('stadium fence', () => {
   it('fences the chosen stadium all round, and no other', () => {
     const stadium = ['stadium', [0, 0, 120, 0, 120, 80, 0, 80]];
-    expect(fenceEdges([stadium], [60, 40])).toEqual([[0, 0, 120, 0], [120, 0, 120, 80], [120, 80, 0, 80], [0, 80, 0, 0]]);
-    expect(fenceEdges([stadium], [500, 500])).toEqual([]);
+    expect(fenceEdges([stadium], [], [60, 40])).toEqual([[0, 0, 120, 0], [120, 0, 120, 80], [120, 80, 0, 80], [0, 80, 0, 0]]);
+    expect(fenceEdges([stadium], [], [500, 500])).toEqual([]);
+    // a street 1 m outside the east side: the fence steps back behind its sidewalk
+    const east = fenceEdges([stadium], [['primary', 12, [127, -50, 127, 150]]], [60, 40]);
+    expect(east[1][0]).toBeCloseTo(127 - 6 - 3);
   });
 });

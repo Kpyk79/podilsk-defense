@@ -155,7 +155,7 @@ export function buildStadiums(data, scene) {
 
   // a tall white fence all round the central stadium
   // concrete panels between square posts every ~3 m, with a cap along the top
-  const walls = fenceEdges(data.greens).flatMap(([ax, az, bx, bz]) => {
+  const walls = fenceEdges(data.greens, data.roads).flatMap(([ax, az, bx, bz]) => {
     const L = Math.hypot(bx - ax, bz - az), yaw = -Math.atan2(bz - az, bx - ax), y = Math.min(heightAt(ax, az), heightAt(bx, bz)) - 0.3;
     const at = (g, u) => g.translate(u, 0, 0).rotateY(yaw).translate((ax + bx) / 2, y, (az + bz) / 2);
     const parts = [at(new THREE.BoxGeometry(L, FENCE_H, 0.16).translate(0, FENCE_H / 2, 0), 0), at(new THREE.BoxGeometry(L, 0.12, 0.3).translate(0, FENCE_H + 0.06, 0), 0)];
@@ -176,10 +176,30 @@ export function buildStadiums(data, scene) {
 const FENCE_H = 2.8;
 const CENTRAL_STADIUM = [-68, -471]; // the town stadium on Соборна вулиця: the only one with the tall white fence
 
-/** Sides [ax, az, bx, bz] of the stadium around `at`: the fence runs all round it. */
-export function fenceEdges(greens, at = CENTRAL_STADIUM) {
+const STREETS = new Set(['trunk', 'primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'living_street']);
+const CLEAR = 3; // from the carriageway edge: the 2.2 m sidewalk (terrain.js SIDEWALK_WIDTH) and a little more
+
+/** Moves a point out of the carriageway and sidewalk of every street it is too close to. */
+export function clearOfRoads(x, z, roads) {
+  for (const [kind, w, r] of roads) {
+    if (!STREETS.has(kind)) continue;
+    for (let q = 0; q + 3 < r.length; q += 2) {
+      const ax = r[q], az = r[q + 1], dx = r[q + 2] - ax, dz = r[q + 3] - az;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+      const px = ax + t * dx, pz = az + t * dz, d = Math.hypot(x - px, z - pz), need = w / 2 + CLEAR;
+      if (d >= need || d < 1e-6) continue;
+      x = px + ((x - px) / d) * need;
+      z = pz + ((z - pz) / d) * need;
+    }
+  }
+  return [x, z];
+}
+
+/** Sides [ax, az, bx, bz] of the stadium around `at`: the fence runs all round it, kept off the streets' sidewalks. */
+export function fenceEdges(greens, roads = [], at = CENTRAL_STADIUM) {
   const st = greens.find(([kind, f]) => kind === 'stadium' && pointInPolygon(at[0], at[1], f));
   if (!st) return [];
-  const f = st[1];
+  const f = [];
+  for (let i = 0; i < st[1].length; i += 2) f.push(...clearOfRoads(st[1][i], st[1][i + 1], roads));
   return Array.from({ length: f.length / 2 }, (_, k) => { const i = k * 2, j = (i + 2) % f.length; return [f[i], f[i + 1], f[j], f[j + 1]]; });
 }
