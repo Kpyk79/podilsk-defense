@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pointInPolygon } from '../lib/geo.js';
 import { heightAt } from '../world/height.js';
+import { DETAIL_NEAR } from '../render/streaming.js';
 
 const MAIN = new Set(['primary', 'secondary']);
 const EVERY = 380, MAX = 40;
@@ -77,6 +78,7 @@ export function buildBillboards(scene, roads, city) {
     frames.push(place(new THREE.BoxGeometry(6.4, 3.4, 0.2).translate(0, 5.2, -0.15)));
     const ad = new THREE.Mesh(new THREE.PlaneGeometry(6, 3).translate(0, 5.2, 0).rotateY(yaw).translate(x, y, z), mats[k % mats.length]);
     ad.castShadow = true;
+    ad.userData.near = DETAIL_NEAR; // render/streaming.js shows it only up close
     scene.add(ad);
   });
   if (frames.length) {

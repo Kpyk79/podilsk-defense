@@ -31,6 +31,7 @@ import { createCompassRose } from './ui/compassRose.js';
 import { createFavorites } from './ui/favorites.js';
 import { createAlertMap } from './ui/alertMap.js';
 import { createAchievements } from './game/achievements.js';
+import { mergeByMaterial } from './render/mergeStatic.js';
 import { createAchievementPop } from './ui/achievementPop.js';
 import { createEnvPanel } from './ui/envPanel.js';
 import { createTargetTable } from './ui/targetTable.js';
@@ -97,12 +98,12 @@ async function start() {
   buildTrees(data, city, view.scene, { avoid: yards.avoid });
   buildParks(data, view.scene);
   buildStationSquare(view.scene, city);
-  buildShevchenko(view.scene);
+  mergeByMaterial(buildShevchenko(view.scene)); // one draw call per material, not per part
   buildPlatforms(view.scene);
   buildBillboards(view.scene, data.roads, city);
-  buildFireStation(view.scene, city.buildings.find((b) => isFireStation([0, '', b.flat])));
+  mergeByMaterial(buildFireStation(view.scene, city.buildings.find((b) => isFireStation([0, '', b.flat]))));
   buildPlaceSigns(view.scene, data.places ?? [], city, data.roads); // after the landmark models: they get no signs
-  buildCathedral(view.scene, city.buildings.find((b) => isCathedral([0, 'cathedral', b.flat])));
+  mergeByMaterial(buildCathedral(view.scene, city.buildings.find((b) => isCathedral([0, 'cathedral', b.flat]))));
   buildStadiums(data, view.scene);
   buildBeaches(view.scene, data.water);
 

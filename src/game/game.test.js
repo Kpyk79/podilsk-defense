@@ -1,0 +1,77 @@
+import { describe, it, expect, vi } from 'vitest';
+import { CONFIG } from '../config.js';
+
+// the real drones and AD build 3D models; these fakes keep only what the rules read
+vi.mock('./drones.js', () => ({
+  createDrones: () => ({ list: [], spawn() {}, update() {}, blast() {}, surfaceAt: () => 0 }),
+}));
+vi.mock('./defenses.js', () => ({
+  createDefenses: () => {
+    const units = [];
+    return {
+      units, fpvs: [], update() {}, blast() {}, jammedAt: () => 0,
+      place(type, x, z, heading = 0) { const u = { type, x, z, alive: true, kills: 0, level: 1, root: { rotation: { y: heading } }, spec: CONFIG.defenses[type] }; units.push(u); return u; },
+      remove(u) { units.splice(units.indexOf(u), 1); },
+    };
+  },
+}));
+const { createGame } = await import('./game.js');
+
+const house = (id) => ({ id, pop: 10, hp: 100, maxHp: 100, damage: 0, base: 0, flat: [0, 0, 1, 0, 1, 1] });
+const newGame = () => createGame({ scene: null, city: { buildings: [house(0), house(1)], redraw() {}, near: () => [] }, effects: {}, conditions: {} });
+const TYPE = Object.keys(CONFIG.defenses)[0];
+/** Runs the game until the current wave's all-clear (the fake drones never arrive, so the wave just plays out). */
+const playWave = (g) => { expect(g.startWave()).toBe(null); for (let i = 0; i < 5000 && g.state.waveActive; i++) g.update(0.1); };
+
+describe('save and load', () => {
+  it('a saved game comes back with the same wave, money and weapons', () => {
+    const a = newGame();
+    expect(a.place(TYPE, 100, 200)).toBe(null);
+    playWave(a);
+    a.units[0].kills = 7;
+    const snap = JSON.parse(JSON.stringify(a.snapshot())); // through text, as in localStorage
+    const b = newGame();
+    expect(b.restore(snap)).toBe(true);
+    expect(b.state).toMatchObject({ wave: 1, money: a.state.money, kills: a.state.kills });
+    expect(b.units.map((u) => [u.type, u.x, u.z, u.kills])).toEqual([[TYPE, 100, 200, 7]]);
+  });
+
+  it('a broken or tampered save is refused or clamped, never trusted', () => {
+    const g = newGame();
+    expect(g.restore(null)).toBe(false);
+    expect(g.restore({ v: 2, state: {} })).toBe(false);
+    const ok = g.restore({ v: 1, state: { money: 'lots', wave: 1e15, popLost: -5, attackMode: 'evil' }, units: [{ type: 'nuke', x: 0, z: 0 }, { type: TYPE, x: 1e9, z: 0 }] });
+    expect(ok).toBe(true);
+    expect(g.state.money).toBe(CONFIG.startMoney); // not a number: ignored
+    expect(g.state.wave).toBe(1e9); // clamped
+    expect(g.state.popLost).toBe(0);
+    expect(g.state.attackMode).toBe('auto');
+    expect(g.units).toHaveLength(0);
+  });
+
+  it('an arcade run is never saved', () => {
+    const g = newGame();
+    g.startArcade();
+    expect(g.snapshot()).toBe(null);
+  });
+});
+
+describe('wave all-clear pay', () => {
+  it('defence: the base reward for a town left whole', () => {
+    const g = newGame();
+    playWave(g);
+    expect(g.state.money).toBe(CONFIG.startMoney + CONFIG.waveReward + 100 * CONFIG.rewardPerSafePercent);
+  });
+
+  it('arcade: reward, interest on savings and the clean-wave bonus, then a break before the next wave', () => {
+    const A = CONFIG.arcade, g = newGame(), events = [];
+    g.startArcade();
+    g.onChange((s, e) => { if (e?.type === 'waveEnd') events.push(e); });
+    playWave(g);
+    const interest = Math.min(A.interestCap, Math.floor(A.startMoney * A.interest));
+    const base = CONFIG.waveReward + 100 * CONFIG.rewardPerSafePercent;
+    expect(events[0]).toMatchObject({ reward: base + interest + A.cleanBonus, interest, clean: A.cleanBonus, fines: 0 });
+    expect(g.state.money).toBe(A.startMoney + base + interest + A.cleanBonus);
+    expect(g.state.nextIn).toBe(A.breakSec);
+  });
+});

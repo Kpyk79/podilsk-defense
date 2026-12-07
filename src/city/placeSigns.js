@@ -4,6 +4,7 @@
 // facing the street; pharmacies also hang a green cross out from the wall, cafés set out a summer terrace.
 // Signs glow at night (environment.js lights every material with an emissiveMap) and go with the building.
 import * as THREE from 'three';
+import { DETAIL_NEAR } from '../render/streaming.js';
 import { pointInPolygon, mulberry32 } from '../lib/geo.js';
 import { buildTerraces } from './terraces.js';
 
@@ -143,9 +144,10 @@ function addSign(scene, b, wall, kind, name) {
     blade.rotation.y = Math.PI / 2;
     group.add(blade);
   }
+  group.userData.near = DETAIL_NEAR; // render/streaming.js shows it only up close
   scene.add(group);
   const prev = b.onRedraw;
-  b.onRedraw = (char, squash) => { prev?.(char, squash); group.visible = squash > 0.9; };
+  b.onRedraw = (char, squash) => { prev?.(char, squash); group.userData.gone = squash <= 0.9; group.visible = !group.userData.gone; };
   return { mx, mz, nx: wall.nx, nz: wall.nz, len: wall.len, d: wall.d, base: b.base };
 }
 
