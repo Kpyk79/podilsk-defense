@@ -9,6 +9,7 @@ import { buildYards } from './city/yardModels.js';
 import { buildParks } from './city/parks.js';
 import { withStationSquare, buildStationSquare } from './city/stationSquare.js';
 import { isCathedral, buildCathedral } from './city/cathedral.js';
+import { isChurch, buildChurch } from './city/church.js';
 import { shevchenkoGreens, buildShevchenko } from './city/shevchenko.js';
 import { buildPlatforms } from './city/platforms.js';
 import { buildBillboards } from './city/billboards.js';
@@ -92,7 +93,7 @@ async function start() {
   await step(25, 'Будуємо вулиці…');
   const terrain = buildTerrain(data, view.scene);
   await step(45, 'Зводимо будинки…');
-  const city = buildBuildings(data, view.scene, { modelled: (b) => isCathedral(b) || isFireStation(b) });
+  const city = buildBuildings(data, view.scene, { modelled: (b) => isCathedral(b) || isFireStation(b) || isChurch(b) });
   await step(70, 'Садимо дерева…');
   const yards = buildYards(view.scene, data, city); // before the trees, which keep out of beds and lots
   buildTrees(data, city, view.scene, { avoid: yards.avoid });
@@ -104,6 +105,7 @@ async function start() {
   mergeByMaterial(buildFireStation(view.scene, city.buildings.find((b) => isFireStation([0, '', b.flat]))));
   buildPlaceSigns(view.scene, data.places ?? [], city, data.roads); // after the landmark models: they get no signs
   mergeByMaterial(buildCathedral(view.scene, city.buildings.find((b) => isCathedral([0, 'cathedral', b.flat]))));
+  buildChurch(view.scene, city);
   buildStadiums(data, view.scene);
   buildBeaches(view.scene, data.water);
 

@@ -33,7 +33,7 @@ function brickTexture() {
 }
 
 /** Onion dome of radius r and height h with a cross, base at y = 0. */
-function onion(r, h) {
+export function onion(r, h) {
   const prof = [[r * 0.8, 0], [r * 0.97, h * 0.16], [r, h * 0.3], [r * 0.86, h * 0.5], [r * 0.52, h * 0.7], [r * 0.18, h * 0.86], [0.06, h]]
     .map(([x, y]) => new THREE.Vector2(x, y));
   return mergeGeometries([
