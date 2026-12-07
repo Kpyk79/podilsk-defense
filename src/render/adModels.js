@@ -172,6 +172,28 @@ export function quadModel() {
   return g;
 }
 
+/** Jet interceptor: a slim dart with a pointed nose, swept wings, a cruciform tail and a glowing nozzle; faces -z. */
+export function jetDroneModel() {
+  const g = new THREE.Group();
+  const grey = mat('#9aa3a8', { roughness: 0.5, metalness: 0.4 });
+  g.add(cyl(0.11, 1.1, grey, 'z', 10));
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.35, 10).rotateX(-Math.PI / 2), mat('#c43a2a'));
+  nose.position.z = -0.72;
+  g.add(nose);
+  for (const s of [-1, 1]) { // swept main wings
+    const w = box(0.5, 0.025, 0.22, grey, s * 0.3, 0, 0.05);
+    w.rotation.y = s * 0.45;
+    g.add(w);
+  }
+  g.add(box(0.36, 0.02, 0.14, grey, 0, 0, 0.45)); // tailplane
+  g.add(box(0.02, 0.2, 0.16, grey, 0, 0.1, 0.45)); // fin
+  const glow = new THREE.Mesh(new THREE.CircleGeometry(0.08, 10), new THREE.MeshBasicMaterial({ color: '#ffb35a' }));
+  glow.position.z = 0.56;
+  g.add(glow);
+  g.scale.setScalar(1.8);
+  return g;
+}
+
 export function ewStationModel(color) {
   const root = new THREE.Group();
   root.add(box(2.4, 1.2, 7, OLIVE, 0, 1.3, 0));

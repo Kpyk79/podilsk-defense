@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { interceptTime, segmentPointDist2 } from '../lib/geo.js';
 import { interceptorModel, screenMarker, rangeRing } from '../render/models.js';
-import { AD_MODELS, quadModel, SEARCH_BEAM } from '../render/adModels.js';
+import { AD_MODELS, quadModel, jetDroneModel, SEARCH_BEAM } from '../render/adModels.js';
 import { steer } from './drones.js';
 import { heightAt } from '../world/height.js';
 
@@ -284,11 +284,11 @@ export function createDefenses({ scene, drones, effects, audio, conditions = (s)
     if (fpvs.some((f) => f.target === target)) return; // one interceptor per target at a time
     u.stock--;
     u.cooldown = s.launchInterval;
-    const obj = quadModel();
+    const obj = s.drone.jet ? jetDroneModel() : quadModel();
     obj.add(screenMarker('#7dff8a', 0.014));
     obj.position.copy(base);
     scene.add(obj);
-    fpvs.push({ obj, p: base.clone(), dir: new THREE.Vector3(0, 1, 0), speed: 8, target, age: 0, unit: u, spec: s.drone, sound: audio.engine('interceptor', base) });
+    fpvs.push({ obj, p: base.clone(), dir: new THREE.Vector3(0, 1, 0), speed: 8, target, age: 0, unit: u, spec: s.drone, sound: audio.engine(s.drone.jet ? 'missile' : 'interceptor', base) });
   }
 
   const prev = [0, 0, 0], cur = [0, 0, 0];
@@ -422,7 +422,7 @@ export function createDefenses({ scene, drones, effects, audio, conditions = (s)
       f.p.addScaledVector(f.dir, f.speed * dt);
       f.obj.position.copy(f.p);
       f.obj.lookAt(tmpA.copy(f.p).sub(f.dir));
-      f.obj.rotateX(-0.5); // nose-down pitch of a racing quad
+      if (!f.spec.jet) f.obj.rotateX(-0.5); // nose-down pitch of a racing quad
       f.sound.update(f.p);
       if (f.target && f.p.distanceTo(f.target.pos) < s.radius + f.target.spec.radius) {
         if (Math.random() < s.killChance && drones.damage(f.target, 999)) f.unit.kills++;

@@ -103,7 +103,7 @@ export const CONFIG = {
       desc: 'Реактивні дрони-перехоплювачі для швидких цілей: наздоганяють Герань-4 і Герань-5, на які звичайні перехоплювачі не встигають. Дорогі й одноразові, тому по Шахедах не працюють.',
       ttx: ['Тип: дрон-перехоплювач з реактивним двигуном', 'Швидкість до 720 км/год', 'Стеля до 6 км', 'Радіус ~10 км (у грі 3,5 км)', 'Одноразові: назад не повертаються', 'Розрахунок веде 2 дрони одночасно', 'Ліміт вітру 14 м/с'],
       cost: 7500, range: 3500, maxAlt: 6000, stock: 4, pilots: 2, rebuild: 30, launchInterval: 3, reaction: 4,
-      drone: { speed: 200, accel: 80, turnRate: 2.6, killChance: 0.75, battery: 90, radius: 5 },
+      drone: { speed: 200, accel: 80, turnRate: 2.6, killChance: 0.75, battery: 90, radius: 5, jet: true },
     },
     manpads: {
       kind: 'missile', name: 'ПЗРК', short: 'ПЗРК', model: 'manpadsTeam', group: 'ППО', sensor: 'ir',
