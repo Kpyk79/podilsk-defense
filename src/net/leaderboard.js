@@ -2,13 +2,13 @@
 // The URL and the publishable key are public by design: the table is read-only and writes go through a
 // function that checks the numbers.
 export const BACKEND = {
-  url: '', // https://<project>.supabase.co — empty: the leaderboard is hidden
-  key: '', // publishable key (sb_publishable_…)
+  url: 'https://ormzckbfawfokkbmnpnn.supabase.co', // empty: the leaderboard is hidden
+  key: 'sb_publishable_1uw8FwkPwYpC2bVFkHDtUQ_Q7gvAuEh', // publishable (public) key
 };
 export const NAME_KEY = 'podilsk-nick';
 
 export const enabled = (b = BACKEND) => !!(b.url && b.key);
-const headers = (b) => ({ apikey: b.key, Authorization: `Bearer ${b.key}`, 'Content-Type': 'application/json' });
+const headers = (b) => ({ apikey: b.key, 'Content-Type': 'application/json' }); // a publishable key goes in apikey only
 
 /** Name as the server will accept it: trimmed, no control characters, 1..20 characters, or null. */
 export function cleanName(s) {
