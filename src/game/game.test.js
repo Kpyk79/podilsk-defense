@@ -74,7 +74,7 @@ describe('wave all-clear pay', () => {
     g.state.popLost = 5 + 1e6;
     playWave(g);
     expect(a.damage).toBe(0.5); // the all-clear spends nothing by itself
-    const money = g.state.money, price = Math.ceil(10 * 0.5 * CONFIG.repairPerPerson);
+    const money = g.state.money, price = Math.ceil(0.5 * (CONFIG.repairPerBuilding + 10 * CONFIG.repairPerPerson));
     expect(g.repairPlan()).toMatchObject({ spent: price, all: 2 });
     expect(g.rebuild()).toBe(null);
     expect(a).toMatchObject({ damage: 0, hp: 100, destroyed: false });

@@ -239,7 +239,7 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
 
   /** Damaged homes the budget can rebuild now, cheapest first: { list, spent, popBack, all } (all: every damaged one). */
   function repairPlan(money = state.money) {
-    const cost = (b) => Math.ceil(b.pop * b.damage * CONFIG.repairPerPerson);
+    const cost = (b) => Math.ceil(b.damage * (CONFIG.repairPerBuilding + b.pop * CONFIG.repairPerPerson));
     const all = city.buildings.filter((o) => o.damage > 0 && !collapsing.includes(o)).sort((p, q) => cost(p) - cost(q));
     const list = [];
     let spent = 0, popBack = 0;
