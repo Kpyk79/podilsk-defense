@@ -24,6 +24,7 @@ import { createPlacement } from './ui/placement.js';
 import { createAudio } from './audio/sound.js';
 import { createAttackPanel } from './ui/attackPanel.js';
 import { createSaveGame } from './ui/saveGame.js';
+import { createMainMenu } from './ui/mainMenu.js';
 import { liteMaterials } from './render/liteMaterials.js';
 import { createFollow } from './ui/follow.js';
 import { createCompassRose } from './ui/compassRose.js';
@@ -137,6 +138,7 @@ async function start() {
   createEnvPanel({ environment, hud, labels, audio });
   createTargetTable({ game, hud, follow });
   createSaveGame({ game, hud });
+  createMainMenu({ game, hud, audio, camera: view.camera, controls: view.controls });
   const pois = createPois({ scene: view.scene });
   createMapEditor({ pois, hud, placement });
   pois.onChange((list) => {
