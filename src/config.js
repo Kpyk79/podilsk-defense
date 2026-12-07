@@ -5,7 +5,7 @@ export const CONFIG = {
   waveReward: 3000,
   rewardPerSafePercent: 40,
   losePopulationPercent: 50,
-  repairPerPerson: 40, // ₴ per resident of a fully ruined home; damaged homes are rebuilt from the budget at the all-clear
+  repairPerPerson: 15, // ₴ per resident of a fully ruined home; damaged homes are rebuilt from the budget at the all-clear
   mapHalfSize: 3800,
   placeHalfSize: 4300, // units can go anywhere on the mapped ground
   minDefenseSpacing: 20,
