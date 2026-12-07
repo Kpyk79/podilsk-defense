@@ -32,7 +32,7 @@ export function createRenderer(container) {
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
   controls.minDistance = 60;
-  controls.maxDistance = 4500;
+  controls.maxDistance = QUALITY.maxZoom; // weak devices zoom out less: from afar the whole town is drawn
   controls.maxPolarAngle = 1.32;
   controls.zoomToCursor = true;
   controls.target.set(0, 0, 0);

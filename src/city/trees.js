@@ -14,7 +14,7 @@ const TOWN = new Set(['park', 'cemetery', 'treerow', 'firs']); // in-town greens
 function branchesGeometry() {
   const rnd = mulberry32(21), up = new THREE.Vector3(0, 1, 0), parts = [];
   const limb = (from, dir, len, r) => {
-    parts.push(new THREE.CylinderGeometry(r * 0.35, r, len, 4).translate(0, len / 2, 0)
+    parts.push(new THREE.CylinderGeometry(r * 0.35, r, len, 4, 1, true).translate(0, len / 2, 0)
       .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, dir.clone().normalize())).translate(from.x, from.y, from.z));
     return from.clone().addScaledVector(dir.clone().normalize(), len);
   };
@@ -26,7 +26,7 @@ function branchesGeometry() {
     const len = 2.2 + rnd() * 1.2;
     const mid = start.clone().addScaledVector(dir, len * 0.55);
     limb(start, dir, len, 0.1);
-    for (const s of [-1, 1]) limb(mid, dir.clone().add(new THREE.Vector3(-dir.z * s, 0.7, dir.x * s)), 1 + rnd() * 0.8, 0.05);
+    if (!QUALITY.lite) for (const s of [-1, 1]) limb(mid, dir.clone().add(new THREE.Vector3(-dir.z * s, 0.7, dir.x * s)), 1 + rnd() * 0.8, 0.05);
   }
   return mergeGeometries(parts.map((g) => g.toNonIndexed()));
 }

@@ -7,6 +7,7 @@ import { heightAt } from '../world/height.js';
 import { tileKey } from '../render/streaming.js';
 import { carVariants, paintedMaterial } from '../render/streetModels.js';
 import { mulberry32 } from '../lib/geo.js';
+import { QUALITY } from '../quality.js';
 import { roadDepth } from './roadClear.js';
 import { ROAD_KINDS } from './roads.js';
 import { layoutYards, corners, inRect } from './yards.js';
@@ -225,7 +226,7 @@ export function buildYards(scene, data, city) {
   for (const { rect, stalls, drive } of lots) {
     const vx = -rect.uz, vz = rect.ux;
     for (let i = 0; i < stalls; i++) {
-      if (rnd() > 0.6) continue;
+      if (rnd() > 0.6 * QUALITY.parked) continue;
       const s = -rect.b + STALL * (i + 0.5), f = rnd() * 0.4 - 0.2;
       cars[Math.floor(rnd() * variants.length)].push({ x: rect.cx + rect.ux * f + vx * s, z: rect.cz + rect.uz * f + vz * s, yaw: Math.atan2(rect.ux, rect.uz) + (rnd() < 0.5 ? Math.PI : 0), lot: rect, drive, s });
     }

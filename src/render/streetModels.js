@@ -3,6 +3,7 @@
 // (car body, clothes), the rest keep their own (glass, tyres, skin, lamps).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { QUALITY } from '../quality.js';
 
 function part(geo, color, paint = 0) {
   const g = geo.index ? geo.toNonIndexed() : geo;
@@ -35,8 +36,9 @@ const TYRE = '#161616', RIM = '#9a9c9e', GLASS = '#1b252c', TRIM = '#2a2c2e', LA
 function wheelsAt(len, track, r = 0.33, axles = [0.32, -0.34]) {
   const out = [];
   for (const k of axles) for (const s of [-1, 1]) {
-    out.push(part(new THREE.CylinderGeometry(r, r, 0.24, 12).rotateZ(Math.PI / 2).translate((s * track) / 2, r, k * len), TYRE));
-    out.push(part(new THREE.CylinderGeometry(r * 0.55, r * 0.55, 0.26, 8).rotateZ(Math.PI / 2).translate((s * track) / 2, r, k * len), RIM));
+    // weak devices: hexagonal tyres and no rims (wheels were ~3/4 of a car's triangles)
+    out.push(part(new THREE.CylinderGeometry(r, r, 0.24, QUALITY.lite ? 6 : 12).rotateZ(Math.PI / 2).translate((s * track) / 2, r, k * len), TYRE));
+    if (!QUALITY.lite) out.push(part(new THREE.CylinderGeometry(r * 0.55, r * 0.55, 0.26, 8).rotateZ(Math.PI / 2).translate((s * track) / 2, r, k * len), RIM));
   }
   return out;
 }
@@ -155,7 +157,9 @@ export function personParts() {
 
 /** Standard material where the per-instance colour only tints parts with paint = 1. */
 export function paintedMaterial(opts = {}) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, ...opts });
+  // lite presets: Lambert straight away (liteMaterials skips patched shaders like this one), without the PBR options
+  const { roughness, metalness, ...plain } = opts;
+  const m = QUALITY.lite ? new THREE.MeshLambertMaterial({ vertexColors: true, ...plain }) : new THREE.MeshStandardMaterial({ vertexColors: true, ...opts });
   m.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float paint;')
