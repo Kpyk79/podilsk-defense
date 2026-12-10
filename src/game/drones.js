@@ -7,7 +7,7 @@ import { heightAt } from '../world/height.js';
 import { enemyModel, screenMarker } from '../render/models.js';
 
 // on-screen marker colour and size, engine sound, by enemy class
-const MARKER = { drone: ['#ff4a3a', 0.025], jet: ['#ff8a2a', 0.027], missile: ['#ffcf4a', 0.03], fpv: ['#ff4ad8', 0.02] };
+export const MARKER = { drone: ['#ff4a3a', 0.025], jet: ['#ff8a2a', 0.027], missile: ['#ffcf4a', 0.03], fpv: ['#ff4ad8', 0.02] };
 const SOUND = { drone: 'shahed', jet: 'missile', missile: 'missile', fpv: 'fpv' }; // spec.sound overrides (molniya)
 const tmp = new THREE.Vector3();
 const DEG = Math.PI / 180;

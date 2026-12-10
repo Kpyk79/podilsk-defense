@@ -5,7 +5,8 @@ import { CONFIG } from '../config.js';
 import { PRESETS, QUALITY, setQuality } from '../quality.js';
 import { readSave, clearSave, BEST_KEY } from './saveGame.js';
 import { leaderboardOn, boardHtml } from './leaderboardUi.js';
-import { topScores } from '../net/leaderboard.js';
+import { topScores, enabled as backendOn } from '../net/leaderboard.js';
+import { newCode, cleanCode } from '../net/room.js';
 import { ICON } from './icons.js';
 import { marksHtml, wireMarks } from './marksUi.js';
 import { ACHIEVEMENTS, loadUnlocked } from '../game/achievements.js';
@@ -21,7 +22,7 @@ const HOW = `<ul class="how">
   <li><b>Камера:</b> перетягуй карту, колесо або щипок — масштаб, права кнопка або два пальці — поворот.</li>
   <li><b>Поразка</b> — коли зруйновано половину міста (в аркаді — ${CONFIG.arcade.losePercent}%).</li></ul>`;
 
-export function createMainMenu({ game, hud, audio, camera, controls, labels }) {
+export function createMainMenu({ game, hud, audio, camera, controls, labels, pvp = null }) {
   const saved = readSave();
   const el = document.createElement('div');
   el.className = 'mainmenu';
@@ -71,6 +72,11 @@ export function createMainMenu({ game, hud, audio, camera, controls, labels }) {
       const got = loadUnlocked();
       return `<h3>Досягнення <small class="muted">${got.size} з ${ACHIEVEMENTS.length}</small></h3><ul class="achs">${ACHIEVEMENTS.map((a) => `<li class="${got.has(a.id) ? 'got' : ''}"><span>${a.icon}</span><b>${a.name}</b><small>${a.desc}</small></li>`).join('')}</ul>`;
     } },
+    pvp && backendOn() && { id: 'pvp', label: 'PvP (тест)', sub: 'Оборона проти атаки, онлайн', info: true, card: () => `<h3>PvP · тестова версія</h3>
+      <p>Двоє гравців, кожен на своєму пристрої. Один обороняє місто, інший складає хвилі атаки зі свого бюджету. Атака не бачить ППО.</p>
+      <p>${CONFIG.pvp.rounds} раундів. Атака перемагає, якщо зруйновано ${CONFIG.pvp.losePercent}% міста; оборона — якщо місто вистояло.</p>
+      <h4>Створити гру</h4><div class="mm-row"><button class="btn panel primary" data-pvp="defense">Я обороняю</button><button class="btn panel primary" data-pvp="attack">Я атакую</button></div>
+      <h4>Приєднатися за кодом</h4><div class="mm-row"><input class="pvpcode" maxlength="5" placeholder="КОД" autocomplete="off"><button class="btn panel" data-pvp="join">Приєднатися</button></div>` },
     { id: 'settings', label: 'Налаштування', info: true, card: (box) => settings(box) },
     { id: 'how', label: 'Як грати', info: true, card: () => `<h3>Як грати</h3>${HOW}` },
   ].filter(Boolean);
@@ -93,6 +99,13 @@ export function createMainMenu({ game, hud, audio, camera, controls, labels }) {
     card.style.animation = 'none'; void card.offsetWidth; card.style.animation = ''; // replay the slide-in
   }
   card.addEventListener('click', (e) => {
+    const pv = e.target.closest('[data-pvp]');
+    if (pv) {
+      const code = pv.dataset.pvp === 'join' ? cleanCode(card.querySelector('.pvpcode').value) : newCode();
+      if (code.length !== 5) return hud.toast('Введи код із 5 символів');
+      close();
+      return pvp({ code, role: pv.dataset.pvp === 'join' ? null : pv.dataset.pvp });
+    }
     if (e.target.closest('[data-play]')) return start(items.findIndex((it) => it.id === e.target.closest('[data-play]').dataset.play));
     if (e.target.closest('.mm-close')) { card.hidden = true; shown = -1; buttons.forEach((b) => b.classList.remove('on')); } });
 

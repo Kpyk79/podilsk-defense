@@ -144,7 +144,7 @@ export function createHud(game, { onSelect, audio, getPlan = () => undefined }) 
     if (event === 'mode' && leaderboardOn()) run = startRun().catch(() => null);
     if (event === 'mode') toast(`Аркада: першу хвилю запускаєш сам, далі хвиля щохвилини, і кожна сильніша за попередню. Поразка — коли зруйновано ${CONFIG.arcade.losePercent}% міста`, 4500);
     if (event === 'reset') { shownGameOver = false; run = null; }
-    if (s.gameOver && !shownGameOver) {
+    if (s.gameOver && !shownGameOver && s.mode !== 'pvp') { // PvP shows its own result (pvpMode.js)
       shownGameOver = true;
       let best = 0, record = false;
       if (s.mode === 'arcade') {

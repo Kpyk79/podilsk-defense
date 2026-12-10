@@ -28,6 +28,7 @@ import { createAttackPanel } from './ui/attackPanel.js';
 import { createSaveGame } from './ui/saveGame.js';
 import { createMainMenu } from './ui/mainMenu.js';
 import { ICON } from './ui/icons.js';
+import { createPvp } from './ui/pvpMode.js';
 import { liteMaterials } from './render/liteMaterials.js';
 import { SEARCH_BEAM } from './render/adModels.js';
 import { createFollow } from './ui/follow.js';
@@ -152,7 +153,8 @@ async function start() {
   createEnvPanel({ environment, hud, labels, audio });
   createTargetTable({ game, hud, follow });
   const saver = createSaveGame({ game, hud });
-  const openMenu = () => createMainMenu({ game, hud, audio, camera: view.camera, controls: view.controls, labels });
+  const pvp = createPvp({ game, hud, effects, city, scene: view.scene });
+  const openMenu = () => createMainMenu({ game, hud, audio, camera: view.camera, controls: view.controls, labels, pvp: pvp.start });
   openMenu();
   // back to the main menu without reloading: the defence is saved (between waves), then the town is reset
   hud.toMenu = (over = false) => {

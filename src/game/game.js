@@ -134,7 +134,7 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
       effects.chunks(new THREE.Vector3(b.cx, b.base + b.h * 0.6, b.cz), 10, 1);
       set({ popLost, buildingsLost: state.buildingsLost + 1, buildingsHit: state.buildingsHit + (before === 0 ? 1 : 0) }, 'damage');
     } else set({ popLost, buildingsHit: state.buildingsHit + (before === 0 ? 1 : 0) }, 'damage');
-    if ((state.popLost / state.popTotal) * 100 >= (arcade() ? A.losePercent : CONFIG.losePopulationPercent) && !state.gameOver) set({ gameOver: true });
+    if ((state.popLost / state.popTotal) * 100 >= (arcade() ? A.losePercent : state.mode === 'pvp' ? CONFIG.pvp.losePercent : CONFIG.losePopulationPercent) && !state.gameOver) set({ gameOver: true });
     city.redraw(b);
   }
 
@@ -191,6 +191,22 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
   const nextUpgrade = (u) => (u.alive ? upgradeCost(CONFIG.defenses[u.type], u.level ?? 1, A) : null);
 
   /** Starts an arcade run instead of the usual defence (only before the first wave). */
+  /** PvP (test): the town in pvp mode; the attacker starts with the first round's attack money. */
+  function startPvp(money) {
+    if (state.wave > 0 || state.waveActive) return 'PvP можна почати лише з нуля';
+    set({ mode: 'pvp', attackMode: 'manual', ...(money != null && { money }) }, 'mode');
+    return null;
+  }
+  /** PvP attacker: bring a building to the damage the defender's page reports (its fire and collapse come with it). */
+  function syncBuilding(b, damage) {
+    if (damage < b.damage - 0.01) { if (b.fire) { effects.removeFire?.(b.fire); b.fire = null; } city.rebuild?.(b); }
+    if (damage > b.damage + 0.01) damageBuilding(b, (damage - b.damage) * b.maxHp + (damage >= 1 ? 1 : 0), null);
+    hit = { killed: 0, injured: 0, building: null }; // casualties are counted on the defender's page
+  }
+  /** PvP attacker: show the defender's numbers. */
+  let mirrored = false; // the attacker's page shows the defender's count of attackers in the air, not its own (none)
+  const mirror = (patch) => { mirrored = true; set(patch, 'mirror'); };
+
   function startArcade() {
     if (state.wave > 0 || state.waveActive) return 'Аркаду можна почати лише з нуля';
     set({ mode: 'arcade', money: A.startMoney, attackMode: 'auto', score: 0, combo: 1 }, 'mode');
@@ -317,7 +333,7 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
         collapsing.splice(i, 1);
       }
     }
-    if (state.enemies !== drones.list.length) set({ enemies: drones.list.length });
+    if (state.enemies !== drones.list.length && !mirrored) set({ enemies: drones.list.length });
   }
 
   /** Back to a whole town with no weapons and no attackers, before the first wave (the main menu starts the next game). */
@@ -330,14 +346,14 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
       if (b.damage > 0 || b.destroyed) { if (city.rebuild) city.rebuild(b); else Object.assign(b, { hp: b.maxHp, damage: 0, destroyed: false, collapse: 0 }); }
     }
     audio.stopSiren?.();
-    clock = 0; lastKill = -1e9; streak = 0; lostAtStart = 0; waveFined = 0;
+    clock = 0; lastKill = -1e9; streak = 0; lostAtStart = 0; waveFined = 0; mirrored = false;
     set(fresh(), 'reset');
   }
 
   const SAVED_STATE = ['money', 'wave', 'kills', 'killed', 'injured', 'escaped', 'buildingsHit', 'buildingsLost', 'popLost', 'attackMode'];
   /** Everything needed to continue later; only between waves (no drones in the air). */
   function snapshot() {
-    if (state.waveActive || arcade()) return null; // an arcade run is not saved: it is one go
+    if (state.waveActive || arcade() || state.mode === 'pvp') return null; // an arcade run or a PvP match is not saved: it is one go
     return {
       v: 1, buildings: city.buildings.length, at: Date.now(),
       state: Object.fromEntries(SAVED_STATE.map((k) => [k, state[k]])),
@@ -382,7 +398,7 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
 
   return {
     snapshot, restore, reset,
-    state, update, place, canPlace, startWave, nextPlan, sell, refundOf, relocate, upgrade, nextUpgrade, startArcade, repairPlan, rebuild,
+    state, update, place, canPlace, startWave, nextPlan, sell, refundOf, relocate, upgrade, nextUpgrade, startArcade, startPvp, syncBuilding, mirror, repairPlan, rebuild,
     setSpeed: (speed) => set({ speed }),
     setAttackMode: (attackMode) => { if (!arcade()) set({ attackMode }); },
     onChange: (fn) => { listeners.add(fn); fn(state); },

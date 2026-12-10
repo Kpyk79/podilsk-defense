@@ -18,7 +18,7 @@ export function createSaveGame({ game, hud }) {
   };
 
   const btn = document.createElement('button');
-  btn.className = 'btn panel side-btn';
+  btn.className = 'savebtn btn panel side-btn';
   btn.innerHTML = `${ICON.save}<span class="t">Зберегти</span>`;
   btn.title = 'Зберегти гру (між хвилями)';
   btn.addEventListener('click', () => {
