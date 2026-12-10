@@ -106,7 +106,7 @@ export function createAttackPanel({ game, hud, scene, placement }) {
 
   // main-screen shortcut: mark strike targets without opening the planner
   const markBtn = document.createElement('button');
-  markBtn.className = 'btn panel side-btn';
+  markBtn.className = 'markbtn btn panel side-btn';
   markBtn.title = 'Позначити цілі на карті';
   markBtn.innerHTML = `${ICON.target}<span class="t">Цілі</span>`;
   markBtn.addEventListener('click', () => togglePicking(true));

@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { planCost, roundBudget } from '../game/pvp.js';
-import { joinRoom } from '../net/room.js';
+import { joinRoom, cleanCode } from '../net/room.js';
 import { enemyModel, screenMarker } from '../render/models.js';
 import { MARKER } from '../game/drones.js';
 
@@ -28,31 +28,38 @@ export function createPvp({ game, hud, effects, city, scene }) {
   const roleName = (r) => (r === 'defense' ? 'оборона' : 'атака');
   function paint(note = '') {
     const s = game.state, round = Math.min(R, s.wave + (s.waveActive || flying ? 0 : 1));
-    const them = !peer ? 'чекаємо суперника…' : role === 'attack' ? (ready ? 'оборона готова' : 'оборона готується') : ready ? 'ти готовий' : 'атака чекає на тебе';
-    bar.innerHTML = `<b>PvP</b> · кімната <b class="code">${code}</b> · ти: ${roleName(role ?? '—')} · раунд ${round}/${R}<br><small>${note || them}${role === 'attack' ? ` · бюджет атаки ${fmt(s.money)}` : ''}</small>`;
+    const them = !peer ? 'чекаємо суперника…' : s.waveActive || flying ? `хвиля триває · у повітрі ${s.enemies}` : role === 'attack' ? (ready ? 'оборона готова' : 'оборона готується') : ready ? 'ти готовий' : 'атака чекає на тебе';
+    bar.innerHTML = `<b>PvP</b> · кімната <b class="code">${code}</b>${peer ? '' : ' <button class="small share">Поділитись</button>'} · ти: ${roleName(role ?? '—')} · раунд ${round}/${R}<br><small>${note || them}${role === 'attack' ? ` · бюджет атаки ${fmt(s.money)}` : ''}</small>`;
     readyBtn.textContent = ready ? 'Чекаємо атаку…' : 'Готовий до хвилі';
     readyBtn.disabled = ready || s.waveActive || !peer || over;
   }
 
   // --- attacker: ghosts of what flies over the defender's town -------------------------------------------------
-  const ghosts = new Map();
+  // each ghost is shaped like a drone of drones.js, so the target table and the follow camera work on it
+  const ghosts = new Map(), airborne = [];
+  const ownDrones = game.drones;
   function showDrones(list) {
     const seen = new Set();
-    for (const [id, k, x, y, z, qx, qy, qz, qw] of list) {
+    for (const [id, k, x, y, z, qx, qy, qz, qw, state, hp, dist, transit, label] of list) {
       seen.add(id);
       let g = ghosts.get(id);
       if (!g) {
-        const kind = KINDS[k], obj = enemyModel(kind);
-        obj.add(screenMarker(...MARKER[CONFIG.drones[kind].cls]));
+        const kind = KINDS[k], spec = CONFIG.drones[kind], obj = enemyModel(kind);
+        obj.add(screenMarker(...MARKER[spec.cls]));
         obj.position.set(x, y, z);
         scene.add(obj);
-        g = { obj, to: new THREE.Vector3(), q: new THREE.Quaternion() };
+        g = { id, kind, spec, obj, pos: obj.position, speed: spec.speed, dir: new THREE.Vector3(0, 0, -1), navState: '—', link: '—',
+          to: new THREE.Vector3(), q: new THREE.Quaternion() };
         ghosts.set(id, g);
       }
       g.to.set(x, y, z);
       g.q.set(qx, qy, qz, qw);
+      Object.assign(g, { state, hp, transit: !!transit, targetLabel: label, distToTarget: dist < 0 ? null : dist, eta: dist < 0 ? null : dist / g.speed });
+      g.dir.set(0, 0, -1).applyQuaternion(g.q); // models face -z
     }
-    for (const [id, g] of ghosts) if (!seen.has(id)) { scene.remove(g.obj); ghosts.delete(id); }
+    for (const [id, g] of ghosts) if (!seen.has(id)) { scene.remove(g.obj); g.removed = true; ghosts.delete(id); }
+    airborne.length = 0;
+    airborne.push(...ghosts.values());
   }
   let last = performance.now();
   function glide(now) { // smooth the 4 Hz updates
@@ -70,7 +77,8 @@ export function createPvp({ game, hud, effects, city, scene }) {
   function snapshot() {
     const s = game.state, dmg = [];
     city.buildings.forEach((b, i) => { if (Math.abs(b.damage - sent[i]) > 0.01) { sent[i] = b.damage; dmg.push([i, r2(b.damage)]); } });
-    const d = game.drones.map((o) => [o.id, KINDS.indexOf(o.kind), r1(o.obj.position.x), r1(o.obj.position.y), r1(o.obj.position.z), ...o.obj.quaternion.toArray().map(r2)]);
+    const d = game.drones.map((o) => [o.id, KINDS.indexOf(o.kind), r1(o.obj.position.x), r1(o.obj.position.y), r1(o.obj.position.z), ...o.obj.quaternion.toArray().map(r2),
+      o.state, Math.max(0, o.hp), o.distToTarget != null ? Math.round(o.distToTarget) : -1, o.transit ? 1 : 0, o.targetLabel]);
     const msg = { d, b: dmg, x: booms, s: { wave: s.wave, kills: s.kills, enemies: s.enemies, killed: s.killed, injured: s.injured, popLost: s.popLost } };
     booms = [];
     return msg;
@@ -135,6 +143,7 @@ export function createPvp({ game, hud, effects, city, scene }) {
       game.startWave = (plan) => {
         if (over) return 'Гру закінчено';
         if (!peer) return 'Суперник ще не приєднався';
+        if (flying) return 'Хвиля ще триває';
         if (!ready) return 'Оборона ще готується';
         if (!plan) return 'Склади хвилю в панелі «Атака» (ручний режим)';
         const cost = planCost(plan);
@@ -147,11 +156,25 @@ export function createPvp({ game, hud, effects, city, scene }) {
         return null;
       };
       raf = requestAnimationFrame(glide);
+      game.drones = airborne; // the target table and the follow camera list the attacker's own attackers
     }
     hud.toast(`Ти граєш за ${r === 'defense' ? 'оборону' : 'атаку'}`);
     paint();
   }
 
+  // the room code and a link that joins it at once: the share sheet on phones, the clipboard elsewhere
+  bar.addEventListener('click', async (e) => {
+    if (!e.target.closest('.share')) return;
+    const url = `${location.origin}${location.pathname}?pvp=${code}`;
+    const text = `Зіграймо PvP у «Небо над Подільськом»! Код кімнати: ${code}`;
+    try {
+      if (navigator.share) return await navigator.share({ title: 'Небо над Подільськом · PvP', text, url });
+      await navigator.clipboard.writeText(`${text}\n${url}`);
+      hud.toast('Код і посилання скопійовано');
+    } catch (err) {
+      if (err?.name !== 'AbortError') hud.toast(`Код кімнати: ${code}`, 6000); // no clipboard: show it to copy by hand
+    }
+  });
   readyBtn.addEventListener('click', () => { ready = true; room.send('ready'); paint(); });
   game.onChange((s, ev) => {
     if (!role) return;
@@ -172,6 +195,7 @@ export function createPvp({ game, hud, effects, city, scene }) {
     cancelAnimationFrame(raf);
     showDrones([]);
     game.startWave = startWave;
+    game.drones = ownDrones;
     document.body.classList.remove('pvp', 'pvp-def', 'pvp-att');
     bar.hidden = readyBtn.hidden = true;
     room = role = null; peer = ready = over = flying = false;
@@ -188,5 +212,13 @@ export function createPvp({ game, hud, effects, city, scene }) {
     room.send('hello', { role: myRole });
     paint();
   }
-  return { start };
+  /** A shared link (?pvp=CODE) joins that room straight away; returns whether it did. */
+  function joinFromLink() {
+    const c = cleanCode(new URLSearchParams(location.search).get('pvp'));
+    if (c.length !== 5) return false;
+    history.replaceState(null, '', location.pathname); // a reload should not join again
+    start({ code: c });
+    return true;
+  }
+  return { start, joinFromLink };
 }

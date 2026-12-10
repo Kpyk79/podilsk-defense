@@ -375,8 +375,9 @@ body.in-menu .menubtn { display: none; }
 .pvpbar { position: absolute; left: 50%; transform: translateX(-50%); top: calc(76px + var(--safe-t)); padding: 6px 12px; font-size: 13px; text-align: center; pointer-events: none; }
 .pvpbar[hidden], .pvpready[hidden] { display: none; }
 .pvpbar .code { color: var(--accent); letter-spacing: 2px; }
+.pvpbar .share { pointer-events: auto; margin-left: 6px; }
 body.in-menu .pvpbar { display: none; }
-body.pvp .savebtn, body.pvp .repairbtn, body.pvp-def .attackbtn, body.pvp-def .actions > .primary:not(.pvpready),
+body.pvp .savebtn, body.pvp .repairbtn, body.pvp-def .attackbtn, body.pvp-def .markbtn, body.pvp-def .actions > .primary:not(.pvpready),
 body.pvp-att .shopbtn, body.pvp-att .minebtn { display: none; }
 .pvpcode { width: 90px; padding: 8px; font: inherit; font-size: 16px; letter-spacing: 3px; text-transform: uppercase; border-radius: 8px; border: 1px solid rgba(255,255,255,.2); background: rgba(0,0,0,.3); color: inherit; }
 @media (max-width: 900px) { .pvpbar { top: calc(66px + var(--safe-t)); font-size: 11px; max-width: calc(100% - 110px); } }

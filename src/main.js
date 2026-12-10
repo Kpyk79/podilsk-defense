@@ -155,7 +155,8 @@ async function start() {
   const saver = createSaveGame({ game, hud });
   const pvp = createPvp({ game, hud, effects, city, scene: view.scene });
   const openMenu = () => createMainMenu({ game, hud, audio, camera: view.camera, controls: view.controls, labels, pvp: pvp.start });
-  openMenu();
+  const menu = openMenu();
+  if (pvp.joinFromLink()) menu.close();
   // back to the main menu without reloading: the defence is saved (between waves), then the town is reset
   hud.toMenu = (over = false) => {
     const s = game.state;
