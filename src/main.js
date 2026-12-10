@@ -200,6 +200,8 @@ async function start() {
   timer.connect(document); // pauses cleanly when the tab is hidden
   const shakeOffset = new THREE.Vector3();
   const MAX_STEP = 1 / 60;
+  // a PC that cannot keep up plays slower instead of sinking: more steps per frame would make every next frame longer still
+  const MAX_STEPS = 8;
   // everything is built: cut the town into streaming tiles
   const streaming = createStreaming({ scene: view.scene, camera: view.camera, controls: view.controls });
   streaming.collect();
@@ -208,8 +210,9 @@ async function start() {
     timer.update(t);
     const frame = Math.min(timer.getDelta(), 0.1) * game.state.speed;
     // fixed substeps keep bullets/missiles stable at x4 speed and on slow phones
-    const steps = Math.ceil(frame / MAX_STEP);
-    for (let i = 0; i < steps; i++) game.update(frame / steps);
+    const steps = Math.min(Math.ceil(frame / MAX_STEP), MAX_STEPS);
+    const dt = Math.min(frame / steps, MAX_STEP);
+    for (let i = 0; i < steps; i++) game.update(dt);
     city.drawDebris?.();
     terrain.update(frame);
     environment.update(frame, view.controls.target);
