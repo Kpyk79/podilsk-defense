@@ -12,14 +12,16 @@ const A = CONFIG.arcade;
 
 export function createGame({ scene, city, effects, audio = silentAudio, conditions, traffic = null, emergency = null }) {
   const listeners = new Set();
-  const state = {
-    money: CONFIG.startMoney, wave: 0, waveActive: false, enemies: 0, kills: 0, gameOver: false, speed: 1,
-    popTotal: city.buildings.reduce((s, b) => s + b.pop, 0), popLost: 0, buildingsLost: 0,
+  /** A game before its first wave. */
+  const fresh = () => ({
+    money: CONFIG.startMoney, wave: 0, waveActive: false, enemies: 0, kills: 0, gameOver: false,
+    popLost: 0, buildingsLost: 0,
     attackMode: 'auto', // 'auto' | 'manual'
     killed: 0, injured: 0, escaped: 0, buildingsHit: 0,
     mode: 'defense', // 'defense' | 'arcade'
     score: 0, combo: 1, nextIn: 0, // arcade: points, current kill multiplier, seconds to the next wave
-  };
+  });
+  const state = { ...fresh(), speed: 1, popTotal: city.buildings.reduce((s, b) => s + b.pop, 0) };
   const arcade = () => state.mode === 'arcade';
   let clock = 0, lastKill = -1e9, streak = 0, lostAtStart = 0, waveFined = 0;
   const emit = (event) => listeners.forEach((fn) => fn(state, event));
@@ -316,6 +318,20 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
     if (state.enemies !== drones.list.length) set({ enemies: drones.list.length });
   }
 
+  /** Back to a whole town with no weapons and no attackers, before the first wave (the main menu starts the next game). */
+  function reset() {
+    queue = []; plan = null; collapsing.length = 0;
+    [...drones.list].forEach(drones.remove);
+    [...defenses.units].forEach(defenses.remove);
+    for (const b of city.buildings) {
+      if (b.fire) { effects.removeFire?.(b.fire); b.fire = null; }
+      if (b.damage > 0 || b.destroyed) { if (city.rebuild) city.rebuild(b); else Object.assign(b, { hp: b.maxHp, damage: 0, destroyed: false, collapse: 0 }); }
+    }
+    audio.stopSiren?.();
+    clock = 0; lastKill = -1e9; streak = 0; lostAtStart = 0; waveFined = 0;
+    set(fresh(), 'reset');
+  }
+
   const SAVED_STATE = ['money', 'wave', 'kills', 'killed', 'injured', 'escaped', 'buildingsHit', 'buildingsLost', 'popLost', 'attackMode'];
   /** Everything needed to continue later; only between waves (no drones in the air). */
   function snapshot() {
@@ -363,7 +379,7 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
   }
 
   return {
-    snapshot, restore,
+    snapshot, restore, reset,
     state, update, place, canPlace, startWave, nextPlan, sell, refundOf, relocate, upgrade, nextUpgrade, startArcade, repairPlan, rebuild,
     setSpeed: (speed) => set({ speed }),
     setAttackMode: (attackMode) => { if (!arcade()) set({ attackMode }); },

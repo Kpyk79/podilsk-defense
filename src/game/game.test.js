@@ -3,7 +3,7 @@ import { CONFIG } from '../config.js';
 
 // the real drones and AD build 3D models; these fakes keep only what the rules read
 vi.mock('./drones.js', () => ({
-  createDrones: ({ hooks }) => { globalThis.droneHooks = hooks; return { list: [], spawn() {}, update() {}, blast() {}, surfaceAt: () => 0 }; },
+  createDrones: ({ hooks }) => { globalThis.droneHooks = hooks; return { list: [], spawn() {}, update() {}, blast() {}, surfaceAt: () => 0, remove() {} }; },
 }));
 vi.mock('./defenses.js', () => ({
   createDefenses: () => {
@@ -94,6 +94,21 @@ describe('wave all-clear pay', () => {
     expect(events[0]).toMatchObject({ reward: base + interest + A.cleanBonus, interest, clean: A.cleanBonus, fines: 0 });
     expect(g.state.money).toBe(A.startMoney + base + interest + A.cleanBonus);
     expect(g.state.nextIn).toBe(A.breakSec);
+  });
+});
+
+describe('back to the main menu', () => {
+  it('reset leaves a whole town, no weapons and a fresh budget', () => {
+    const a = { ...house(0), damage: 0.5, hp: 50 };
+    const g = newGame(town([a, house(1)]));
+    g.place(TYPE, 100, 200);
+    g.startArcade();
+    g.state.popLost = 5;
+    g.reset();
+    expect(g.units).toHaveLength(0);
+    expect(a).toMatchObject({ damage: 0, hp: 100 });
+    expect(g.state).toMatchObject({ mode: 'defense', wave: 0, money: CONFIG.startMoney, popLost: 0, waveActive: false });
+    expect(g.startArcade()).toBe(null); // a new run can start
   });
 });
 

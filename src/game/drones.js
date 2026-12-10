@@ -241,5 +241,5 @@ export function createDrones({ scene, city, effects, audio, hooks }) {
     }
   }
 
-  return { list, spawn, update, damage, blast, surfaceAt };
+  return { list, spawn, update, damage, blast, surfaceAt, remove };
 }

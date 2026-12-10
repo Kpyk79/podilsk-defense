@@ -368,6 +368,10 @@ input[type='range']:active::-webkit-slider-thumb { transform: scale(1.15); }
 .hush .i { font-size: 17px; color: #ffb4a8; }
 .hud:has(.hush:not([hidden])) .targets-tbl { bottom: calc(120px + var(--safe-b)); } /* the targets table makes room for it */
 .hush[hidden] { display: none; }
+/* back to the main menu (main.js): top right on wide screens, top left on phones (the compass moves right there) */
+.menubtn { position: absolute; right: 12px; top: calc(12px + var(--safe-t)); width: 48px; height: 48px; padding: 0; border-radius: 50%; display: grid; place-content: center; font-size: 22px; }
+body.in-menu .menubtn { display: none; }
+@media (max-width: 900px) { .menubtn { right: auto; left: 8px; top: calc(10px + var(--safe-t)); width: 42px; height: 42px; font-size: 19px; } }
 /* "rebuild" button (hud.js): the same spot between waves, lifted over the siren button while that shows */
 .repairbtn { position: absolute; right: 12px; bottom: calc(76px + var(--safe-b)); display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; font-size: 13px; border-radius: 12px; border-color: rgba(240, 167, 58, 0.6); }
 .repairbtn > svg { font-size: 17px; color: var(--accent); }
@@ -486,6 +490,7 @@ body:not(.lite) .mm-card { backdrop-filter: blur(14px); }
 /* arcade air-alert map (alertMap.js): under the star on a computer, top-left under the stats on a phone */
 .alertmap { position: absolute; left: 12px; top: calc(126px + var(--safe-t)); width: 220px; padding: 8px 10px 10px; font-size: 12px; }
 .alertmap[hidden] { display: none; }
+@media (min-width: 901px) { .hud:has(.alertmap:not([hidden])) .msgs { left: 244px; } } /* messages beside the alert map, not over it */
 .alertmap .am-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; }
 .alertmap .am-head b { font-size: 13px; color: var(--accent); }
 .alertmap.live .am-head b { color: #ff8a7a; }

@@ -31,7 +31,7 @@ export function createSaveGame({ game, hud }) {
     if (ev?.type === 'waveEnd' && !s.gameOver) write();
     if (s.gameOver && s.mode !== 'arcade') localStorage.removeItem(SAVE_KEY); // a lost arcade run keeps the defence save
   });
-
+  return { write };
 }
 
 /** The saved defence game, or null. */

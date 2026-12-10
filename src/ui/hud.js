@@ -143,6 +143,7 @@ export function createHud(game, { onSelect, audio, getPlan = () => undefined }) 
     if (event?.type === 'upgraded') toast(`Засіб прокачано до ${event.level} рівня`);
     if (event === 'mode' && leaderboardOn()) run = startRun().catch(() => null);
     if (event === 'mode') toast(`Аркада: першу хвилю запускаєш сам, далі хвиля щохвилини, і кожна сильніша за попередню. Поразка — коли зруйновано ${CONFIG.arcade.losePercent}% міста`, 4500);
+    if (event === 'reset') { shownGameOver = false; run = null; }
     if (s.gameOver && !shownGameOver) {
       shownGameOver = true;
       let best = 0, record = false;
@@ -155,11 +156,12 @@ export function createHud(game, { onSelect, audio, getPlan = () => undefined }) 
         ${s.mode === 'arcade' ? `<p class="final">Очки: <b>${fmt(s.score)}</b> · ${record ? 'новий рекорд!' : `рекорд ${fmt(best)}`}</p>` : ''}
         <p>Хвиль відбито: ${Math.max(0, s.wave - 1)} · Збито: ${s.kills} · Зруйновано будинків: ${s.buildingsLost}<br>Загинуло: ${s.killed} · Поранено: ${s.injured}</p>
         <button class="btn panel primary">Спробувати ще</button></div>`);
-      m.querySelector('button').addEventListener('click', () => location.reload());
+      m.querySelector('button').addEventListener('click', () => { m.remove(); if (api.toMenu) api.toMenu(true); else location.reload(); });
       if (s.mode === 'arcade' && s.score > 0 && leaderboardOn()) submitForm(m.querySelector('.final'), { run, score: s.score, wave: s.wave, kills: s.kills });
       document.body.appendChild(m);
     }
   });
 
-  return { toast, log, exclusive, select, root, actions, get selected() { return selected; } };
+  const api = { toast, log, exclusive, select, root, actions, get selected() { return selected; }, toMenu: null }; // toMenu: set by main.js
+  return api;
 }
