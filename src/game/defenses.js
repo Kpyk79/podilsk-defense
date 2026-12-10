@@ -176,6 +176,12 @@ export function createDefenses({ scene, drones, effects, audio, conditions = (s)
     }
     return best;
   }
+  /** Stays on the current target while it can still be engaged: a switch restarts the crew's tracking. */
+  function keepTarget(u, from, engagedBy) {
+    const d = u.target;
+    if (!d || !drones.list.includes(d) || !canEngage(u, d, from) || (riskOf(d) > 0.5 && !(d.eta < 25))) u.target = chooseTarget(u, from, engagedBy);
+    return u.target;
+  }
   const idle = (u, extra) => (u.holding ? 'Утримання вогню: під ціллю житлова забудова' : `Пошук цілі${extra}`);
 
   function aimAngles(u, dir) {
@@ -217,7 +223,7 @@ export function createDefenses({ scene, drones, effects, audio, conditions = (s)
       return;
     }
     const muzzle = u.muzzle.getWorldPosition(new THREE.Vector3());
-    if (!u.target || !drones.list.includes(u.target) || !canEngage(u, u.target, muzzle) || (riskOf(u.target) > 0.5 && !(u.target.eta < 25))) u.target = chooseTarget(u, muzzle);
+    keepTarget(u, muzzle);
     if (!u.target) { u.status = idle(u, ` · ${Math.round(u.env.range)} м`); u.locked = null; return; }
     const d = u.target;
     const vel = tmpB.copy(d.dir).multiplyScalar(d.speed);
@@ -258,7 +264,7 @@ export function createDefenses({ scene, drones, effects, audio, conditions = (s)
     u.cooldown -= dt;
     if (stoppage(u, dt)) return;
     const muzzle = u.muzzle.getWorldPosition(new THREE.Vector3());
-    const target = chooseTarget(u, muzzle, missiles);
+    const target = keepTarget(u, muzzle, missiles);
     if (!target) { u.status = idle(u, ` · ракет: ${u.ammo}`); u.locked = null; return; }
     const ready = tracking(u, target, dt);
     u.status = `${ready ? 'Пуск' : 'Захоплення'}: ${target.spec.name}, ${(target.pos.distanceTo(muzzle) / 1000).toFixed(1)} км`;
@@ -273,6 +279,7 @@ export function createDefenses({ scene, drones, effects, audio, conditions = (s)
     if (u.jammed > 0 || u.broken > 0) return;
     u.ammo--;
     if (u.ammo <= 0) u.reload = s.reload;
+    u.target = null; // pick again: the next missile goes to whatever is least covered
     const launchDir = new THREE.Vector3(0, 0, -1).applyQuaternion(u.pitch.getWorldQuaternion(new THREE.Quaternion()));
     const obj = interceptorModel();
     obj.scale.setScalar(s.missile.size);
