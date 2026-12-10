@@ -96,6 +96,11 @@ export function createTrains({ scene, rails }) {
 
   /** Route: node ids with the distance along it at each node; extended ahead as the train moves. */
   function spawn(train) {
+    for (let tries = 0; tries < 30; tries++) if (place(train)) return true;
+    train.route = null; // nowhere long enough: the train is not shown
+    return false;
+  }
+  function place(train) {
     const a = graph.main[rnd(graph.main.length)];
     const adj = nodes[a].adj;
     if (!adj.length) return false;
@@ -105,7 +110,8 @@ export function createTrains({ scene, rails }) {
     train.head = 0;
     // lay enough track ahead, then put the head far enough along that the whole train sits on it
     while (train.at.at(-1) < length + 400) if (!extend(train)) break;
-    train.head = Math.min(train.at.at(-1), length + 5);
+    if (train.at.at(-1) < length + 5) return false;
+    train.head = length + 5;
     return true;
   }
   function extend(train) {
@@ -142,7 +148,12 @@ export function createTrains({ scene, rails }) {
       if (!t.route) continue;
       if (t.wreck > 0) { // a hit train stands burnt out on the line, then is cleared away and runs again elsewhere
         t.wreck -= dt;
-        if (t.wreck <= 0) { t.colors = t.cars.map((k) => CARS[k].colors[rnd(CARS[k].colors.length)]); spawn(t); }
+        if (t.wreck <= 0) {
+          (t.fires ?? []).forEach((f) => t.fx.removeFire(f));
+          t.fires = [];
+          t.colors = t.cars.map((k) => CARS[k].colors[rnd(CARS[k].colors.length)]);
+          spawn(t);
+        }
       }
       t.head += (t.wreck > 0 ? 0 : t.speed) * dt;
       while (t.at.at(-1) - t.head < 300) {
@@ -182,7 +193,7 @@ export function createTrains({ scene, rails }) {
    * A blast at pos: cars within reach are burnt out and the train stops. Passenger cars count casualties,
    * freight only its crew. Returns { killed, injured }.
    */
-  function blast(pos, radius) {
+  function blast(pos, radius, effects = null) {
     let killed = 0, injured = 0;
     const C = { x: 0, z: 0 };
     for (const t of trains) {
@@ -195,6 +206,10 @@ export function createTrains({ scene, rails }) {
         const d = Math.hypot(C.x - pos.x, C.z - pos.z) - c.len / 2;
         if (d > radius) return;
         hit = true;
+        if (t.colors[i] !== WRECK && effects && (t.fires?.length ?? 0) < 3) { // smoke and fire over the burning cars
+          t.fx = effects;
+          t.fires = [...(t.fires ?? []), effects.addFire(C.x, heightAt(C.x, C.z) + 4.5, C.z, 0.6, 5)];
+        }
         t.colors[i] = WRECK;
         const people = k === 'coach' || k === 'emu' ? 1 : 0.15;
         killed += Math.round(people * Math.random() * (d < radius * 0.4 ? 3 : 1));
