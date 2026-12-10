@@ -138,8 +138,10 @@ export function createHud(game, { onSelect, audio, getPlan = () => undefined }) 
     if (event === 'waveStart') toast(`Хвиля ${s.wave}: ${Object.entries(CONFIG.drones).filter(([k]) => s.lastPlan[k]).map(([k, d]) => `${s.lastPlan[k]} ${d.short}`).join(', ')}; захід з ${compass(s.lastPlan.direction)}`, 3500);
     if (event?.type === 'casualties') log(`Влучання в місті: ${event.killed ? `загинуло ${event.killed}, ` : ''}поранено ${event.injured}`);
     if (event?.type === 'sold') toast(event.refund ? `Засіб продано: +${fmt(event.refund)}` : 'Уламки прибрано');
-    if (event?.type === 'waveEnd') toast(`Відбій тривоги. Бюджет +${fmt(event.reward)}${event.interest ? ` (відсотки +${fmt(event.interest)})` : ''}${event.clean ? ` · без руйнувань +${fmt(event.clean)}` : ''}${event.fines ? ` · штрафи −${fmt(event.fines)}` : ''}`, 4000);
+    if (event?.type === 'waveEnd') toast(`Відбій тривоги. Підвіз: боєзапас поповнено. Бюджет +${fmt(event.reward)}${event.interest ? ` (відсотки +${fmt(event.interest)})` : ''}${event.clean ? ` · без руйнувань +${fmt(event.clean)}` : ''}${event.fines ? ` · штрафи −${fmt(event.fines)}` : ''}`, 4000);
     if (event?.type === 'rebuilt') toast(`Відбудовано ${event.count} буд. −${fmt(event.spent)}${event.left ? ` · ще ${event.left} чекають грошей` : ''}`, 3500);
+    if (event?.type === 'adNote') toast(event.text, 3500);
+    if (event?.type === 'repaired') toast(`Ремонт прискорено −${fmt(event.cost)}`);
     if (event?.type === 'upgraded') toast(`Засіб прокачано до ${event.level} рівня`);
     if (event === 'mode' && leaderboardOn()) run = startRun().catch(() => null);
     if (event === 'mode') toast(`Аркада: першу хвилю запускаєш сам, далі хвиля щохвилини, і кожна сильніша за попередню. Поразка — коли зруйновано ${CONFIG.arcade.losePercent}% міста`, 4500);

@@ -16,7 +16,7 @@ export const fineDue = (amount, finedThisWave, a) => Math.max(0, Math.min(amount
 /** Price of raising a unit from `level` to level + 1, or null at the top level. */
 export const upgradeCost = (spec, level, a) => (level >= a.maxLevel ? null : Math.round(spec.cost * a.upgradeShare * level));
 
-const LONGER = ['range'], FASTER = ['fireInterval', 'burstPause', 'reload', 'rebuild', 'launchInterval', 'reaction'], MORE = ['salvo', 'stock', 'mag', 'burst'];
+const LONGER = ['range'], FASTER = ['fireInterval', 'burstPause', 'reload', 'rebuild', 'launchInterval', 'reaction'], MORE = ['salvo', 'stock', 'mag', 'burst', 'reserve', 'spare'];
 /** A unit's spec at `level` (1 = as bought): +20% reach, -15% waits, +25% ammo per level above 1. */
 export function upgradedSpec(base, level) {
   const k = level - 1, s = { ...base };

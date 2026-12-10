@@ -14,13 +14,14 @@ const JAM = { gnss: 'GPS / ГНСС', mesh: 'mesh-зв’язок', rf: 'кан�
 
 /** The changing part of the unit card: status line and three stat tiles. */
 function unitLive(r, s) {
-  const tone = !r.alive ? 'bad' : /Вогонь|Пуск|Захоплення|Наведення/.test(r.status) ? 'fire' : /Затримка|Збій|неможливі|Передислокація|Перезаряджання/.test(r.status) ? 'warn' : 'ok';
+  const tone = !r.alive ? 'bad' : /Вогонь|Пуск|Захоплення|Наведення/.test(r.status) ? 'fire' : /Затримка|Збій|неможливі|Передислокація|Перезаряджання|Несправність|вичерпано|закінчились/.test(r.status) ? 'warn' : 'ok';
   const ammo = s.kind === 'gun' ? ['Набоїв', `${r.rounds} / ${s.mag}`, r.rounds / s.mag]
     : s.kind === 'missile' ? ['Ракет', `${r.ammo} / ${s.salvo}`, r.ammo / s.salvo]
       : s.kind === 'drone' ? ['Дронів', `${r.stock} / ${s.stock}`, r.stock / s.stock]
         : ['Глушить', JAM[s.jam] ?? '—', null];
   const reach = r.env?.grounded ? 'не працює' : `${((r.env?.range ?? s.range) / 1000).toLocaleString('uk-UA', { maximumFractionDigits: 1 })} км`;
-  const notes = [...(r.env?.notes ?? []), ...(r.misfires || r.failures ? [`відмов: ${r.misfires + r.failures}`] : [])];
+  const stock = s.kind === 'gun' ? ['запас набоїв', r.reserve] : s.kind === 'missile' ? ['запас ракет', r.spare] : s.kind === 'drone' ? ['запас дронів', r.spare] : null;
+  const notes = [...(r.env?.notes ?? []), ...(stock ? [`${stock[0]} ${stock[1]}`] : []), ...(r.misfires || r.failures ? [`відмов: ${r.misfires + r.failures}`] : []), ...(r.breakdowns ? [`поломок: ${r.breakdowns}`] : [])];
   return `<div class="u-status ${tone}">${r.status}</div>
     <div class="tiles">
       <div><b>${s.kind === 'ew' ? '—' : r.kills}</b><span>Збито</span></div>
@@ -35,7 +36,7 @@ export function createFollow({ camera, controls, game, hud, setFreeTarget = () =
   panel.hidden = true;
   panel.innerHTML = `<div class="row head"><b data-title></b><button class="small more-btn" aria-expanded="false"></button><button class="x" aria-label="Перестати стежити">${ICON.x}</button></div>
     <div class="ucard" hidden><div class="u-top"></div><div class="live"></div><details class="ttx"><summary>Технічні характеристики</summary><ul></ul></details></div>
-    <div class="row unit-actions" hidden><button class="small up" data-act="up" hidden></button><button class="small" data-act="move">Перемістити</button><button class="small danger" data-act="sell"></button></div><dl></dl>`;
+    <div class="row unit-actions" hidden><button class="small repair" data-act="repair" hidden></button><button class="small up" data-act="up" hidden></button><button class="small" data-act="move">Перемістити</button><button class="small danger" data-act="sell"></button></div><dl></dl>`;
   hud.root.appendChild(panel);
   const title = panel.querySelector('[data-title]');
   const dl = panel.querySelector('dl');
@@ -53,6 +54,8 @@ export function createFollow({ camera, controls, game, hud, setFreeTarget = () =
   const unitBox = panel.querySelector('.ucard'), live = unitBox.querySelector('.live');
   const sellBtn = actions.querySelector('[data-act="sell"]');
   const upBtn = actions.querySelector('[data-act="up"]');
+  const repairBtn = actions.querySelector('[data-act="repair"]');
+  repairBtn.addEventListener('click', () => { if (sel?.type === 'unit') { const err = game.repair(sel.ref); if (err) hud.toast(err); render(); } });
   upBtn.addEventListener('click', () => { if (sel?.type === 'unit') { const err = game.upgrade(sel.ref); if (err) hud.toast(err); render(); } });
   actions.querySelector('[data-act="move"]').addEventListener('click', () => { if (sel?.type === 'unit') onMove(sel.ref); });
   sellBtn.addEventListener('click', () => {
@@ -136,6 +139,9 @@ export function createFollow({ camera, controls, game, hud, setFreeTarget = () =
       actions.hidden = false;
       // the next level's price
       const up = game.nextUpgrade(r);
+      const fixCost = game.repairCost(r); // a broken unit: the crew fixes it for free, slowly, or the player pays
+      repairBtn.hidden = fixCost === null;
+      if (fixCost !== null) { repairBtn.textContent = `Швидкий ремонт −${fixCost.toLocaleString('uk-UA')}`; repairBtn.disabled = game.state.money < fixCost; }
       upBtn.hidden = !r.alive;
       upBtn.textContent = up === null ? 'Макс. рівень' : `Прокачати −${up.toLocaleString('uk-UA')}`;
       upBtn.disabled = up === null || game.state.money < up;

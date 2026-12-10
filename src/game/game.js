@@ -5,6 +5,7 @@ import { CONFIG } from '../config.js';
 import { pointInPolygon } from '../lib/geo.js';
 import { createDrones } from './drones.js';
 import { createDefenses } from './defenses.js';
+import { quickRepairCost, QUICK } from './reliability.js';
 import { silentAudio } from '../audio/sound.js';
 import { comboMoney, fineDue, comboMult, interestOn, upgradeCost, upgradedSpec, arcadePlan } from './arcade.js';
 
@@ -51,6 +52,7 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
   defenses = createDefenses({
     scene, drones, effects, audio, conditions, groundRisk, surfaceAt: (x, z) => drones.surfaceAt(x, z),
     impact: (pos, r, dmg) => drones.blast(pos, r, dmg, 0.5), // our own missiles/drones falling in town
+    notify: (text) => emit({ type: 'adNote', text }),
   });
 
   /** A target for a hunting drone among `kinds` ('unit' AD crews, 'car', 'ped'): { label, alive(), at(v) } or null. */
@@ -188,6 +190,16 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
     set({ money: state.money - cost }, { type: 'upgraded', level: u.level });
     return null;
   }
+  /** Price of a quick repair of a broken unit, or null when it needs none (the crew fixes it for free, only slower). */
+  const repairCost = (u) => (u.alive && u.broken > QUICK ? quickRepairCost(u.spec, u.broken, u.brokenMax) : null);
+  function repair(u) {
+    const cost = repairCost(u);
+    if (cost === null) return 'Ремонт не потрібен';
+    if (state.money < cost) return 'Не вистачає грошей';
+    defenses.fix(u);
+    set({ money: state.money - cost }, { type: 'repaired', cost });
+    return null;
+  }
   const nextUpgrade = (u) => (u.alive ? upgradeCost(CONFIG.defenses[u.type], u.level ?? 1, A) : null);
 
   /** Starts an arcade run instead of the usual defence (only before the first wave). */
@@ -284,6 +296,7 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
   }
 
   function endWave() {
+    defenses.resupply(); // the supply run: ammunition, spares, service
     const safe = 100 - (state.popLost / state.popTotal) * 100;
     const base = CONFIG.waveReward + Math.round(safe * CONFIG.rewardPerSafePercent);
     audio.allClear();
@@ -398,7 +411,7 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
 
   return {
     snapshot, restore, reset,
-    state, update, place, canPlace, startWave, nextPlan, sell, refundOf, relocate, upgrade, nextUpgrade, startArcade, startPvp, syncBuilding, mirror, repairPlan, rebuild,
+    state, update, place, canPlace, startWave, nextPlan, sell, refundOf, relocate, upgrade, nextUpgrade, repair, repairCost, startArcade, startPvp, syncBuilding, mirror, repairPlan, rebuild,
     setSpeed: (speed) => set({ speed }),
     setAttackMode: (attackMode) => { if (!arcade()) set({ attackMode }); },
     onChange: (fn) => { listeners.add(fn); fn(state); },

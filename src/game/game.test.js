@@ -9,7 +9,7 @@ vi.mock('./defenses.js', () => ({
   createDefenses: () => {
     const units = [];
     return {
-      units, fpvs: [], update() {}, blast() {}, jammedAt: () => 0,
+      units, fpvs: [], update() {}, blast() {}, jammedAt: () => 0, resupply() {}, fix() {},
       place(type, x, z, heading = 0) { const u = { type, x, z, alive: true, kills: 0, level: 1, root: { rotation: { y: heading } }, spec: CONFIG.defenses[type] }; units.push(u); return u; },
       remove(u) { units.splice(units.indexOf(u), 1); },
     };

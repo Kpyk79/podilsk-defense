@@ -36,15 +36,19 @@ export const CONFIG = {
   // Imperfections: reaction (s from detection to first shot), jamChance per burst/launch (stoppage, jamTime s),
   // mag/magReload for guns, missile.failChance (motor/guidance failure: it falls on the city).
   // ttx: real-world figures shown to the player; game ranges are scaled down to fit the town.
+  // The dearer the system, the better it is: it reaches higher (maxAlt), takes faster targets (maxSpeed, m/s) and breaks less.
+  // reserve (rounds) / spare (missiles, interceptors): ammunition carried beyond the loaded magazine or launcher; the supply
+  // run refills it after every wave. breakChance: odds that one burst or launch breaks the system (growing with use),
+  // repairTime: s the crew needs to fix it by itself; the player can pay for a quick repair.
   defenses: {
     rifle: {
       kind: 'gun', name: 'Стрілець з АК-47', short: 'АК', model: 'soldier', group: 'ППО', sensor: 'eye',
       vs: ['FPV'], // shown in the shop: what it is good against
       desc: '7,62×39. Найдешевше, але влучити в шахед майже неможливо. Вночі бачить лише впритул.',
       ttx: ['Калібр 7,62×39 мм', 'Темп 600 постр./хв', 'Поч. швидкість 715 м/с', 'Ефективно по повітрю до 400 м', 'Магазин 30 набоїв'],
-      cost: 150, range: 400, maxAlt: 400, muzzleSpeed: 715, fireInterval: 0.1, burst: 5, burstPause: 1.3,
+      cost: 150, range: 400, maxAlt: 400, maxSpeed: 45, muzzleSpeed: 715, fireInterval: 0.1, burst: 5, burstPause: 1.3,
       spread: 0.012, damage: 1, turnRate: 3, tracerEvery: 3, sound: [1, 0.7],
-      reaction: 2, jamChance: 0.02, jamTime: 4, mag: 30, magReload: 3.5,
+      reaction: 2, jamChance: 0.02, jamTime: 4, mag: 30, magReload: 3.5, reserve: 150,
     },
     shotgun: {
       kind: 'gun', name: 'Група з дробовиками', short: 'ДРБ', model: 'soldier', group: 'ППО', sensor: 'eye',
@@ -53,34 +57,34 @@ export const CONFIG = {
       ttx: ['Помпова рушниця 12 калібру', 'Дріб 9 шротин', 'Ефективно до 60–100 м', 'Магазин 8 набоїв', 'Діє на FPV з оптоволокном, якого не бере РЕБ'],
       cost: 300, range: 110, maxAlt: 100, muzzleSpeed: 420, fireInterval: 0.55, burst: 2, burstPause: 0.9, pellets: 9,
       spread: 0.035, damage: 1, turnRate: 4, tracerEvery: 1, sound: [1.4, 0.6],
-      reaction: 0.8, jamChance: 0.01, jamTime: 3, mag: 8, magReload: 5, targets: ['fpv'],
+      reaction: 0.8, jamChance: 0.01, jamTime: 3, mag: 8, magReload: 5, reserve: 40, targets: ['fpv'],
     },
     mg: {
       kind: 'gun', name: 'Мобільна вогнева група', short: 'МВГ', model: 'mgTruck', group: 'ППО', sensor: 'thermal',
       vs: ['Шахеди', 'FPV', 'вночі'], // shown in the shop: what it is good against
-      desc: 'Спарений 12,7-мм кулемет на пікапі з тепловізором і прожектором. Основа нічної ППО.',
-      ttx: ['2 × M2 Browning 12,7×99 мм', 'Темп 2 × 500 постр./хв', 'Поч. швидкість 890 м/с', 'Ефективно по повітрю до 1,5 км', 'Стрічка 2 × 100', 'Тепловізор — працює вночі'],
-      cost: 900, range: 1300, maxAlt: 1200, muzzleSpeed: 890, fireInterval: 0.06, burst: 14, burstPause: 0.9,
+      desc: 'Спарений 12,7-мм кулемет на пікапі з тепловізором і прожектором. Основа нічної ППО проти шахедів і FPV; швидкі реактивні Герані їй не під силу.',
+      ttx: ['2 × M2 Browning 12,7×99 мм', 'Темп 2 × 500 постр./хв', 'Поч. швидкість 890 м/с', 'Ефективно по повітрю до 1,5 км (у грі — по цілях до 700 м)', 'Стрічка 2 × 100', 'Тепловізор — працює вночі', 'Не наздоганяє швидкі цілі: реактивні Герані й ракети'],
+      cost: 900, range: 1300, maxAlt: 700, maxSpeed: 70, muzzleSpeed: 890, fireInterval: 0.06, burst: 14, burstPause: 0.9,
       spread: 0.004, damage: 1.5, turnRate: 2.2, tracerEvery: 2, sound: [1.15, 0.8],
-      reaction: 1.5, jamChance: 0.015, jamTime: 6, mag: 200, magReload: 12,
+      reaction: 1.5, jamChance: 0.015, jamTime: 6, mag: 200, magReload: 12, reserve: 800, breakChance: 0.012, repairTime: 45,
     },
     zu23: {
       kind: 'gun', name: 'ЗУ-23-2', short: 'ЗУ', model: 'zu23', group: 'ППО', sensor: 'eye',
       vs: ['Шахеди', 'FPV'], // shown in the shop: what it is good against
       desc: 'Спарена 23-мм зенітка з оптичним прицілом. Щільний вогонь удень, вночі майже сліпа.',
-      ttx: ['2 × 23×152 мм', 'Темп 2 × 1000 постр./хв', 'Поч. швидкість 970 м/с', 'Похила дальність 2,5 км, висота 1,5 км', 'БК 2 × 50 у коробах', 'Оптичний приціл ЗАП-23'],
-      cost: 2400, range: 2200, maxAlt: 1500, muzzleSpeed: 970, fireInterval: 0.03, burst: 24, burstPause: 1.4,
+      ttx: ['2 × 23×152 мм', 'Темп 2 × 1000 постр./хв', 'Поч. швидкість 970 м/с', 'Похила дальність 2,5 км, висота 1,5 км', 'БК 2 × 50 у коробах', 'Оптичний приціл ЗАП-23', 'Не наздоганяє Герань-5 і ракети: надто швидкі'],
+      cost: 2400, range: 2200, maxAlt: 1200, maxSpeed: 125, muzzleSpeed: 970, fireInterval: 0.03, burst: 24, burstPause: 1.4,
       spread: 0.005, damage: 2, turnRate: 1.6, tracerEvery: 2, sound: [0.72, 1],
-      reaction: 2.5, jamChance: 0.03, jamTime: 8, mag: 100, magReload: 15,
+      reaction: 2.5, jamChance: 0.03, jamTime: 8, mag: 100, magReload: 15, reserve: 400, breakChance: 0.01, repairTime: 60,
     },
     gepard: {
       kind: 'gun', name: 'Gepard', short: 'GPD', model: 'gepard', group: 'ППО', sensor: 'radar',
       vs: ['Шахеди', 'будь-яка погода'], // shown in the shop: what it is good against
       desc: '35-мм гармати з радаром. Найкращий проти шахедів у будь-яку погоду, але БК швидко закінчується.',
-      ttx: ['2 × Oerlikon KDA 35×228 мм', 'Темп 2 × 550 постр./хв', 'Поч. швидкість 1175 м/с', 'Дальність 3,5–4 км, висота 3 км', 'БК 640 пострілів', 'Радар виявлення 15 км + радар супроводу'],
-      cost: 9000, range: 3500, maxAlt: 3000, muzzleSpeed: 1175, fireInterval: 0.055, burst: 16, burstPause: 0.5,
+      ttx: ['2 × Oerlikon KDA 35×228 мм', 'Темп 2 × 550 постр./хв', 'Поч. швидкість 1175 м/с', 'Дальність 3,5–4 км, висота 3 км', 'БК 640 пострілів', 'Радар виявлення 15 км + радар супроводу', 'Крилату ракету Х-101 наздогнати не встигає'],
+      cost: 9000, range: 3500, maxAlt: 3000, maxSpeed: 200, muzzleSpeed: 1175, fireInterval: 0.055, burst: 16, burstPause: 0.5,
       spread: 0.0022, damage: 3, turnRate: 2.8, tracerEvery: 2, sound: [0.6, 1.1], radar: true,
-      reaction: 1, jamChance: 0.008, jamTime: 10, mag: 640, magReload: 60,
+      reaction: 1, jamChance: 0.008, jamTime: 10, mag: 640, magReload: 60, reserve: 1280, breakChance: 0.004, repairTime: 90,
     },
     skynex: {
       kind: 'gun', name: 'Skynex', short: 'SKX', model: 'gepard', group: 'ППО', sensor: 'radar',
@@ -89,14 +93,14 @@ export const CONFIG = {
       ttx: ['Revolver Gun Mk3, 35×228 мм AHEAD', 'Темп 1000 постр./хв', 'Дальність 4 км', 'Підрив снаряда перед ціллю: 152 суббоєприпаси', 'Радар X-TAR3D'],
       cost: 14000, range: 4000, maxAlt: 3000, muzzleSpeed: 1050, fireInterval: 0.06, burst: 8, burstPause: 0.6, airburst: 7,
       spread: 0.002, damage: 3, turnRate: 3.2, tracerEvery: 2, sound: [0.55, 1.1], radar: true,
-      reaction: 0.8, jamChance: 0.006, jamTime: 10, mag: 252, magReload: 45,
+      reaction: 0.8, jamChance: 0.006, jamTime: 10, mag: 252, magReload: 45, reserve: 756, breakChance: 0.003, repairTime: 90,
     },
     interceptors: {
       kind: 'drone', name: 'Група з дронами-перехоплювачами', short: 'ДП', model: 'interceptorVan', group: 'ППО', sensor: 'fpv',
       vs: ['Шахеди'], // shown in the shop: what it is good against (too slow for the jet Geran)
       desc: 'Розрахунок запускає одноразові перехоплювачі типу P1-SUN / Sting: вони не повертаються — таранять ціль або самоліквідуються. Не літають у сильний вітер і грозу.',
       ttx: ['Тип: P1-SUN (SkyFall), Sting (Wild Hornets)', 'Швидкість до 310 км/год', 'Стеля до 5 км', 'Радіус 15–23 км (у грі 3,2 км)', 'БЧ ~800 г', 'Одноразові: назад не повертаються', 'Розрахунок веде 2 дрони одночасно', 'Ліміт вітру 14 м/с'],
-      cost: 1800, range: 3200, maxAlt: 5000, stock: 6, pilots: 2, rebuild: 18, launchInterval: 2.5, reaction: 4, // pilots: drones flown at once
+      cost: 1800, range: 3200, maxAlt: 5000, stock: 6, spare: 8, pilots: 2, rebuild: 18, launchInterval: 2.5, reaction: 4, breakChance: 0.012, repairTime: 40, // pilots: drones flown at once
       drone: { speed: 86, accel: 30, turnRate: 3.2, killChance: 0.7, battery: 300, radius: 4 },
     },
     jetInterceptors: {
@@ -104,7 +108,7 @@ export const CONFIG = {
       vs: ['Герань-4', 'Герань-5'], targets: ['jet'], // only the jet Geran: wasted on slow shaheds
       desc: 'Реактивні дрони-перехоплювачі для швидких цілей: наздоганяють Герань-4 і Герань-5, на які звичайні перехоплювачі не встигають. Дорогі й одноразові, тому по Шахедах не працюють.',
       ttx: ['Тип: дрон-перехоплювач з реактивним двигуном', 'Швидкість до 720 км/год', 'Стеля до 6 км', 'Радіус ~10 км (у грі 3,5 км)', 'Одноразові: назад не повертаються', 'Розрахунок веде 2 дрони одночасно', 'Ліміт вітру 14 м/с'],
-      cost: 7500, range: 3500, maxAlt: 6000, stock: 4, pilots: 2, rebuild: 30, launchInterval: 3, reaction: 4,
+      cost: 7500, range: 3500, maxAlt: 6000, stock: 4, spare: 4, pilots: 2, rebuild: 30, launchInterval: 3, reaction: 4, breakChance: 0.006, repairTime: 60,
       drone: { speed: 200, accel: 80, turnRate: 2.6, killChance: 0.75, battery: 90, radius: 5, jet: true },
     },
     manpads: {
@@ -113,7 +117,7 @@ export const CONFIG = {
       desc: 'Stinger з тепловою ГСН. Шахед гріється слабко — захоплює його лише зблизька. Хмари й дощ заважають.',
       ttx: ['FIM-92 Stinger', 'Дальність 4–5 км, висота до 3,8 км', 'Швидкість ~2,2 Маха (750 м/с)', 'Охолоджувана пасивна ІЧ-ГСН', 'Готовність до пуску кілька секунд', 'Не дістає високих цілей'],
       cost: 2600, range: 4000, maxAlt: 3500, salvo: 1, reload: 14, turnRate: 2.5, launchSize: 0.5,
-      reaction: 5, jamChance: 0.05, jamTime: 6, irVsShahed: 0.55,
+      reaction: 5, jamChance: 0.05, jamTime: 6, irVsShahed: 0.55, spare: 3, breakChance: 0.006, repairTime: 30,
       missile: { accel: 420, maxSpeed: 750, navGain: 4, maxG: 22, life: 9, fuse: 4, damage: 8, size: 0.6, failChance: 0.15 },
     },
     sam: {
@@ -122,7 +126,7 @@ export const CONFIG = {
       desc: 'ЗРК середньої дальності: радар + ракети з тепловою ГСН. Далеко й точно, але ракети дорогі.',
       ttx: ['Ракета IRIS-T SL', 'Дальність 40 км (у грі 6 км)', 'Висота до 20 км', 'Швидкість 3 Маха', '8 ракет на пусковій', 'Радар TRML-4D, 250 км'],
       cost: 6000, range: 6000, minAlt: 30, salvo: 8, reload: 40, turnRate: 1.2, launchSize: 1, radar: true,
-      reaction: 6, jamChance: 0.02, jamTime: 15,
+      reaction: 6, jamChance: 0.02, jamTime: 15, spare: 8, breakChance: 0.004, repairTime: 90,
       missile: { accel: 300, maxSpeed: 1000, navGain: 4, maxG: 40, life: 14, fuse: 12, damage: 10, size: 1, failChance: 0.05 },
     },
     patriot: {
@@ -131,7 +135,7 @@ export const CONFIG = {
       desc: 'Найпотужніший. Збиває крилаті ракети й реактивні Герані на всю карту. Поршневих шахедів і FPV не чіпає — ракети надто дорогі.',
       ttx: ['Ракета PAC-3 MSE', 'Дальність 35+ км (у грі 14 км)', 'Висота до 24 км', 'Швидкість 5 Махів', 'Пускова M903: до 12 ракет', 'Радар AN/MPQ-65'],
       cost: 30000, range: 14000, minAlt: 20, salvo: 8, reload: 60, turnRate: 0.8, launchSize: 1.5, radar: true,
-      targets: ['missile', 'jet'], reaction: 9, jamChance: 0.01, jamTime: 20,
+      targets: ['missile', 'jet'], reaction: 9, jamChance: 0.01, jamTime: 20, spare: 8, breakChance: 0.002, repairTime: 120,
       missile: { accel: 600, maxSpeed: 1700, navGain: 5, maxG: 60, life: 22, fuse: 5, damage: 30, size: 1.6, failChance: 0.04 },
     },
     ewGnss: {

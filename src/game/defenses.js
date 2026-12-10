@@ -10,6 +10,7 @@ import { interceptorModel, screenMarker, rangeRing } from '../render/models.js';
 import { AD_MODELS, quadModel, jetDroneModel, SEARCH_BEAM } from '../render/adModels.js';
 import { steer } from './drones.js';
 import { heightAt } from '../world/height.js';
+import { breakOdds, QUICK } from './reliability.js';
 
 const G = CONFIG.gravity;
 const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3();
@@ -27,7 +28,7 @@ const angleErr = (a, b) => Math.abs(approach(0, a - b, 9));
  * conditions(spec) → { range, grounded, notes }: what time of day and weather leave of the unit's reach.
  * impact(pos, radius, damage): something of ours fell on the city (failed missile, interceptor debris).
  */
-export function createDefenses({ scene, drones, effects, audio, conditions = (s) => ({ range: s.range, grounded: false, notes: [] }), impact = () => {}, groundRisk = () => 0, surfaceAt = heightAt }) {
+export function createDefenses({ scene, drones, effects, audio, conditions = (s) => ({ range: s.range, grounded: false, notes: [] }), impact = () => {}, groundRisk = () => 0, surfaceAt = heightAt, notify = () => {} }) {
   const units = [];
   const bullets = [];
   const missiles = [];
@@ -54,6 +55,7 @@ export function createDefenses({ scene, drones, effects, audio, conditions = (s)
       id: nextId++, type, spec, ...model, x, y, z, alive: true, cooldown: 0, shots: 0, kills: 0,
       ammo: spec.salvo ?? 0, reload: 0, stock: spec.stock ?? 0, rebuild: 0, target: null, status: 'Чергування',
       rounds: spec.mag ?? 0, jammed: 0, lock: 0, misfires: 0, failures: 0,
+      reserve: spec.reserve ?? 0, spare: spec.spare ?? 0, broken: 0, brokenMax: 0, worn: 0, breakdowns: 0,
     };
     if (spec.kind === 'ew') {
       u.zone = rangeRing(spec.range, spec.color);
@@ -93,7 +95,7 @@ export function createDefenses({ scene, drones, effects, audio, conditions = (s)
 
   /** Is (x, y, z) inside an active jammer of the given type? */
   function jammedAt(pos, jam) {
-    return units.some((u) => u.alive && !(u.moving > 0) && u.spec.jam === jam && Math.hypot(u.x - pos.x, u.z - pos.z) < u.spec.range);
+    return units.some((u) => u.alive && !(u.moving > 0) && !(u.broken > 0) && u.spec.jam === jam && Math.hypot(u.x - pos.x, u.z - pos.z) < u.spec.range);
   }
 
   function canEngage(u, d, from) {
@@ -101,6 +103,7 @@ export function createDefenses({ scene, drones, effects, audio, conditions = (s)
     const s = u.spec;
     if (s.targets && !s.targets.includes(d.spec.cls)) return false;
     if (s.drone && d.speed > s.drone.speed) return false; // an interceptor quad cannot catch a jet or a missile
+    if (s.maxSpeed && d.speed > s.maxSpeed) return false; // a cheap gun cannot lead a fast target
     if (s.maxAlt && d.pos.y > s.maxAlt) return false;
     // radar systems struggle with very low targets (ground clutter) unless they are close
     if (s.minAlt && d.pos.y < s.minAlt && d.pos.distanceTo(from) > 1500) return false;
@@ -128,6 +131,16 @@ export function createDefenses({ scene, drones, effects, audio, conditions = (s)
   }
   function maybeJam(u) {
     if (Math.random() < (u.spec.jamChance ?? 0)) { u.jammed = u.spec.jamTime; u.misfires++; }
+  }
+
+  /** A breakdown, rarer the dearer the system and likelier the more it has fired since the last service. */
+  function maybeBreak(u) {
+    u.worn++;
+    if (Math.random() >= breakOdds(u.spec, u.worn)) return;
+    u.broken = u.brokenMax = u.spec.repairTime ?? 60;
+    u.breakdowns++;
+    u.target = null; u.locked = null;
+    notify(`${u.spec.short}: несправність, екіпаж ремонтує ~${Math.round(u.broken)} с`);
   }
 
   let tick = 0;
@@ -195,9 +208,10 @@ export function createDefenses({ scene, drones, effects, audio, conditions = (s)
     u.cooldown -= dt;
     if (stoppage(u, dt)) return;
     if (u.rounds <= 0) {
+      if (u.reserve <= 0) { u.status = 'Боєкомплект вичерпано, чекаємо підвозу'; u.target = null; return; }
       u.reload -= dt;
       u.status = `Перезаряджання ${Math.ceil(u.reload)} с`;
-      if (u.reload <= 0) u.rounds = s.mag;
+      if (u.reload <= 0) { u.rounds = Math.min(s.mag, u.reserve); u.reserve -= u.rounds; }
       return;
     }
     const muzzle = u.muzzle.getWorldPosition(new THREE.Vector3());
@@ -219,7 +233,7 @@ export function createDefenses({ scene, drones, effects, audio, conditions = (s)
     if (u.rounds <= 0) u.reload = s.magReload;
     const burstEnd = u.shots % s.burst === 0;
     u.cooldown = burstEnd ? s.burstPause : s.fireInterval;
-    if (burstEnd) maybeJam(u);
+    if (burstEnd) { maybeJam(u); maybeBreak(u); }
     for (let k = 0; k < (s.pellets ?? 1); k++) { // a shotgun fires a cloud of pellets
       const jitter = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(2 * s.spread);
       const dir = aim.clone().add(jitter).normalize();
@@ -233,9 +247,10 @@ export function createDefenses({ scene, drones, effects, audio, conditions = (s)
     const s = u.spec;
     if (u.dish && s.model === 'sam') u.dish.rotation.y += dt * 2.5;
     if (u.ammo <= 0) {
+      if (u.spare <= 0) { u.status = 'Ракети закінчились, чекаємо підвозу'; return; }
       u.reload -= dt;
       u.status = `Перезаряджання ${Math.ceil(u.reload)} с`;
-      if (u.reload <= 0) u.ammo = s.salvo;
+      if (u.reload <= 0) { u.ammo = Math.min(s.salvo, u.spare); u.spare -= u.ammo; }
       return;
     }
     u.cooldown -= dt;
@@ -252,7 +267,8 @@ export function createDefenses({ scene, drones, effects, audio, conditions = (s)
     if (!ready || angleErr(yaw, u.yaw.rotation.y) > 0.06 || u.cooldown > 0) return;
     u.cooldown = 1.2;
     maybeJam(u);
-    if (u.jammed > 0) return;
+    maybeBreak(u);
+    if (u.jammed > 0 || u.broken > 0) return;
     u.ammo--;
     if (u.ammo <= 0) u.reload = s.reload;
     const launchDir = new THREE.Vector3(0, 0, -1).applyQuaternion(u.pitch.getWorldQuaternion(new THREE.Quaternion()));
@@ -270,20 +286,21 @@ export function createDefenses({ scene, drones, effects, audio, conditions = (s)
     const s = u.spec;
     if (u.dish) u.dish.rotation.y += dt * 1.5;
     const own = fpvs.filter((f) => f.unit === u).length;
-    if (u.stock + own < s.stock) {
+    if (u.stock + own < s.stock && u.spare > 0) { // the crew readies another from the spares
       u.rebuild -= dt;
-      if (u.rebuild <= 0) { u.stock++; u.rebuild = s.rebuild; }
+      if (u.rebuild <= 0) { u.stock++; u.spare--; u.rebuild = s.rebuild; }
     }
     u.cooldown -= dt;
     if (u.env.grounded) { u.status = `Політи неможливі: ${u.env.notes.at(-1)}`; return; }
     const base = u.muzzle.getWorldPosition(new THREE.Vector3());
     const target = chooseTarget(u, base, fpvs);
-    u.status = `Дронів: ${u.stock} на базі, ${own} у повітрі${own >= s.pilots ? ' (обидва оператори зайняті)' : ''}`;
+    u.status = `Дронів: ${u.stock} на базі, ${own} у повітрі${own >= s.pilots ? ' (обидва оператори зайняті)' : ''}${u.stock + own + u.spare <= 0 ? ' · запас вичерпано, чекаємо підвозу' : ''}`;
     if (!target || u.stock <= 0 || own >= s.pilots || u.cooldown > 0 || !tracking(u, target, dt)) return;
     u.locked = null; // the next launch needs its own target check
     if (fpvs.some((f) => f.target === target)) return; // one interceptor per target at a time
     u.stock--;
     u.cooldown = s.launchInterval;
+    maybeBreak(u);
     const obj = s.drone.jet ? jetDroneModel() : quadModel();
     obj.add(screenMarker('#7dff8a', 0.014));
     obj.position.copy(base);
@@ -438,6 +455,12 @@ export function createDefenses({ scene, drones, effects, audio, conditions = (s)
       u.env = conditions(u.spec);
       u.hot = (u.hot ?? 0) - dt;
       if (u.moving > 0) { u.moving -= dt; u.status = `Передислокація, ${Math.ceil(u.moving)} с`; continue; }
+      if (u.broken > 0) { // out of action while the crew fixes it
+        u.broken -= dt;
+        if (u.broken > 0) { u.status = `Несправність: ремонт ${Math.ceil(u.broken)} с`; continue; }
+        u.broken = 0;
+        notify(`${u.spec.short}: ремонт завершено`);
+      }
       const k = u.spec.kind;
       if (k === 'gun') updateGun(u, dt);
       else if (k === 'missile') updateMissileUnit(u, dt);
@@ -456,5 +479,17 @@ export function createDefenses({ scene, drones, effects, audio, conditions = (s)
     }
   }
 
-  return { units, fpvs, place, remove, relocate, update, blast, jammedAt };
+  /** The supply run between waves: loaded weapons topped up, the reserve refilled, a service that clears the wear and stoppages. */
+  function resupply() {
+    for (const u of units) {
+      if (!u.alive) continue;
+      const s = u.spec;
+      Object.assign(u, { rounds: s.mag ?? 0, ammo: s.salvo ?? 0, stock: s.stock ?? 0, reserve: s.reserve ?? 0, spare: s.spare ?? 0, worn: 0, jammed: 0, reload: 0 });
+    }
+  }
+
+  /** A paid quick repair: the rest of the work takes only a few seconds. */
+  function fix(u) { if (u.broken > QUICK) u.broken = QUICK; }
+
+  return { units, fpvs, place, remove, relocate, update, blast, jammedAt, resupply, fix };
 }
