@@ -295,6 +295,8 @@ export function buildBuildings(data, scene, { modelled = () => false } = {}) {
       const geo = meshes[key].geometry;
       const pos = geo.attributes.position.array, col = geo.attributes.color.array;
       const o = original[key];
+      geo.attributes.position.addUpdateRange(start * 3, count * 3);
+      geo.attributes.color.addUpdateRange(start * 3, count * 3);
       for (let i = start * 3; i < (start + count) * 3; i += 3) {
         if (b.shattered) { pos[i] = b.cx; pos[i + 1] = b.base - 5; pos[i + 2] = b.cz; continue; } // its pieces stand in for it
         pos[i] = o.pos[i];
@@ -320,5 +322,5 @@ export function buildBuildings(data, scene, { modelled = () => false } = {}) {
     redraw(b);
   }
 
-  return { buildings, meshes, near, redraw, rebuild, shatter, updateDebris: fracture.update };
+  return { buildings, meshes, near, redraw, rebuild, shatter, updateDebris: fracture.update, drawDebris: fracture.draw };
 }

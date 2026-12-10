@@ -9,7 +9,7 @@ import { enemyModel, screenMarker } from '../render/models.js';
 // on-screen marker colour and size, engine sound, by enemy class
 export const MARKER = { drone: ['#ff4a3a', 0.025], jet: ['#ff8a2a', 0.027], missile: ['#ffcf4a', 0.03], fpv: ['#ff4ad8', 0.02] };
 const SOUND = { drone: 'shahed', jet: 'missile', missile: 'missile', fpv: 'fpv' }; // spec.sound overrides (molniya)
-const tmp = new THREE.Vector3();
+const tmp = new THREE.Vector3(), GOAL = new THREE.Vector3(), WANT = new THREE.Vector3();
 const DEG = Math.PI / 180;
 
 /** Rotates unit vector `dir` toward unit vector `want` by at most `maxAngle` radians (in place). */
@@ -29,6 +29,9 @@ export function spawnPoint(deg, radius, altitude) {
 export function createDrones({ scene, city, effects, audio, hooks }) {
   const list = [];
   let nextId = 1;
+  // nothing stands higher than this above the ground next to it (+ slope): above it the roof check is skipped
+  const ROOFS = city.buildings.reduce((m, b) => Math.max(m, b.top - b.base), 0) + 25;
+  const hitsSurface = (p, ground, lift = 0) => p.y - ground < ROOFS && p.y <= surfaceAt(p.x, p.z) + lift;
 
   function pickBuilding() {
     const alive = city.buildings.filter((b) => !b.destroyed);
@@ -192,7 +195,7 @@ export function createDrones({ scene, city, effects, audio, hooks }) {
         d.obj.rotation.x += d.spin.x * dt; d.obj.rotation.y += d.spin.y * dt; d.obj.rotation.z += d.spin.z * dt;
         d.obj.position.copy(d.pos);
         effects.trail(d.pos, 'wreck');
-        if (d.pos.y <= surfaceAt(d.pos.x, d.pos.z)) {
+        if (hitsSurface(d.pos, heightAt(d.pos.x, d.pos.z))) {
           const live = Math.random() < 0.35; // wreckage may still carry the warhead
           blast(d.pos, spec.blastRadius * (live ? 0.8 : 0.3), spec.blastDamage * (live ? 0.6 : 0.1), live ? 0.9 : 0.4);
           remove(d);
@@ -204,7 +207,7 @@ export function createDrones({ scene, city, effects, audio, hooks }) {
       if (d.state === 'falling') continue; // EW cut its link
       if (d.prey) { if (d.prey.alive()) d.prey.at(d.aim); else d.prey = null; } // the operator follows a moving target
       // where the drone will really go: its own (possibly wrong) idea of the target
-      const goal = tmp.copy(d.aim).sub(d.navErr).clone();
+      const goal = GOAL.copy(d.aim).sub(d.navErr);
       const flat = Math.hypot(goal.x - d.pos.x, goal.z - d.pos.z);
       if (d.transit && d.pos.x * d.dir.x + d.pos.z * d.dir.z > 0 && Math.hypot(d.pos.x, d.pos.z) > CONFIG.spawnRadius * 1.05) {
         remove(d); // flew on past the town
@@ -220,8 +223,8 @@ export function createDrones({ scene, city, effects, audio, hooks }) {
       // FPVs hop over roofs on the way (surfaceAt), missiles follow the terrain
       const cruiseY = (hug ? (d.spec.cls === 'fpv' ? surfaceAt(d.pos.x, d.pos.z) : ground) + d.altitude : Math.max(d.altitude, ground + 40)) + Math.sin(d.wobble * 0.7) * 4;
       const want = diving
-        ? goal.clone().sub(d.pos).normalize()
-        : new THREE.Vector3(goal.x - d.pos.x, (cruiseY - d.pos.y) * 8, goal.z - d.pos.z).normalize();
+        ? WANT.copy(goal).sub(d.pos).normalize()
+        : WANT.set(goal.x - d.pos.x, (cruiseY - d.pos.y) * 8, goal.z - d.pos.z).normalize();
       steer(d.dir, want, spec.turnRate * (diving ? 3 : 1) * dt);
       d.speed = spec.speed * (diving ? 1.45 : 1);
       d.pos.addScaledVector(d.dir, d.speed * dt);
@@ -234,7 +237,7 @@ export function createDrones({ scene, city, effects, audio, hooks }) {
       d.distToTarget = Math.hypot(d.aim.x - d.pos.x, d.aim.z - d.pos.z);
       d.eta = d.transit ? Infinity : d.distToTarget / d.speed;
 
-      if (d.pos.y <= surfaceAt(d.pos.x, d.pos.z) + 0.5 || (diving && d.pos.distanceTo(goal) < 2)) {
+      if (hitsSurface(d.pos, ground, 0.5) || (diving && d.pos.distanceTo(goal) < 2)) {
         blast(d.pos, spec.blastRadius, spec.blastDamage, { missile: 2, jet: 1.5, drone: 1.2, fpv: 0.4 }[spec.cls]);
         remove(d);
       }

@@ -93,9 +93,11 @@ export function createDefenses({ scene, drones, effects, audio, conditions = (s)
     u.zone?.position.set(x, y + 0.6, z);
   }
 
+  let jamTick = -1, jammers = []; // the working jammers, listed once per step
   /** Is (x, y, z) inside an active jammer of the given type? */
   function jammedAt(pos, jam) {
-    return units.some((u) => u.alive && !(u.moving > 0) && !(u.broken > 0) && u.spec.jam === jam && Math.hypot(u.x - pos.x, u.z - pos.z) < u.spec.range);
+    if (jamTick !== tick) { jamTick = tick; jammers = units.filter((u) => u.spec.jam && u.alive && !(u.moving > 0) && !(u.broken > 0)); }
+    return jammers.some((u) => u.spec.jam === jam && Math.hypot(u.x - pos.x, u.z - pos.z) < u.spec.range);
   }
 
   function canEngage(u, d, from) {

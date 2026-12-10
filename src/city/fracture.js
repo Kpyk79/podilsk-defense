@@ -142,7 +142,7 @@ const append = (dst, src) => { for (let i = 0; i < src.length; i++) dst.push(src
 
 /** mats: material key → material for pieces. */
 export function createFracture(scene, mats) {
-  const active = [];
+  const active = [], pending = new Set(); // pending: ruins whose pieces moved since the last draw
   const dq = new THREE.Quaternion(), ax = new THREE.Vector3(), tmp = new THREE.Vector3(), tn = new THREE.Vector3();
 
   /**
@@ -202,6 +202,7 @@ export function createFracture(scene, mats) {
     if (settle) {
       for (const p of pieces) p.tr = 0;
       for (let i = 0; i < 300 && step(s, 1 / 20); i++);
+      write(s);
     } else active.push(s);
     return s;
   }
@@ -225,8 +226,7 @@ export function createFracture(scene, mats) {
   /** Advances one shattered building; false once every piece is at rest. */
   function step(s, dt) {
     s.t += dt;
-    let busy = false, moved = false;
-    const P = s.geo.attributes.position.array, N = s.geo.attributes.normal.array;
+    let busy = false;
     for (const p of s.pieces) {
       if (p.state === 2) continue;
       busy = true;
@@ -256,21 +256,48 @@ export function createFracture(scene, mats) {
         p.q.slerp(p.tq, Math.min(1, dt * 6));
         if (p.q.angleTo(p.tq) < 0.02) { p.q.copy(p.tq); p.state = 2; }
       }
-      moved = true;
-      for (let i = 0; i < p.count * 3; i += 3) {
-        tmp.set(p.local[i], p.local[i + 1], p.local[i + 2]).applyQuaternion(p.q).add(p.pos);
-        const o = p.start * 3 + i;
-        P[o] = tmp.x; P[o + 1] = tmp.y; P[o + 2] = tmp.z;
-        tmp.set(p.lnrm[i], p.lnrm[i + 1], p.lnrm[i + 2]).applyQuaternion(p.q);
-        N[o] = tmp.x; N[o + 1] = tmp.y; N[o + 2] = tmp.z;
-      }
+      p.dirty = true;
+      s.dirty = true;
     }
-    if (moved) { s.geo.attributes.position.needsUpdate = true; s.geo.attributes.normal.needsUpdate = true; }
     return busy;
   }
 
-  function update(dt) {
-    for (let i = active.length - 1; i >= 0; i--) if (!step(active[i], Math.min(dt, 1 / 30))) active.splice(i, 1);
+  /** Moves the vertices of the pieces that moved to where they are now; uploads only that span. */
+  function write(s) {
+    const pa = s.geo.attributes.position, na = s.geo.attributes.normal, P = pa.array, N = na.array;
+    let lo = Infinity, hi = -1;
+    for (const p of s.pieces) {
+      if (!p.dirty) continue;
+      p.dirty = false;
+      const { x, y, z, w } = p.q, px = p.pos.x, py = p.pos.y, pz = p.pos.z;
+      // the rotation as a matrix, once per piece rather than once per vertex
+      const a = 1 - 2 * (y * y + z * z), b = 2 * (x * y - z * w), c = 2 * (x * z + y * w);
+      const d = 2 * (x * y + z * w), e = 1 - 2 * (x * x + z * z), f = 2 * (y * z - x * w);
+      const g = 2 * (x * z - y * w), h = 2 * (y * z + x * w), k = 1 - 2 * (x * x + y * y);
+      const L = p.local, R = p.lnrm, o0 = p.start * 3;
+      for (let i = 0; i < p.count * 3; i += 3) {
+        const o = o0 + i, lx = L[i], ly = L[i + 1], lz = L[i + 2], nx = R[i], ny = R[i + 1], nz = R[i + 2];
+        P[o] = a * lx + b * ly + c * lz + px; P[o + 1] = d * lx + e * ly + f * lz + py; P[o + 2] = g * lx + h * ly + k * lz + pz;
+        N[o] = a * nx + b * ny + c * nz; N[o + 1] = d * nx + e * ny + f * nz; N[o + 2] = g * nx + h * ny + k * nz;
+      }
+      lo = Math.min(lo, o0); hi = Math.max(hi, o0 + p.count * 3);
+    }
+    s.dirty = false;
+    if (hi < 0) return;
+    for (const at of [pa, na]) { at.addUpdateRange(lo, hi - lo); at.needsUpdate = true; }
   }
-  return { shatter, update };
+
+  function update(dt) {
+    for (let i = active.length - 1; i >= 0; i--) {
+      const s = active[i];
+      if (!step(s, Math.min(dt, 1 / 30))) active.splice(i, 1);
+      if (s.dirty) pending.add(s);
+    }
+  }
+  /** Once a frame, before rendering: the pieces' vertices follow their physics. */
+  function draw() {
+    for (const s of pending) write(s);
+    pending.clear();
+  }
+  return { shatter, update, draw };
 }

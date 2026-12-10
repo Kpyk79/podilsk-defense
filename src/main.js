@@ -210,6 +210,7 @@ async function start() {
     // fixed substeps keep bullets/missiles stable at x4 speed and on slow phones
     const steps = Math.ceil(frame / MAX_STEP);
     for (let i = 0; i < steps; i++) game.update(frame / steps);
+    city.drawDebris?.();
     terrain.update(frame);
     environment.update(frame, view.controls.target);
     traffic.update(frame, { daylight: environment.env.daylight, alarmOn: game.state.waveActive, hour: environment.state.hour, view: view.controls.target });

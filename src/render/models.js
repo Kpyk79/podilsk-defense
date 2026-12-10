@@ -1,6 +1,7 @@
 // Low-poly vehicle, drone and missile models built from primitives (no external assets).
 import * as THREE from 'three';
 import { softDot } from './textures.js';
+import { mergeByMaterial } from './mergeStatic.js';
 
 export const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, metalness: 0.3, ...o });
 export const OLIVE = mat('#4b5233', { roughness: 0.8 });
@@ -187,9 +188,17 @@ function molniya() {
 
 const DRONE_MODELS = { molniya, shahed: geran2, geran4: () => jetGeran(false), geran5: () => jetGeran(true), banderol, missile: kh101, fpv: () => fpvQuad(false), fpvFiber: () => fpvQuad(true) };
 const templates = {};
+/** One draw call per material instead of one per part; the spinning 'prop' is kept as it is. */
+function compact(g) {
+  const prop = g.getObjectByName('prop'), parent = prop?.parent;
+  parent?.remove(prop);
+  mergeByMaterial(g);
+  if (prop) parent.add(prop);
+  return g;
+}
 /** A copy of the model for an enemy kind; geometry and materials are shared between copies. */
 export function enemyModel(kind) {
-  templates[kind] ??= shadows(DRONE_MODELS[kind]());
+  templates[kind] ??= compact(shadows(DRONE_MODELS[kind]()));
   return templates[kind].clone();
 }
 
