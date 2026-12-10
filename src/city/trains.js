@@ -173,5 +173,13 @@ export function createTrains({ scene, rails }) {
     }
   }
 
-  return { update, trains };
+  /** A train for a Shahed to hunt: { label, alive(), at(v) } following its locomotive, or null. */
+  function prey() {
+    const live = trains.filter((t) => t.route);
+    const t = live[rnd(live.length)];
+    const P = { x: 0, z: 0 };
+    return t ? { label: 'Поїзд', alive: () => !!t.route, at: (v) => { pointAt(t, t.head, P); return v.set(P.x, heightAt(P.x, P.z) + 3, P.z); } } : null;
+  }
+
+  return { update, trains, prey };
 }

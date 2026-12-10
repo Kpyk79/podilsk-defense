@@ -137,7 +137,7 @@ async function start() {
   environment.init();
   let notify = () => {};
   const emergency = createEmergency({ scene: view.scene, graph: carGraph, effects, audio, onEvent: (t) => notify(t) });
-  const game = createGame({ scene: view.scene, city, effects, audio, conditions: environment.effect, traffic, emergency });
+  const game = createGame({ scene: view.scene, city, effects, audio, conditions: environment.effect, traffic, emergency, trains });
 
   let placement = null, attack = null;
   const hud = createHud(game, { onSelect: (k) => placement?.setKind(k), audio, getPlan: () => attack.plan() });

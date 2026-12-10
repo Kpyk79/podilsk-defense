@@ -158,7 +158,7 @@ export const CONFIG = {
   // cls: drone (piston, prop) | jet (jet-powered drone) | missile (cruise missile) | fpv (short-range attack quad)
   // nav: gnss (jammable, CRPA helps) | ins (inertial, ignores EW) | rf (radio-controlled, EW cuts the link) | fiber (optical fibre, EW-proof)
   drones: {
-    shahed: { cls: 'drone', name: 'Герань-2 (Шахед-136)', short: 'Г-2', speed: 52, hp: 4, altitude: 140, diveDist: 600, blastRadius: 30, blastDamage: 260, radius: 2.6, turnRate: 0.5, reward: 60, nav: 'gnss', max: 80 },
+    shahed: { cls: 'drone', name: 'Герань-2 (Шахед-136)', short: 'Г-2', speed: 52, hp: 4, altitude: 140, diveDist: 600, blastRadius: 30, blastDamage: 260, radius: 2.6, turnRate: 0.5, reward: 60, nav: 'gnss', max: 80, trainShare: 0.25 }, // trainShare: launched at a moving train when one is about
     geran4: { cls: 'jet', name: 'Герань-4 (реактивна)', short: 'Г-4', speed: 105, hp: 4, altitude: 300, diveDist: 800, blastRadius: 32, blastDamage: 300, radius: 2.4, turnRate: 0.45, reward: 140, nav: 'gnss', max: 40 },
     geran5: { cls: 'jet', name: 'Герань-5 (реактивна)', short: 'Г-5', speed: 165, hp: 5, altitude: 500, diveDist: 1000, blastRadius: 40, blastDamage: 420, radius: 2.8, turnRate: 0.4, reward: 220, nav: 'gnss', max: 30 },
     banderol: { cls: 'missile', name: 'Бандероль (мала крилата ракета)', short: 'БНД', speed: 190, hp: 4, altitude: 70, diveDist: 400, blastRadius: 35, blastDamage: 380, radius: 1.6, turnRate: 0.8, reward: 160, nav: 'ins', max: 30 },

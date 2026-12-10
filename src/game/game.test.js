@@ -113,6 +113,14 @@ describe('back to the main menu', () => {
 });
 
 describe('hunting drones', () => {
+  it('a Shahed can be sent after a train', () => {
+    const train = { label: 'Поїзд', alive: () => true, at: (v) => v.set(5, 3, 6) };
+    newGame(town(), null);
+    expect(droneHooks.pickPrey(['train'])).toBe(null); // no trains on this map
+    createGame({ scene: null, city: town(), effects: {}, conditions: {}, trains: { prey: () => train } });
+    expect(droneHooks.pickPrey(['train'])).toBe(train);
+  });
+
   it('pick an AD crew or traffic by their prey list, following the target as it moves', () => {
     const car = { label: 'Автомобіль', alive: () => true, at: (v) => v.set(1, 2, 3) };
     const g = newGame(town(), { prey: (k) => (k === 'car' ? car : null) });

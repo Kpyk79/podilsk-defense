@@ -10,7 +10,7 @@ import { comboMoney, fineDue, comboMult, interestOn, upgradeCost, upgradedSpec, 
 
 const A = CONFIG.arcade;
 
-export function createGame({ scene, city, effects, audio = silentAudio, conditions, traffic = null, emergency = null }) {
+export function createGame({ scene, city, effects, audio = silentAudio, conditions, traffic = null, emergency = null, trains = null }) {
   const listeners = new Set();
   /** A game before its first wave. */
   const fresh = () => ({
@@ -56,6 +56,7 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
   /** A target for a hunting drone among `kinds` ('unit' AD crews, 'car', 'ped'): { label, alive(), at(v) } or null. */
   function pickPrey(kinds) {
     for (const kind of [...kinds].sort(() => Math.random() - 0.5)) {
+      if (kind === 'train') { const p = trains?.prey?.(); if (p) return p; continue; }
       if (kind !== 'unit') { const p = traffic?.prey?.(kind); if (p) return p; continue; }
       const alive = defenses.units.filter((u) => u.alive && u.spec.kind !== 'ew');
       const u = alive[Math.floor(Math.random() * alive.length)];

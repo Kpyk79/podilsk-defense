@@ -59,7 +59,7 @@ export function createDrones({ scene, city, effects, audio, hooks }) {
     let pos = spawnPoint(bearing, CONFIG.spawnRadius, altitude);
     let aim, label;
     // hunters (FPV, Molniya) go for what moves: people, cars, AD crews; launched a few km out from a relay
-    const prey = spec.prey && hooks.pickPrey?.(spec.prey);
+    const prey = (spec.prey && hooks.pickPrey?.(spec.prey)) || (!transit && Math.random() < (spec.trainShare ?? 0) && hooks.pickPrey?.(['train'])) || null;
     if (prey) {
       aim = prey.at(new THREE.Vector3());
       label = prey.label;
