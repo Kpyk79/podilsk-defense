@@ -62,6 +62,11 @@ export function createMainMenu({ game, hud, audio, camera, controls, labels, pvp
         const top = box.querySelector('.top3');
         if (top) top.innerHTML = rows ? `<h4>Лідери</h4>${boardHtml(rows)}` : '';
       } },
+    pvp && backendOn() && { id: 'pvp', label: 'PvP (тест)', sub: 'Оборона проти атаки, онлайн', info: true, card: () => `<h3>PvP · тестова версія</h3>
+      <p>Двоє гравців, кожен на своєму пристрої. Один обороняє місто, інший складає хвилі атаки зі свого бюджету. Атака не бачить ППО.</p>
+      <p>${CONFIG.pvp.rounds} раундів. Атака перемагає, якщо зруйновано ${CONFIG.pvp.losePercent}% міста; оборона — якщо місто вистояло.</p>
+      <h4>Створити гру</h4><div class="mm-row"><button class="btn panel primary" data-pvp="defense">Я обороняю</button><button class="btn panel primary" data-pvp="attack">Я атакую</button></div>
+      <h4>Приєднатися за кодом</h4><div class="mm-row"><input class="pvpcode" maxlength="5" placeholder="КОД" autocomplete="off"><button class="btn panel" data-pvp="join">Приєднатися</button></div>` },
     leaderboardOn() && { id: 'board', label: 'Таблиця лідерів', info: true,
       card: async (box) => {
         box.innerHTML = '<h3>Таблиця лідерів</h3><p class="muted">Завантаження…</p>';
@@ -72,11 +77,6 @@ export function createMainMenu({ game, hud, audio, camera, controls, labels, pvp
       const got = loadUnlocked();
       return `<h3>Досягнення <small class="muted">${got.size} з ${ACHIEVEMENTS.length}</small></h3><ul class="achs">${ACHIEVEMENTS.map((a) => `<li class="${got.has(a.id) ? 'got' : ''}"><span>${a.icon}</span><b>${a.name}</b><small>${a.desc}</small></li>`).join('')}</ul>`;
     } },
-    pvp && backendOn() && { id: 'pvp', label: 'PvP (тест)', sub: 'Оборона проти атаки, онлайн', info: true, card: () => `<h3>PvP · тестова версія</h3>
-      <p>Двоє гравців, кожен на своєму пристрої. Один обороняє місто, інший складає хвилі атаки зі свого бюджету. Атака не бачить ППО.</p>
-      <p>${CONFIG.pvp.rounds} раундів. Атака перемагає, якщо зруйновано ${CONFIG.pvp.losePercent}% міста; оборона — якщо місто вистояло.</p>
-      <h4>Створити гру</h4><div class="mm-row"><button class="btn panel primary" data-pvp="defense">Я обороняю</button><button class="btn panel primary" data-pvp="attack">Я атакую</button></div>
-      <h4>Приєднатися за кодом</h4><div class="mm-row"><input class="pvpcode" maxlength="5" placeholder="КОД" autocomplete="off"><button class="btn panel" data-pvp="join">Приєднатися</button></div>` },
     { id: 'settings', label: 'Налаштування', info: true, card: (box) => settings(box) },
     { id: 'how', label: 'Як грати', info: true, card: () => `<h3>Як грати</h3>${HOW}` },
   ].filter(Boolean);
