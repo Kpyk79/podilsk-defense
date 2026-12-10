@@ -23,6 +23,7 @@ const TRAINS = [
   { name: 'Вантажний', speed: 13, make: () => ['loco', 'loco', ...Array.from({ length: 12 + rnd(10) }, () => ['tank', 'box', 'hopper'][rnd(3)])] },
 ];
 const rnd = (n) => Math.floor(Math.random() * n);
+const WRECK = '#2b2622'; // a burnt-out car
 
 function carGeometry(k) {
   const { len, w, h } = CARS[k];
@@ -139,7 +140,11 @@ export function createTrains({ scene, rails }) {
     for (const m of Object.values(meshes)) m.count = 0;
     for (const t of trains) {
       if (!t.route) continue;
-      t.head += t.speed * dt;
+      if (t.wreck > 0) { // a hit train stands burnt out on the line, then is cleared away and runs again elsewhere
+        t.wreck -= dt;
+        if (t.wreck <= 0) { t.colors = t.cars.map((k) => CARS[k].colors[rnd(CARS[k].colors.length)]); spawn(t); }
+      }
+      t.head += (t.wreck > 0 ? 0 : t.speed) * dt;
       while (t.at.at(-1) - t.head < 300) {
         if (!extend(t)) { // dead end ahead: stop at the buffer, then the train is moved elsewhere
           t.head = Math.min(t.head, t.at.at(-1) - 2);
@@ -173,13 +178,40 @@ export function createTrains({ scene, rails }) {
     }
   }
 
-  /** A train for a Shahed to hunt: { label, alive(), at(v) } following its locomotive, or null. */
-  function prey() {
-    const live = trains.filter((t) => t.route);
-    const t = live[rnd(live.length)];
-    const P = { x: 0, z: 0 };
-    return t ? { label: 'Поїзд', alive: () => !!t.route, at: (v) => { pointAt(t, t.head, P); return v.set(P.x, heightAt(P.x, P.z) + 3, P.z); } } : null;
+  /**
+   * A blast at pos: cars within reach are burnt out and the train stops. Passenger cars count casualties,
+   * freight only its crew. Returns { killed, injured }.
+   */
+  function blast(pos, radius) {
+    let killed = 0, injured = 0;
+    const C = { x: 0, z: 0 };
+    for (const t of trains) {
+      if (!t.route) continue;
+      let s = t.head, hit = false;
+      t.cars.forEach((k, i) => {
+        const c = CARS[k];
+        pointAt(t, Math.max(t.at[0], s - c.len / 2), C);
+        s -= c.len + GAP;
+        const d = Math.hypot(C.x - pos.x, C.z - pos.z) - c.len / 2;
+        if (d > radius) return;
+        hit = true;
+        t.colors[i] = WRECK;
+        const people = k === 'coach' || k === 'emu' ? 1 : 0.15;
+        killed += Math.round(people * Math.random() * (d < radius * 0.4 ? 3 : 1));
+        injured += Math.round(people * (1 + Math.random() * 5));
+      });
+      if (hit) t.wreck = 90;
+    }
+    return { killed, injured };
   }
 
-  return { update, trains, prey };
+  /** A train for a Shahed to hunt: { label, alive(), at(v) } following its locomotive, or null. */
+  function prey() {
+    const live = trains.filter((t) => t.route && !(t.wreck > 0));
+    const t = live[rnd(live.length)];
+    const P = { x: 0, z: 0 };
+    return t ? { label: 'Поїзд', alive: () => !!t.route && !(t.wreck > 0), at: (v) => { pointAt(t, t.head, P); return v.set(P.x, heightAt(P.x, P.z) + 3, P.z); } } : null;
+  }
+
+  return { update, trains, prey, blast };
 }

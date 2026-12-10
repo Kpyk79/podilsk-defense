@@ -117,8 +117,10 @@ describe('hunting drones', () => {
     const train = { label: 'Поїзд', alive: () => true, at: (v) => v.set(5, 3, 6) };
     newGame(town(), null);
     expect(droneHooks.pickPrey(['train'])).toBe(null); // no trains on this map
-    createGame({ scene: null, city: town(), effects: {}, conditions: {}, trains: { prey: () => train } });
+    const g = createGame({ scene: null, city: town(), effects: {}, conditions: {}, trains: { prey: () => train, blast: () => ({ killed: 2, injured: 3 }) } });
     expect(droneHooks.pickPrey(['train'])).toBe(train);
+    droneHooks.impact({ x: 5, y: 3, z: 6 }); // the hit counts the people on the train
+    expect(g.state).toMatchObject({ killed: 2, injured: 3 });
   });
 
   it('pick an AD crew or traffic by their prey list, following the target as it moves', () => {
