@@ -77,7 +77,8 @@ export function createAttackPanel({ game, hud, scene, placement }) {
     placement.setTargetPicker(null);
     refresh();
   }
-  function togglePicking() {
+  /** once: the main-screen button marks a single target and switches itself off, so stray taps add nothing. */
+  function togglePicking(once = false) {
     if (picking) return stopPicking();
     if (game.state.attackMode !== 'manual') game.setAttackMode('manual'); // marked targets belong to the manual plan
     hud.select(null);
@@ -86,20 +87,21 @@ export function createAttackPanel({ game, hud, scene, placement }) {
       if (plan.targets.length >= MAX_TARGETS) return hud.toast(`Не більше ${MAX_TARGETS} цілей`);
       plan.targets = [...plan.targets, { x: p.x, z: p.z }];
       markers.push(targetMarker(p.x, p.z));
+      if (once) { stopPicking(); return hud.toast(`Ціль ${plan.targets.length}/${MAX_TARGETS} позначено. Ще одна — натисни «Цілі» знову`); }
       hud.toast(`Ціль ${plan.targets.length}/${MAX_TARGETS}`);
       refresh();
     });
-    hud.toast('Торкайся карти, щоб позначити цілі');
+    hud.toast(once ? 'Торкнися карти, щоб позначити ціль' : 'Торкайся карти, щоб позначити цілі');
     refresh();
   }
-  $('[data-act="pick"]').addEventListener('click', togglePicking);
+  $('[data-act="pick"]').addEventListener('click', () => togglePicking());
 
   // main-screen shortcut: mark strike targets without opening the planner
   const markBtn = document.createElement('button');
   markBtn.className = 'btn panel side-btn';
   markBtn.title = 'Позначити цілі на карті';
   markBtn.innerHTML = `${ICON.target}<span class="t">Цілі</span>`;
-  markBtn.addEventListener('click', togglePicking);
+  markBtn.addEventListener('click', () => togglePicking(true));
   hud.actions.prepend(markBtn);
 
   $('[data-act="clear"]').addEventListener('click', () => {
