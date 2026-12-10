@@ -163,7 +163,7 @@ export function createAudio(camera) {
   /** Looping engine attached to a moving object. kind: 'shahed', 'interceptor', 'fpv', 'molniya' (props) or 'missile' (jet roar). */
   function engine(kind, pos) {
     if (!ready()) return { update() {}, stop() {} };
-    const out = panner(pos, kind === 'missile' ? 120 : 70);
+    const out = panner(pos, kind === 'missile' ? 120 : kind === 'fire' ? 40 : 70);
     const vol = ctx.createGain();
     vol.gain.value = 0;
     vol.gain.linearRampToValueAtTime(kind === 'missile' ? 0.5 : 0.35, ctx.currentTime + 1);
@@ -178,6 +178,26 @@ export function createAudio(camera) {
       s.connect(vol);
       s.start(ctx.currentTime, Math.random() * s.buffer.duration); // desync engines in a swarm
       nodes.push({ start() {}, stop: (t) => s.stop(t) });
+    } else if (kind === 'fire') {
+      // a blaze: low roar of the flames, and crackles — bright noise let through only on the peaks of a slow random signal
+      const roar = noiseSrc();
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 320;
+      roar.connect(lp).connect(vol);
+      const crackle = noiseSrc();
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 2200;
+      const gate = ctx.createGain();
+      gate.gain.value = 0;
+      const pops = noiseSrc();
+      pops.playbackRate.value = 0.0025; // ~110 random steps a second
+      const peaks = ctx.createWaveShaper();
+      peaks.curve = Float32Array.from({ length: 256 }, (_, i) => Math.max(0, (i / 127.5 - 1) - 0.55) * 6);
+      pops.connect(peaks).connect(gate.gain);
+      crackle.connect(hp).connect(gate).connect(vol);
+      nodes.push(roar, crackle, pops);
     } else if (kind !== 'missile') {
       // two-stroke engine: detuned saws chopped by a fast square LFO, softened by a low-pass
       const lp = ctx.createBiquadFilter();

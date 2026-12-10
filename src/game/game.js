@@ -92,7 +92,7 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
   let hit = { killed: 0, injured: 0, building: null };
   function impact(pos) {
     const street = traffic ? traffic.blast(pos, 30) : { killed: 0, injured: 0 };
-    const rail = trains?.blast?.(pos, 30, effects) ?? { killed: 0, injured: 0 };
+    const rail = trains?.blast?.(pos, 30, effects, audio) ?? { killed: 0, injured: 0 };
     const killed = hit.killed + street.killed + rail.killed, injured = hit.injured + street.injured + rail.injured;
     if (killed || injured) set({ killed: state.killed + killed, injured: state.injured + injured }, { type: 'casualties', killed, injured });
     if (killed || injured || hit.building) emergency?.report({ x: pos.x, z: pos.z, killed, injured, building: hit.building });
