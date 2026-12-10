@@ -1,5 +1,5 @@
 // PvP (test): one player defends the town, the other sends the waves, each on their own device.
-// The defender's page runs the battle; 4 times a second it sends the attacker what flies, what blew up and
+// The defender's page runs the battle; 10 times a second it sends the attacker what flies, what blew up and
 // what got damaged. The attacker never sees the AD: their page has none, only the attackers and the ruins.
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
@@ -10,6 +10,7 @@ import { MARKER } from '../game/drones.js';
 
 const KINDS = Object.keys(CONFIG.drones);
 const R = CONFIG.pvp.rounds;
+const TICK = 100; // ms between the defender's updates of the sky
 const PEER_TIMEOUT = 14000; // ms of silence after which the other side counts as gone (it pings every 4 s)
 const fmt = (n) => Math.round(n).toLocaleString('uk-UA');
 const r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100;
@@ -41,9 +42,9 @@ export function createPvp({ game, hud, effects, city, scene }) {
   const ghosts = new Map(), airborne = [];
   const ownDrones = game.drones;
   const tmp = new THREE.Vector3();
-  // The updates come 4 times a second and not evenly, so ghosts are drawn a little in the past, between two updates
+  // The updates come every TICK ms but not evenly, so ghosts are drawn a little in the past, between two updates
   // stamped with the defender's clock: they glide instead of lurching at each update.
-  const DELAY = 300; // ms
+  const DELAY = 2 * TICK; // ms
   let offset = null; // local clock minus the defender's clock; the smallest seen is the quickest message
   function clock(n) { const d = performance.now() - n; offset = offset == null ? d : Math.min(d, offset + 0.5); }
   function showDrones(list, n = 0) {
@@ -61,7 +62,7 @@ export function createPvp({ game, hud, effects, city, scene }) {
         ghosts.set(id, g);
       }
       g.snaps.push({ n, p: new THREE.Vector3(x, y, z) });
-      if (g.snaps.length > 4) g.snaps.shift();
+      if (g.snaps.length > 6) g.snaps.shift();
       g.q.set(qx, qy, qz, qw);
       Object.assign(g, { state, hp, transit: !!transit, targetLabel: label, distToTarget: dist < 0 ? null : dist, eta: dist < 0 ? null : dist / g.speed });
       g.dir.set(0, 0, -1).applyQuaternion(g.q); // models face -z
@@ -165,7 +166,7 @@ export function createPvp({ game, hud, effects, city, scene }) {
     }
     if (role === 'defense') {
       if (event === 'wave') {
-        const err = s.waveActive || over ? 'Хвиля вже триває' : !ready ? 'Оборона ще не готова' : startWave(p.plan);
+        const err = s.waveActive || over ? 'Хвиля вже триває' : !ready ? 'Оборона ще не готова' : startWave({ ...p.plan, transitShare: 0 }); // no transit in PvP: everything that flies attacks
         if (err) room.send('refused', { err, cost: planCost(p.plan) });
         else { ready = false; room.send('go', { w: game.state.wave }); hud.toast(`Атака почалась! Хвиля ${game.state.wave}/${R}`); }
       }
@@ -195,7 +196,7 @@ export function createPvp({ game, hud, effects, city, scene }) {
     readyBtn.hidden = r !== 'defense';
     if (r === 'defense') {
       game.startWave = () => 'Хвилю запускає суперник. Розстав ППО і натисни «Готовий»';
-      timer = setInterval(() => { if (game.state.waveActive) room.send('tick', snapshot()); }, 250);
+      timer = setInterval(() => { if (game.state.waveActive) room.send('tick', snapshot()); }, TICK);
     } else {
       game.startWave = (plan) => {
         if (over) return 'Гру закінчено';

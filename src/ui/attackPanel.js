@@ -14,7 +14,7 @@ const CHOICES = [
   { title: 'Висота польоту', hint: 'для шахедів', set: (v) => ({ altitude: v }), get: (p) => p.altitude, opts: [['Низько', 50], ['Середньо', 140], ['Високо', 800], ['Дуже високо', 2000]] },
   { title: 'Як летять', set: (v) => ({ spread: v }), get: (p) => p.spread, opts: [['Одним потоком', 10], ['Віялом', 60], ['Звідусіль', 180]] },
   { title: 'Темп пусків', set: (v) => ({ interval: v }), get: (p) => p.interval, opts: [['Повільно', 4], ['Звичайно', 1.5], ['Шквал', 0.4]] },
-  { title: 'Захист від РЕБ', hint: 'mesh-зв’язок, антиглушіння, транзит', set: (v) => v, get: (p) => p.meshShare,
+  { title: 'Захист від РЕБ', hint: 'mesh-зв’язок, антиглушіння<span class="nopvp">, транзит</span>', set: (v) => v, get: (p) => p.meshShare,
     opts: [['Немає', { meshShare: 0, crpaShare: 0, transitShare: 0 }], ['Трохи', { meshShare: 0.2, crpaShare: 0.1, transitShare: 0.15 }], ['Багато', { meshShare: 0.5, crpaShare: 0.35, transitShare: 0.3 }]] },
 ];
 const val = (v) => (typeof v === 'object' ? v.meshShare : v);

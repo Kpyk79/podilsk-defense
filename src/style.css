@@ -557,3 +557,5 @@ body.in-menu .alertmap { display: none; }
 .achs li:not(.got) span { filter: grayscale(1); }
 .achs li small { color: var(--muted); font-size: 12px; }
 .mm-card h3 small { font-size: 13px; font-weight: 500; margin-left: 6px; }
+
+body.pvp .nopvp { display: none; } /* transit attackers do not exist in PvP */
