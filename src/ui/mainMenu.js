@@ -84,7 +84,7 @@ export function createMainMenu({ game, hud, audio, camera, controls, labels, pvp
   list.innerHTML = items.map((it, i) => `<button role="menuitem" data-i="${i}" class="${it.main ? 'main' : ''}${it.gold ? ' gold' : ''}" style="--d:${i * 50}ms"><span>${it.label}</span>${it.sub ? `<small>${it.sub}</small>` : ''}</button>`).join('');
   const buttons = [...list.children];
 
-  let shown = -1;
+  let shown = -1, hoverT = 0;
   function show(i) {
     if (i === shown) return;
     shown = i;
@@ -130,6 +130,7 @@ export function createMainMenu({ game, hud, audio, camera, controls, labels, pvp
     controls.update();
     document.body.classList.remove('in-menu');
     removeEventListener('keydown', onKey);
+    clearTimeout(hoverT);
     el.classList.add('out');
     setTimeout(() => el.remove(), 350);
   }
@@ -149,7 +150,10 @@ export function createMainMenu({ game, hud, audio, camera, controls, labels, pvp
   }
 
   buttons.forEach((b, i) => {
-    b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') show(i); });
+    // a mouse sweeping across the list (on its way up to the title, say) must not flip the card at every item:
+    // the card follows only an item the pointer rests on
+    b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { clearTimeout(hoverT); hoverT = setTimeout(() => show(i), 140); } });
+    b.addEventListener('pointerleave', () => clearTimeout(hoverT));
     b.addEventListener('focus', () => show(i));
     b.addEventListener('click', () => act(i));
   });

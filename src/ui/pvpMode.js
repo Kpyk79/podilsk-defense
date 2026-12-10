@@ -19,7 +19,7 @@ export function createPvp({ game, hud, effects, city, scene }) {
   const bar = document.createElement('div');
   bar.className = 'pvpbar panel';
   bar.hidden = true;
-  hud.root.appendChild(bar);
+  (hud.root.querySelector('.msgs') ?? hud.root).appendChild(bar); // top of the messages column (CSS order): nothing lands on it
   const readyBtn = document.createElement('button');
   readyBtn.className = 'btn panel primary pvpready';
   readyBtn.hidden = true;

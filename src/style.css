@@ -105,7 +105,7 @@ input[type='range']:active::-webkit-slider-thumb { transform: scale(1.15); }
 .btn.primary { background: linear-gradient(180deg, #e65546, #c43a2e); border-color: transparent; box-shadow: 0 8px 22px rgba(217, 72, 59, 0.35); }
 .btn:disabled { opacity: 0.45; cursor: default; }
 
-.msgs { position: absolute; left: 12px; top: calc(124px + var(--safe-t)); max-width: 320px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; pointer-events: none; }
+.msgs { position: absolute; left: 12px; top: calc(124px + var(--safe-t)); max-width: 320px; max-height: calc(100dvh - 124px - 96px - var(--safe-t)); overflow: hidden; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; pointer-events: none; }
 .toast { display: none; padding: 7px 12px; font-size: 13px; font-weight: 600; }
 .toast.show { display: block; animation: feedIn 0.25s ease-out; }
 .hint { position: absolute; right: 12px; top: calc(10px + var(--safe-t)); padding: 8px 28px 8px 12px; font-size: 12px; color: var(--muted); max-width: 260px; z-index: 2; }
@@ -248,7 +248,7 @@ input[type='range']:active::-webkit-slider-thumb { transform: scale(1.15); }
   .telemetry dl { grid-template-columns: auto 1fr auto 1fr; gap: 3px 8px; }
   .row.head { margin-bottom: 4px; }
   .targets-tbl { left: 8px; right: auto; width: min(300px, calc(100% - 16px)); bottom: calc(120px + var(--safe-b)); } /* 8px above the shop button */
-  .msgs { left: 12px; top: calc(74px + var(--safe-t)); max-width: calc(100% - 72px); } /* clear of the compass column */
+  .msgs { left: 12px; top: calc(74px + var(--safe-t)); max-width: calc(100% - 72px); max-height: calc(100dvh - 74px - 84px - var(--safe-t)); } /* ends above the bottom buttons; what does not fit (the oldest service lines) is cut */ /* clear of the compass column */
   .telemetry { left: 8px; right: 8px; width: auto; top: auto; bottom: calc(120px + var(--safe-b)); max-height: min(46vh, calc(100% - 200px - var(--safe-t) - var(--safe-b))); } /* over the shop row: the view above stays clear */
   .hud:has(.telemetry:not([hidden])) .targets-tbl { display: none; } /* same spot */
   /* side panels become a bottom sheet over the build bar, within thumb reach */
@@ -372,16 +372,19 @@ input[type='range']:active::-webkit-slider-thumb { transform: scale(1.15); }
 .menubtn { position: absolute; right: 12px; top: calc(12px + var(--safe-t)); width: 48px; height: 48px; padding: 0; border-radius: 50%; display: grid; place-content: center; font-size: 22px; }
 body.in-menu .menubtn { display: none; }
 /* PvP (test, pvpMode.js): the status line under the stats; each side keeps only its own controls */
-.pvpbar { position: absolute; left: 50%; transform: translateX(-50%); top: calc(76px + var(--safe-t)); padding: 6px 12px; font-size: 13px; text-align: center; pointer-events: none; }
+.pvpbar { order: -1; padding: 6px 12px; font-size: 13px; pointer-events: none; }
 .pvpbar[hidden], .pvpready[hidden] { display: none; }
 .pvpbar .code { color: var(--accent); letter-spacing: 2px; }
 .pvpbar .share { pointer-events: auto; margin-left: 6px; }
 body.in-menu .pvpbar { display: none; }
 body.pvp .savebtn, body.pvp .repairbtn, body.pvp-def .attackbtn, body.pvp-def .markbtn, body.pvp-def .actions > .primary:not(.pvpready),
 body.pvp-att .shopbtn, body.pvp-att .minebtn { display: none; }
+.mm-card .mm-row:has([data-pvp]) { justify-content: flex-start; gap: 8px; }
 .pvpcode { width: 90px; padding: 8px; font: inherit; font-size: 16px; letter-spacing: 3px; text-transform: uppercase; border-radius: 8px; border: 1px solid rgba(255,255,255,.2); background: rgba(0,0,0,.3); color: inherit; }
-@media (max-width: 900px) { .pvpbar { top: calc(66px + var(--safe-t)); font-size: 11px; max-width: calc(100% - 110px); } }
+@media (max-width: 900px) { .pvpbar { font-size: 11px; padding: 5px 9px; } }
 @media (max-width: 900px) { .menubtn { right: auto; left: 8px; top: calc(10px + var(--safe-t)); width: 42px; height: 42px; font-size: 19px; } }
+/* phones: the stats move right of the menu button (left 8 + 42 wide) instead of sitting under it */
+@media (max-width: 900px) { body:not(.in-menu) .stats { left: calc(50% + 27px); max-width: calc(100% - 62px); } }
 /* "rebuild" button (hud.js): the same spot between waves, lifted over the siren button while that shows */
 .repairbtn { position: absolute; right: 12px; bottom: calc(76px + var(--safe-b)); display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; font-size: 13px; border-radius: 12px; border-color: rgba(240, 167, 58, 0.6); }
 .repairbtn > svg { font-size: 17px; color: var(--accent); }
