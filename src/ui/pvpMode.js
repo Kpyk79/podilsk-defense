@@ -40,7 +40,13 @@ export function createPvp({ game, hud, effects, city, scene }) {
   // each ghost is shaped like a drone of drones.js, so the target table and the follow camera work on it
   const ghosts = new Map(), airborne = [];
   const ownDrones = game.drones;
-  function showDrones(list) {
+  const tmp = new THREE.Vector3();
+  // The updates come 4 times a second and not evenly, so ghosts are drawn a little in the past, between two updates
+  // stamped with the defender's clock: they glide instead of lurching at each update.
+  const DELAY = 300; // ms
+  let offset = null; // local clock minus the defender's clock; the smallest seen is the quickest message
+  function clock(n) { const d = performance.now() - n; offset = offset == null ? d : Math.min(d, offset + 0.5); }
+  function showDrones(list, n = 0) {
     const seen = new Set();
     for (const [id, k, x, y, z, qx, qy, qz, qw, state, hp, dist, transit, label] of list) {
       seen.add(id);
@@ -51,10 +57,11 @@ export function createPvp({ game, hud, effects, city, scene }) {
         obj.position.set(x, y, z);
         scene.add(obj);
         g = { id, kind, spec, obj, pos: obj.position, speed: spec.speed, dir: new THREE.Vector3(0, 0, -1), navState: '—', link: '—',
-          to: new THREE.Vector3(), q: new THREE.Quaternion() };
+          q: new THREE.Quaternion(), snaps: [] };
         ghosts.set(id, g);
       }
-      g.to.set(x, y, z);
+      g.snaps.push({ n, p: new THREE.Vector3(x, y, z) });
+      if (g.snaps.length > 4) g.snaps.shift();
       g.q.set(qx, qy, qz, qw);
       Object.assign(g, { state, hp, transit: !!transit, targetLabel: label, distToTarget: dist < 0 ? null : dist, eta: dist < 0 ? null : dist / g.speed });
       g.dir.set(0, 0, -1).applyQuaternion(g.q); // models face -z
@@ -64,10 +71,19 @@ export function createPvp({ game, hud, effects, city, scene }) {
     airborne.push(...ghosts.values());
   }
   let last = performance.now();
-  function glide(now) { // smooth the 4 Hz updates
-    const k = 1 - Math.exp(-Math.min(0.1, (now - last) / 1000) * 8);
+  function glide(now) {
+    const k = 1 - Math.exp(-Math.min(0.1, (now - last) / 1000) * 12), rt = now - (offset ?? 0) - DELAY; // rt: the defender's clock to draw
     last = now;
-    for (const g of ghosts.values()) { g.obj.position.lerp(g.to, k); g.obj.quaternion.slerp(g.q, k); }
+    for (const g of ghosts.values()) {
+      const s = g.snaps, m = s.length, j = s.findIndex((e) => e.n >= rt);
+      if (m === 1 || j === 0) g.obj.position.copy(s[0].p);
+      else if (j < 0) { // the updates ran dry: carry on at the last speed, for a moment only
+        const a = s[m - 2], b = s[m - 1];
+        tmp.copy(b.p).sub(a.p).multiplyScalar(Math.min(rt - b.n, 400) / (b.n - a.n || 1));
+        g.obj.position.copy(b.p).add(tmp);
+      } else g.obj.position.lerpVectors(s[j - 1].p, s[j].p, (rt - s[j - 1].n) / (s[j].n - s[j - 1].n || 1));
+      g.obj.quaternion.slerp(g.q, k);
+    }
     raf = requestAnimationFrame(glide);
   }
 
@@ -82,7 +98,7 @@ export function createPvp({ game, hud, effects, city, scene }) {
     const d = game.drones.map((o) => [o.id, KINDS.indexOf(o.kind), r1(o.obj.position.x), r1(o.obj.position.y), r1(o.obj.position.z), ...o.obj.quaternion.toArray().map(r2),
       o.state, Math.max(0, o.hp), o.distToTarget != null ? Math.round(o.distToTarget) : -1, o.transit ? 1 : 0, o.targetLabel]);
     const msg = { d, b: dmg, x: booms, s: { wave: s.wave, kills: s.kills, enemies: s.enemies, killed: s.killed, injured: s.injured, popLost: s.popLost },
-      r: ready ? 1 : 0, a: s.waveActive ? 1 : 0 };
+      r: ready ? 1 : 0, a: s.waveActive ? 1 : 0, n: Math.round(performance.now()) };
     booms = [];
     return msg;
   }
@@ -159,7 +175,9 @@ export function createPvp({ game, hud, effects, city, scene }) {
       if (event === 'go') follow({ w: p.w, r: 0, a: 1 });
       if (event === 'ping') follow(p);
       if (event === 'tick' || event === 'end' || event === 'sync') {
-        showDrones(p.d ?? []);
+        const n = p.n ?? performance.now(); // the defender's clock (an older page sends none)
+        clock(n);
+        showDrones(p.d ?? [], n);
         for (const [x, y, z, power] of p.x ?? []) explosion(new THREE.Vector3(x, y, z), power, y < 30);
         for (const [i, dmg] of p.b ?? []) if (city.buildings[i]) game.syncBuilding(city.buildings[i], dmg);
         game.mirror({ ...p.s });
