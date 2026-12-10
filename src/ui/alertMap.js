@@ -41,7 +41,7 @@ export function createAlertMap({ game, hud }) {
       <circle class="am-home" r="1.6"/><text class="am-name am-podilsk" x="2.4" y="1.4">Подільськ</text>
     </svg>
     <div class="am-list"></div>`;
-  hud.root.appendChild(el);
+  (hud.root.querySelector('.msgs') ?? hud.root).prepend(el); // top of the messages column: they line up under it, never over it
   const $ = (q) => el.querySelector(q);
   $('.x').addEventListener('click', () => {
     const min = el.classList.toggle('min');

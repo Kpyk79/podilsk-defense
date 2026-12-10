@@ -488,9 +488,8 @@ body:not(.lite) .mm-card { backdrop-filter: blur(14px); }
 .marksbox .seg { margin: 0; }
 
 /* arcade air-alert map (alertMap.js): under the star on a computer, top-left under the stats on a phone */
-.alertmap { position: absolute; left: 12px; top: calc(126px + var(--safe-t)); width: 220px; padding: 8px 10px 10px; font-size: 12px; }
+.alertmap { pointer-events: auto; width: 220px; padding: 8px 10px 10px; font-size: 12px; }
 .alertmap[hidden] { display: none; }
-@media (min-width: 901px) { .hud:has(.alertmap:not([hidden])) .msgs { left: 244px; } } /* messages beside the alert map, not over it */
 .alertmap .am-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; }
 .alertmap .am-head b { font-size: 13px; color: var(--accent); }
 .alertmap.live .am-head b { color: #ff8a7a; }
@@ -519,7 +518,7 @@ body:not(.lite) .mm-card { backdrop-filter: blur(14px); }
 @keyframes amPulse { 50% { opacity: 0.55; } }
 @media (prefers-reduced-motion: reduce) { .alertmap.live .am-sector { animation: none; } }
 @media (max-width: 900px) {
-  .alertmap { left: 10px; top: calc(118px + var(--safe-t)); width: 150px; padding: 6px 8px 8px; font-size: 11px; }
+  .alertmap { width: 150px; padding: 6px 8px 8px; font-size: 11px; }
   .alertmap .am-head b { font-size: 12px; }
   .alertmap .am-list p { margin: 4px 0 3px; }
   .alertmap .am-list ul { gap: 3px; }
@@ -527,7 +526,7 @@ body:not(.lite) .mm-card { backdrop-filter: blur(14px); }
 }
 /* phones: the alert map must end above the targets table (bottom 120px + its ~50px), so keep only the totals when short */
 @media (max-width: 900px) and (max-height: 700px) { .alertmap .am-list ul { display: none; } }
-@media (max-height: 520px) { .alertmap { top: calc(66px + var(--safe-t)); width: 130px; } .alertmap .am-list ul { display: none; } }
+@media (max-height: 520px) { .alertmap { width: 130px; } .alertmap .am-list ul { display: none; } }
 body.in-menu .alertmap { display: none; }
 
 /* achievements: the unlock card (achievementPop.js) and the list in the main menu */
