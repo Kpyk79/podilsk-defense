@@ -52,7 +52,7 @@ import { setHeightGrid, setSurfaceGrid } from './world/height.js';
 import { setBridges, footbridgeRoads } from './world/bridges.js';
 import { QUALITY } from './quality.js';
 import { clearRoads } from './city/roadClear.js';
-import { createPois } from './game/poi.js';
+import { createPois, GATHER } from './game/poi.js';
 import { createMapLabels } from './city/mapLabels.js';
 import { createStreaming } from './render/streaming.js';
 import { createMapEditor } from './ui/mapEditor.js';
@@ -124,10 +124,11 @@ async function start() {
   const traffic = createTraffic({ scene: view.scene, carGraph, walkGraph, buses });
   const departures = yards.departures(carGraph);
   traffic.setVenues(data.places ?? []); // people run errands: shops, cafés, banks, offices, the station
-  traffic.setShelters([ // on the siren people run to basements of apartment blocks (3+ floors) and schools
+  const townShelters = [ // on the siren people run to basements of apartment blocks (3+ floors) and schools
     ...city.buildings.filter((b) => b.isApt && b.wallH >= 8).map((b) => ({ x: b.cx, z: b.cz })),
     ...(data.places ?? []).filter(([k]) => k === 'school').map(([, , x, z]) => ({ x, z })),
-  ]);
+  ];
+  traffic.setShelters(townShelters);
   const lights = createStreetLights({ scene: view.scene, roads: data.roads, city });
   const newYear = buildNewYear(view.scene, lights.spots);
   const busStops = buildBusStops(view.scene, data.roads).map(({ x, z }) => ({ type: 'stop', x, z })); // the town's real stops
@@ -180,7 +181,8 @@ async function start() {
   labels.onMarks((m) => pois.setVisible(m.mine));
   pois.onChange((list) => {
     emergency.setBases(list);
-    traffic.setHotspots([...list.filter((p) => p.type === 'shop' || p.type === 'stop'), ...busStops]);
+    traffic.setHotspots([...list.filter((p) => GATHER.has(p.type)), ...busStops]);
+    traffic.setShelters([...townShelters, ...list.filter((p) => p.type === 'shelter')]);
   });
   notify = (t) => hud.log(t);
 

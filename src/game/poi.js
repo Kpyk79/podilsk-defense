@@ -1,4 +1,4 @@
-// Places the player marks in the map editor: hospitals, fire and police stations, shops, transit stops.
+// Places the player marks in the map editor: services, shelters, and places where people gather (shops, cafés, schools, stops…).
 // Saved in the browser (localStorage); shown on the map as pins with an icon.
 import * as THREE from 'three';
 import { heightAt } from '../world/height.js';
@@ -9,7 +9,16 @@ export const POI_TYPES = {
   police: { name: 'Поліція', icon: '🚓', color: '#3e63dd', hint: 'Звідси виїжджають патрулі' },
   shop: { name: 'Магазин', icon: '🛒', color: '#30a46c', hint: 'Тут більше людей удень' },
   stop: { name: 'Зупинка транспорту', icon: '🚏', color: '#ffc53d', hint: 'Тут люди чекають транспорт' },
+  shelter: { name: 'Укриття', icon: '🛡️', color: '#12a594', hint: 'На сирену люди біжать до найближчого укриття' },
+  pharmacy: { name: 'Аптека', icon: '💊', color: '#8e4ec6', hint: 'Сюди заходять по ліки' },
+  food: { name: 'Кафе', icon: '☕', color: '#ab6400', hint: 'Тут люди сидять довше' },
+  school: { name: 'Школа', icon: '🏫', color: '#0090ff', hint: 'Тут багато людей удень' },
+  fuel: { name: 'АЗС', icon: '⛽', color: '#6e56cf', hint: 'Сюди заїжджають заправитись' },
+  bank: { name: 'Банк', icon: '🏦', color: '#697177', hint: 'Сюди заходять у справах' },
+  post: { name: 'Пошта', icon: '📮', color: '#d6409f', hint: 'Сюди заходять по посилки' },
 };
+/** Types that draw people (the traffic module knows how long they stay at each). */
+export const GATHER = new Set(['shop', 'stop', 'pharmacy', 'food', 'school', 'fuel', 'bank', 'post']);
 const KEY = 'podilsk-poi-v1';
 const MAX = 300;
 
@@ -91,6 +100,7 @@ export function createPois({ scene }) {
       set(list.filter((_, i) => i !== best));
       return true;
     },
+    undo() { if (!list.length) return false; set(list.slice(0, -1)); return true; },
     clear: () => set([]),
     importJson(text) {
       const parsed = parsePois(text);

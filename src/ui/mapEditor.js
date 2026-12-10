@@ -1,4 +1,4 @@
-// Map editor: mark hospitals, fire/police stations, shops and transit stops by tapping the map.
+// Map editor: mark services, shelters and places where people gather by tapping the map.
 import { POI_TYPES } from '../game/poi.js';
 import { ICON } from './icons.js';
 
@@ -6,7 +6,7 @@ export function createMapEditor({ pois, hud, placement, labels = null }) {
   const btn = document.createElement('button');
   btn.className = 'btn panel side-btn';
   btn.innerHTML = `${ICON.map}<span class="t">Редактор</span>`;
-  btn.title = 'Позначити лікарні, пожежні, поліцію, магазини, зупинки';
+  btn.title = 'Позначити лікарні, пожежні, поліцію, укриття, магазини, зупинки та інші місця';
   hud.actions.prepend(btn);
 
   const panel = document.createElement('div');
@@ -14,10 +14,10 @@ export function createMapEditor({ pois, hud, placement, labels = null }) {
   panel.hidden = true;
   panel.innerHTML = `
     <div class="row head"><b>Редактор карти</b><button class="x" aria-label="Закрити">${ICON.x}</button></div>
-    <div class="muted">Обери тип і торкнись карти. Служби виїжджають з найближчої позначеної бази.</div>
+    <div class="muted">Обери тип і торкнись карти. Служби виїжджають з найближчої позначеної бази, люди біжать до укриттів і ходять по місцях.</div>
     <div class="kinds">${Object.entries(POI_TYPES).map(([k, t]) => `<button class="small" data-t="${k}" title="${t.hint}">${t.icon} ${t.name} <em data-n="${k}"></em></button>`).join('')}
       <button class="small danger" data-t="erase">✖ Стерти</button></div>
-    <div class="row io"><button class="small" data-a="export">Експорт</button><button class="small" data-a="import">Імпорт</button><button class="small danger" data-a="clear">Очистити все</button></div>
+    <div class="row io"><button class="small" data-a="undo">↶ Скасувати</button><button class="small" data-a="export">Експорт</button><button class="small" data-a="import">Імпорт</button><button class="small danger" data-a="clear">Очистити все</button></div>
     <input type="file" accept=".json,application/json" hidden>`;
   hud.root.appendChild(panel);
   const $ = (q) => panel.querySelector(q);
@@ -50,6 +50,7 @@ export function createMapEditor({ pois, hud, placement, labels = null }) {
   $('.x').addEventListener('click', close);
   panel.querySelectorAll('[data-t]').forEach((b) => b.addEventListener('click', () => setTool(tool === b.dataset.t ? null : b.dataset.t)));
 
+  $('[data-a="undo"]').addEventListener('click', () => hud.toast(pois.undo() ? 'Останню позначку прибрано' : 'Немає що скасовувати'));
   $('[data-a="export"]').addEventListener('click', () => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([pois.exportJson()], { type: 'application/json' }));
