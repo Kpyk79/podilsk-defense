@@ -6,7 +6,7 @@ export const CONFIG = {
   rewardPerSafePercent: 40,
   losePopulationPercent: 50,
   // PvP (test): the attack wins once this much of the town is gone, the defence by lasting all the rounds
-  pvp: { rounds: 6, losePercent: 40, budgetStart: 1200, budgetStep: 400 },
+  pvp: { rounds: 6, losePercent: 40, defenseStart: 5000, budgetStart: 1000, budgetStep: 400 },
   repairPerBuilding: 150, repairPerPerson: 16, // ₴ to rebuild a fully ruined home: per building plus per resident; scaled by the damage
   mapHalfSize: 3800,
   placeHalfSize: 4300, // units can go anywhere on the mapped ground
@@ -15,7 +15,7 @@ export const CONFIG = {
   redeployTime: 20, // s to pack up and deploy again (plus driving at ~15 m/s)
   // arcade mode (game/arcade.js): endless quicker waves, combo, interest, fines, upgrades
   arcade: {
-    startMoney: 8000,
+    startMoney: 4000, // enough for a gun and a cheap missile system, or two drone teams: the first buy is a choice
     breakSec: 25, // pause between waves before the next one starts by itself (the wave button starts it sooner)
     density: 1.25, pace: 0.5, // more attackers, launched closer together
     densityStart: 0.8, densityStep: 0.1, // the power builds up: x0.8 of the defence's wave at first, full density by wave 6

@@ -206,7 +206,7 @@ export function createPvp({ game, hud, effects, city, scene }) {
   function setup(r) {
     role = r;
     document.body.classList.add('pvp', r === 'defense' ? 'pvp-def' : 'pvp-att');
-    game.startPvp(r === 'attack' ? roundBudget(1) : undefined);
+    game.startPvp(r === 'attack' ? roundBudget(1) : CONFIG.pvp.defenseStart);
     readyBtn.hidden = r !== 'defense';
     if (r === 'defense') {
       game.startWave = () => 'Хвилю запускає суперник. Розстав ППО і натисни «Готовий»';
