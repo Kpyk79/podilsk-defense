@@ -17,6 +17,7 @@ const r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100
 
 export function createPvp({ game, hud, effects, city, scene }) {
   let room = null, role = null, code = '', peer = false, ready = false, over = false, flying = false, timer = 0, raf = 0;
+  let shown = '';
   let up = false, met = false, rejoined = false, verdict = '', lastSeen = 0, beat = 0, pending = 0, pendingCost = 0, granted = 0; // link, handshake of a launched wave, budget paid so far
   const startWave = game.startWave; // the real one; in PvP the buttons go through the rules below
   const bar = document.createElement('div');
@@ -32,7 +33,8 @@ export function createPvp({ game, hud, effects, city, scene }) {
   function paint(note = '') {
     const s = game.state, round = Math.min(R, s.wave + (s.waveActive || flying ? 0 : 1));
     const them = !up ? 'немає зв’язку, відновлюємо…' : !peer ? (met ? 'суперник поза зв’язком…' : 'чекаємо суперника…') : pending ? 'запуск хвилі…' : s.waveActive || flying ? `хвиля ${s.wave} триває · у повітрі ${s.enemies}` : role === 'attack' ? (ready ? 'оборона готова' : 'оборона готується') : ready ? 'ти готовий' : 'атака чекає на тебе';
-    bar.innerHTML = `<b>PvP</b> · кімната <b class="code">${code}</b>${peer ? '' : ' <button class="small share">Поділитись</button>'} · ти: ${roleName(role ?? '—')} · раунд ${round}/${R}<br><small>${note || them}${role === 'attack' ? ` · бюджет атаки ${fmt(s.money)}` : ''}</small>`;
+    const html = `<b>PvP</b> · кімната <b class="code">${code}</b>${peer ? '' : ' <button class="small share">Поділитись</button>'} · ти: ${roleName(role ?? '—')} · раунд ${round}/${R}<br><small>${note || them}${role === 'attack' ? ` · бюджет атаки ${fmt(s.money)}` : ''}${role === 'attack' && peer && buffer > 500 ? ` · повільний зв’язок, затримка ${(buffer / 1000).toFixed(1)} с` : ''}</small>`;
+    if (html !== shown) bar.innerHTML = shown = html; // the line is repainted on every message: touch the page only when it changed
     readyBtn.textContent = ready ? 'Чекаємо атаку…' : 'Готовий до хвилі';
     readyBtn.disabled = ready || s.waveActive || !peer || !up || over;
   }
@@ -44,9 +46,18 @@ export function createPvp({ game, hud, effects, city, scene }) {
   const tmp = new THREE.Vector3();
   // The updates come every TICK ms but not evenly, so ghosts are drawn a little in the past, between two updates
   // stamped with the defender's clock: they glide instead of lurching at each update.
-  const DELAY = 2 * TICK; // ms
+  // The buffer follows the line: the slower and more uneven the updates arrive, the further behind the ghosts are drawn.
   let offset = null; // local clock minus the defender's clock; the smallest seen is the quickest message
-  function clock(n) { const d = performance.now() - n; offset = offset == null ? d : Math.min(d, offset + 0.5); }
+  let buffer = 2 * TICK, want = 2 * TICK; // ms behind the defender: now, and what the last seconds of updates ask for
+  const lateness = []; // how much later than the quickest one each recent update came
+  function clock(n) {
+    const d = performance.now() - n;
+    offset = offset == null ? d : Math.min(d, offset + 0.5);
+    lateness.push(d - offset);
+    if (lateness.length > 100) lateness.shift();
+    const sorted = [...lateness].sort((a, b) => a - b);
+    want = Math.min(1500, Math.max(2 * TICK, sorted[Math.floor(sorted.length * 0.95)] + 1.5 * TICK));
+  }
   function showDrones(list, n = 0) {
     const seen = new Set();
     for (const [id, k, x, y, z, qx, qy, qz, qw, state, hp, dist, transit, label] of list) {
@@ -62,7 +73,7 @@ export function createPvp({ game, hud, effects, city, scene }) {
         ghosts.set(id, g);
       }
       g.snaps.push({ n, p: new THREE.Vector3(x, y, z) });
-      if (g.snaps.length > 6) g.snaps.shift();
+      while (g.snaps.length > 2 && n - g.snaps[0].n > 3000) g.snaps.shift(); // history to draw from, as long as the buffer may get
       g.q.set(qx, qy, qz, qw);
       Object.assign(g, { state, hp, transit: !!transit, targetLabel: label, distToTarget: dist < 0 ? null : dist, eta: dist < 0 ? null : dist / g.speed });
       g.dir.set(0, 0, -1).applyQuaternion(g.q); // models face -z
@@ -73,14 +84,16 @@ export function createPvp({ game, hud, effects, city, scene }) {
   }
   let last = performance.now();
   function glide(now) {
-    const k = 1 - Math.exp(-Math.min(0.1, (now - last) / 1000) * 12), rt = now - (offset ?? 0) - DELAY; // rt: the defender's clock to draw
+    const k = 1 - Math.exp(-Math.min(0.1, (now - last) / 1000) * 12), rt = now - (offset ?? 0) - buffer; // rt: the defender's clock to draw
+    const dt = Math.min(100, now - last);
+    buffer += Math.max(-0.1 * dt, Math.min(0.3 * dt, want - buffer)); // widens when the line gets worse, narrows slowly: the ghosts only slow down or speed up a little meanwhile
     last = now;
     for (const g of ghosts.values()) {
       const s = g.snaps, m = s.length, j = s.findIndex((e) => e.n >= rt);
       if (m === 1 || j === 0) g.obj.position.copy(s[0].p);
-      else if (j < 0) { // the updates ran dry: carry on at the last speed, for a moment only
+      else if (j < 0) { // the updates ran dry: carry on at the last speed, for a second at most
         const a = s[m - 2], b = s[m - 1];
-        tmp.copy(b.p).sub(a.p).multiplyScalar(Math.min(rt - b.n, 400) / (b.n - a.n || 1));
+        tmp.copy(b.p).sub(a.p).multiplyScalar(Math.min(rt - b.n, 1000) / (b.n - a.n || 1));
         g.obj.position.copy(b.p).add(tmp);
       } else g.obj.position.lerpVectors(s[j - 1].p, s[j].p, (rt - s[j - 1].n) / (s[j].n - s[j - 1].n || 1));
       g.obj.quaternion.slerp(g.q, k);
@@ -122,10 +135,11 @@ export function createPvp({ game, hud, effects, city, scene }) {
   // the defender states these in every tick/end/sync/ping, so a lost message heals itself on the next one
   const settle = () => { clearTimeout(pending); pending = 0; };
   function setReady(v) { if (v && !ready && !pending) hud.toast('Оборона готова: можна запускати хвилю'); ready = v; }
-  function follow({ w, r, a }) { // attacker: the defender's word on the round, its readiness and whether a wave is in the air
+  const mirror = (patch) => { if (Object.keys(patch).some((k) => game.state[k] !== patch[k])) game.mirror(patch); }; // every mirror wakes the whole HUD: skip it when nothing changed
+  function follow({ w, r, a }, sameState = false) { // attacker: the defender's word on the round, its readiness and whether a wave is in the air
     flying = !!a;
     if (a) { settle(); ready = false; } else if (!pending) setReady(!!r);
-    game.mirror({ wave: w });
+    if (!sameState) mirror({ wave: w });
     const due = budgetDue(granted, a ? w - 1 : w); // the budget of finished waves, each paid once even if "wave over" was lost
     granted = due.granted;
     if (due.add) { game.mirror({ money: game.state.money + due.add }); hud.toast(`Відбій у місті. Бюджет атаки +${fmt(due.add)}`); }
@@ -181,8 +195,8 @@ export function createPvp({ game, hud, effects, city, scene }) {
         showDrones(p.d ?? [], n);
         for (const [x, y, z, power] of p.x ?? []) explosion(new THREE.Vector3(x, y, z), power, y < 30);
         for (const [i, dmg] of p.b ?? []) if (city.buildings[i]) game.syncBuilding(city.buildings[i], dmg);
-        game.mirror({ ...p.s });
-        follow({ w: p.s.wave, r: p.r, a: p.a });
+        mirror(p.s);
+        follow({ w: p.s.wave, r: p.r, a: p.a }, true);
       }
     }
     if (event === 'over') finish(p.winner);
@@ -265,6 +279,7 @@ export function createPvp({ game, hud, effects, city, scene }) {
     bar.hidden = readyBtn.hidden = true;
     room = role = null; peer = met = up = rejoined = ready = over = flying = false;
     granted = 0; verdict = '';
+    offset = null; lateness.length = 0; buffer = want = 2 * TICK;
   }
 
   /** host: this page made the room and picked `myRole`; a joiner learns its role from the host's hello. */
