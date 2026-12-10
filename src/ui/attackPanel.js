@@ -84,6 +84,14 @@ export function createAttackPanel({ game, hud, scene, placement }) {
     hud.select(null);
     picking = true;
     placement.setTargetPicker((p) => {
+      // a tap on a marked target (its ring is 24 m) takes it off
+      const hit = plan.targets.findIndex((t) => Math.hypot(t.x - p.x, t.z - p.z) < 40);
+      if (hit >= 0) {
+        plan.targets = plan.targets.filter((_, i) => i !== hit);
+        scene.remove(markers.splice(hit, 1)[0]);
+        if (once) stopPicking(); else refresh();
+        return hud.toast(`Ціль видалено · лишилось ${plan.targets.length}`);
+      }
       if (plan.targets.length >= MAX_TARGETS) return hud.toast(`Не більше ${MAX_TARGETS} цілей`);
       plan.targets = [...plan.targets, { x: p.x, z: p.z }];
       markers.push(targetMarker(p.x, p.z));
@@ -91,7 +99,7 @@ export function createAttackPanel({ game, hud, scene, placement }) {
       hud.toast(`Ціль ${plan.targets.length}/${MAX_TARGETS}`);
       refresh();
     });
-    hud.toast(once ? 'Торкнися карти, щоб позначити ціль' : 'Торкайся карти, щоб позначити цілі');
+    hud.toast(once ? 'Торкнися карти, щоб позначити ціль, або на позначену ціль, щоб її видалити' : 'Торкайся карти, щоб позначити цілі; дотик до позначеної — видалити');
     refresh();
   }
   $('[data-act="pick"]').addEventListener('click', () => togglePicking());

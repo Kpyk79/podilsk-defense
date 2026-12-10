@@ -46,7 +46,7 @@ export function createHud(game, { onSelect, audio, getPlan = () => undefined }) 
     const line = el('div', 'panel', text);
     feed.prepend(line);
     while (feed.children.length > 4) feed.lastChild.remove();
-    setTimeout(() => line.remove(), 7000);
+    setTimeout(() => line.remove(), 4000);
   }
 
   /** Only one side panel (attack, weather) open at a time. */
