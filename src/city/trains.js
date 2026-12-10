@@ -151,8 +151,6 @@ export function createTrains({ scene, rails }) {
         if (t.wreck <= 0) {
           (t.fires ?? []).forEach((f) => t.fx.removeFire(f));
           t.fires = [];
-          t.sound?.stop();
-          t.sound = null;
           t.colors = t.cars.map((k) => CARS[k].colors[rnd(CARS[k].colors.length)]);
           spawn(t);
         }
@@ -195,7 +193,7 @@ export function createTrains({ scene, rails }) {
    * A blast at pos: cars within reach are burnt out and the train stops. Passenger cars count casualties,
    * freight only its crew. Returns { killed, injured }.
    */
-  function blast(pos, radius, effects = null, audio = null) {
+  function blast(pos, radius, effects = null) {
     let killed = 0, injured = 0;
     const C = { x: 0, z: 0 };
     for (const t of trains) {
@@ -211,7 +209,6 @@ export function createTrains({ scene, rails }) {
         if (t.colors[i] !== WRECK && effects && (t.fires?.length ?? 0) < 3) { // smoke and fire over the burning cars
           t.fx = effects;
           t.fires = [...(t.fires ?? []), effects.addFire(C.x, heightAt(C.x, C.z) + 4.5, C.z, 0.6, 5)];
-          t.sound ??= audio?.engine('fire', { x: C.x, y: heightAt(C.x, C.z) + 3, z: C.z }); // the blaze crackles until the train is cleared away
         }
         t.colors[i] = WRECK;
         const people = k === 'coach' || k === 'emu' ? 1 : 0.15;

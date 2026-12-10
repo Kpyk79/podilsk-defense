@@ -217,6 +217,8 @@ export function createEffects(scene, camera, renderer, audio = silentAudio) {
   /** Persistent fire+smoke column on a damaged building; returns a handle to tune or stop it. */
   function addFire(x, y, z, intensity, size = 6) {
     const f = { x, y, z, intensity, size, acc: 0 };
+    // every blaze crackles; shortcut: at most 8 heard at once (each is three noise sources), raise if a big raid sounds thin
+    if (fires.filter((o) => o.sound).length < 8) f.sound = audio.engine('fire', { x, y, z });
     fires.push(f);
     return f;
   }
@@ -284,6 +286,7 @@ export function createEffects(scene, camera, renderer, audio = silentAudio) {
   function removeFire(f) {
     const i = fires.indexOf(f);
     if (i >= 0) fires.splice(i, 1);
+    f.sound?.stop();
   }
 
   return { explosion, trail, muzzleFlash, addFire, removeFire, chunks, dust, update, setWind: (x, z) => wind.set(x, 0, z) };
