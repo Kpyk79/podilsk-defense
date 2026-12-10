@@ -3,18 +3,20 @@
 // what got damaged. The attacker never sees the AD: their page has none, only the attackers and the ruins.
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { planCost, roundBudget } from '../game/pvp.js';
+import { planCost, roundBudget, budgetDue } from '../game/pvp.js';
 import { joinRoom, cleanCode } from '../net/room.js';
 import { enemyModel, screenMarker } from '../render/models.js';
 import { MARKER } from '../game/drones.js';
 
 const KINDS = Object.keys(CONFIG.drones);
 const R = CONFIG.pvp.rounds;
+const PEER_TIMEOUT = 14000; // ms of silence after which the other side counts as gone (it pings every 4 s)
 const fmt = (n) => Math.round(n).toLocaleString('uk-UA');
 const r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100;
 
 export function createPvp({ game, hud, effects, city, scene }) {
   let room = null, role = null, code = '', peer = false, ready = false, over = false, flying = false, timer = 0, raf = 0;
+  let up = false, met = false, rejoined = false, verdict = '', lastSeen = 0, beat = 0, pending = 0, pendingCost = 0, granted = 0; // link, handshake of a launched wave, budget paid so far
   const startWave = game.startWave; // the real one; in PvP the buttons go through the rules below
   const bar = document.createElement('div');
   bar.className = 'pvpbar panel';
@@ -28,10 +30,10 @@ export function createPvp({ game, hud, effects, city, scene }) {
   const roleName = (r) => (r === 'defense' ? 'оборона' : 'атака');
   function paint(note = '') {
     const s = game.state, round = Math.min(R, s.wave + (s.waveActive || flying ? 0 : 1));
-    const them = !peer ? 'чекаємо суперника…' : s.waveActive || flying ? `хвиля триває · у повітрі ${s.enemies}` : role === 'attack' ? (ready ? 'оборона готова' : 'оборона готується') : ready ? 'ти готовий' : 'атака чекає на тебе';
+    const them = !up ? 'немає зв’язку, відновлюємо…' : !peer ? (met ? 'суперник поза зв’язком…' : 'чекаємо суперника…') : pending ? 'запуск хвилі…' : s.waveActive || flying ? `хвиля ${s.wave} триває · у повітрі ${s.enemies}` : role === 'attack' ? (ready ? 'оборона готова' : 'оборона готується') : ready ? 'ти готовий' : 'атака чекає на тебе';
     bar.innerHTML = `<b>PvP</b> · кімната <b class="code">${code}</b>${peer ? '' : ' <button class="small share">Поділитись</button>'} · ти: ${roleName(role ?? '—')} · раунд ${round}/${R}<br><small>${note || them}${role === 'attack' ? ` · бюджет атаки ${fmt(s.money)}` : ''}</small>`;
     readyBtn.textContent = ready ? 'Чекаємо атаку…' : 'Готовий до хвилі';
-    readyBtn.disabled = ready || s.waveActive || !peer || over;
+    readyBtn.disabled = ready || s.waveActive || !peer || !up || over;
   }
 
   // --- attacker: ghosts of what flies over the defender's town -------------------------------------------------
@@ -79,7 +81,8 @@ export function createPvp({ game, hud, effects, city, scene }) {
     city.buildings.forEach((b, i) => { if (Math.abs(b.damage - sent[i]) > 0.01) { sent[i] = b.damage; dmg.push([i, r2(b.damage)]); } });
     const d = game.drones.map((o) => [o.id, KINDS.indexOf(o.kind), r1(o.obj.position.x), r1(o.obj.position.y), r1(o.obj.position.z), ...o.obj.quaternion.toArray().map(r2),
       o.state, Math.max(0, o.hp), o.distToTarget != null ? Math.round(o.distToTarget) : -1, o.transit ? 1 : 0, o.targetLabel]);
-    const msg = { d, b: dmg, x: booms, s: { wave: s.wave, kills: s.kills, enemies: s.enemies, killed: s.killed, injured: s.injured, popLost: s.popLost } };
+    const msg = { d, b: dmg, x: booms, s: { wave: s.wave, kills: s.kills, enemies: s.enemies, killed: s.killed, injured: s.injured, popLost: s.popLost },
+      r: ready ? 1 : 0, a: s.waveActive ? 1 : 0 };
     booms = [];
     return msg;
   }
@@ -87,6 +90,7 @@ export function createPvp({ game, hud, effects, city, scene }) {
   function finish(winner) {
     if (over) return;
     over = true;
+    verdict = winner;
     clearInterval(timer);
     const won = winner === role;
     const m = document.createElement('div');
@@ -97,34 +101,69 @@ export function createPvp({ game, hud, effects, city, scene }) {
     paint(won ? 'Ти переміг' : 'Ти програв');
   }
 
+  // --- the link: who is here, what round it is, whether the defence is ready --------------------------------------
+  // the defender states these in every tick/end/sync/ping, so a lost message heals itself on the next one
+  const settle = () => { clearTimeout(pending); pending = 0; };
+  function setReady(v) { if (v && !ready && !pending) hud.toast('Оборона готова: можна запускати хвилю'); ready = v; }
+  function follow({ w, r, a }) { // attacker: the defender's word on the round, its readiness and whether a wave is in the air
+    flying = !!a;
+    if (a) { settle(); ready = false; } else if (!pending) setReady(!!r);
+    game.mirror({ wave: w });
+    const due = budgetDue(granted, a ? w - 1 : w); // the budget of finished waves, each paid once even if "wave over" was lost
+    granted = due.granted;
+    if (due.add) { game.mirror({ money: game.state.money + due.add }); hud.toast(`Відбій у місті. Бюджет атаки +${fmt(due.add)}`); }
+  }
+  function resync() { // defender: the other side (re)joined, tell it everything it may have missed
+    sent.fill(0);
+    room.send('sync', snapshot());
+    if (over) room.send('over', { winner: verdict });
+  }
+  function heartbeat() {
+    if (!room) return;
+    if (peer && Date.now() - lastSeen > PEER_TIMEOUT) { peer = false; hud.toast('Суперник втратив зв’язок'); paint(); }
+    room.send('ping', role === 'defense' ? { w: game.state.wave, r: ready ? 1 : 0, a: game.state.waveActive ? 1 : 0 } : {});
+  }
+  function onJoin() {
+    up = true;
+    if (rejoined) { hud.toast('Зв’язок відновлено'); room.send('hello', { role }); }
+    rejoined = true;
+    paint();
+  }
+  function onDrop() { up = false; hud.toast('Зв’язок із сервером втрачено, відновлюємо…'); paint(); }
+
   function on(event, p) {
     const s = game.state;
-    if (event === 'hello') {
-      peer = true;
+    lastSeen = Date.now();
+    if (event === 'bye') { peer = false; hud.toast('Суперник вийшов'); }
+    else if (event === 'hello') {
+      const known = peer; // a hello from a peer we already knew is a re-join
+      peer = met = true;
       if (!role && p.role) setup(p.role === 'defense' ? 'attack' : 'defense');
       if (role && !p.reply) room.send('hello', { role, reply: true });
-      hud.toast('Суперник на зв’язку');
+      if (role === 'defense') resync();
+      if (!known) hud.toast('Суперник на зв’язку');
+    } else if (!peer) { // any sign of life: the other side is back
+      peer = met = true;
+      hud.toast('Суперник знову на зв’язку');
+      if (role === 'defense') resync();
     }
-    if (event === 'bye') { peer = false; hud.toast('Суперник вийшов'); }
     if (role === 'defense') {
       if (event === 'wave') {
         const err = s.waveActive || over ? 'Хвиля вже триває' : !ready ? 'Оборона ще не готова' : startWave(p.plan);
         if (err) room.send('refused', { err, cost: planCost(p.plan) });
-        else { ready = false; hud.toast('Атака почалась!'); }
+        else { ready = false; room.send('go', { w: game.state.wave }); hud.toast(`Атака почалась! Хвиля ${game.state.wave}/${R}`); }
       }
     } else if (role === 'attack') {
-      if (event === 'ready') { ready = true; hud.toast('Оборона готова: можна запускати хвилю'); }
-      if (event === 'refused') { game.mirror({ money: s.money + (p.cost || 0) }); hud.toast(`Хвилю не прийнято: ${p.err}`); }
-      if (event === 'tick' || event === 'end') {
-        flying = event === 'tick';
+      if (event === 'ready') setReady(true);
+      if (event === 'refused') { settle(); game.mirror({ money: s.money + (p.cost || 0) }); hud.toast(`Хвилю не прийнято: ${p.err}`); }
+      if (event === 'go') follow({ w: p.w, r: 0, a: 1 });
+      if (event === 'ping') follow(p);
+      if (event === 'tick' || event === 'end' || event === 'sync') {
         showDrones(p.d ?? []);
         for (const [x, y, z, power] of p.x ?? []) explosion(new THREE.Vector3(x, y, z), power, y < 30);
         for (const [i, dmg] of p.b ?? []) if (city.buildings[i]) game.syncBuilding(city.buildings[i], dmg);
         game.mirror({ ...p.s });
-      }
-      if (event === 'end') {
-        showDrones([]);
-        if (p.s.wave < R) { game.mirror({ money: s.money + roundBudget(p.s.wave + 1) }); hud.toast(`Відбій у місті. Бюджет атаки +${fmt(roundBudget(p.s.wave + 1))}`); }
+        follow({ w: p.s.wave, r: p.r, a: p.a });
       }
     }
     if (event === 'over') finish(p.winner);
@@ -143,15 +182,19 @@ export function createPvp({ game, hud, effects, city, scene }) {
       game.startWave = (plan) => {
         if (over) return 'Гру закінчено';
         if (!peer) return 'Суперник ще не приєднався';
+        if (!up) return 'Немає зв’язку із сервером';
+        if (pending) return 'Хвиля вже запускається';
         if (flying) return 'Хвиля ще триває';
         if (!ready) return 'Оборона ще готується';
         if (!plan) return 'Склади хвилю в панелі «Атака» (ручний режим)';
         const cost = planCost(plan);
         if (!cost) return 'Немає жодного засобу атаки';
         if (cost > game.state.money) return `Не вистачає бюджету: хвиля коштує ${fmt(cost)}, є ${fmt(game.state.money)}`;
-        room.send('wave', { plan });
-        ready = false;
-        game.mirror({ money: game.state.money - cost });
+        if (!room.send('wave', { plan })) return 'Немає зв’язку із сервером';
+        ready = false; pendingCost = cost;
+        // the defender answers with 'go' (or 'refused'); no answer in 10 s and the budget comes back
+        pending = setTimeout(() => { pending = 0; game.mirror({ money: game.state.money + pendingCost }); hud.toast('Суперник не відповів: хвилю скасовано'); paint(); }, 10000);
+        game.mirror({ money: game.state.money - cost }); // after `pending`, so the status line shows the launch
         hud.toast(`Хвилю запущено (−${fmt(cost)})`);
         return null;
       };
@@ -176,6 +219,7 @@ export function createPvp({ game, hud, effects, city, scene }) {
     }
   });
   readyBtn.addEventListener('click', () => { ready = true; room.send('ready'); paint(); });
+  addEventListener('pagehide', () => room?.send('bye'));
   game.onChange((s, ev) => {
     if (!role) return;
     if (role === 'defense' && ev?.type === 'waveEnd') {
@@ -192,13 +236,16 @@ export function createPvp({ game, hud, effects, city, scene }) {
     room?.send('bye');
     room?.close();
     clearInterval(timer);
+    clearInterval(beat);
+    settle();
     cancelAnimationFrame(raf);
     showDrones([]);
     game.startWave = startWave;
     game.drones = ownDrones;
     document.body.classList.remove('pvp', 'pvp-def', 'pvp-att');
     bar.hidden = readyBtn.hidden = true;
-    room = role = null; peer = ready = over = flying = false;
+    room = role = null; peer = met = up = rejoined = ready = over = flying = false;
+    granted = 0; verdict = '';
   }
 
   /** host: this page made the room and picked `myRole`; a joiner learns its role from the host's hello. */
@@ -206,9 +253,11 @@ export function createPvp({ game, hud, effects, city, scene }) {
     code = c;
     bar.hidden = false;
     paint('підключення…');
-    room = joinRoom(code, on, { onClose: () => { hud.toast('Зв’язок із сервером втрачено'); paint('немає зв’язку'); } });
-    try { await room.ready; } catch (err) { hud.toast(err.message); paint('немає зв’язку'); return; }
+    room = joinRoom(code, on, { onJoin, onDrop });
+    try { await room.ready; } catch (err) { room.close(); room = null; hud.toast(err.message); paint('немає зв’язку'); return; }
     if (myRole) setup(myRole);
+    lastSeen = Date.now();
+    beat = setInterval(heartbeat, 4000);
     room.send('hello', { role: myRole });
     paint();
   }
