@@ -62,7 +62,7 @@ export function createMainMenu({ game, hud, audio, camera, controls, labels, pvp
         const top = box.querySelector('.top3');
         if (top) top.innerHTML = rows ? `<h4>Лідери</h4>${boardHtml(rows)}` : '';
       } },
-    pvp && backendOn() && { id: 'pvp', label: 'PvP (тест)', sub: 'Оборона проти атаки, онлайн', info: true, card: () => `<h3>PvP · тестова версія</h3>
+    pvp && backendOn() && { id: 'pvp', label: 'PvP', info: true, card: () => `<h3>PvP · тестова версія</h3>
       <p>Двоє гравців, кожен на своєму пристрої. Один обороняє місто, інший складає хвилі атаки зі свого бюджету. Атака не бачить ППО.</p>
       <p>${CONFIG.pvp.rounds} раундів. Атака перемагає, якщо зруйновано ${CONFIG.pvp.losePercent}% міста; оборона — якщо місто вистояло.</p>
       <h4>Створити гру</h4><div class="mm-row"><button class="btn panel primary" data-pvp="defense">Я обороняю</button><button class="btn panel primary" data-pvp="attack">Я атакую</button></div>
