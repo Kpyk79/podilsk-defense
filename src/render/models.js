@@ -165,41 +165,76 @@ function fpvQuad(fiber) {
   return g;
 }
 
-/** Molniya: a small high-wing plane with twin tail booms and a pusher propeller. */
-function molniya() {
+const FOAM = mat('#cfd2d3', { roughness: 0.85, metalness: 0 }), PLY = mat('#c4945a', { roughness: 0.8, metalness: 0 });
+const ALU = mat('#b4b8bb', { metalness: 0.8, roughness: 0.35 }), WARHEAD = mat('#4b5233');
+const BATTERY = mat('#2f6fd0', { roughness: 0.5, metalness: 0.1 }), FUSELAGE = mat('#8e9295', { roughness: 0.5 });
+const BOX_WHITE = mat('#f1f1ee', { roughness: 0.7, metalness: 0 }), TRIM = mat('#1fae6a', { roughness: 0.6 }), YELLOW = mat('#f2b21b', { roughness: 0.5, metalness: 0.1 });
+
+/** A propeller spinning about z: the drone loop turns every child named 'prop'. */
+function propeller(len, m, x, y, z) {
+  const p = new THREE.Group();
+  p.name = 'prop';
+  p.userData.axis = 'z';
+  p.position.set(x, y, z);
+  p.add(box(len, 0.04, 0.015, m));
+  return p;
+}
+
+/** Molniya-1: a foam wing and tail on two aluminium tubes, battery on a plywood plate, tractor propeller on the nose. */
+function molniya1() {
   const g = new THREE.Group();
-  g.add(box(0.28, 0.26, 1.5, DRONE_DARK));
-  g.add(box(2.4, 0.04, 0.32, DRONE_DARK, 0, 0.15, -0.1)); // wing
-  for (const x of [-0.35, 0.35]) {
-    g.add(box(0.05, 0.05, 1.1, DRONE_DARK, x, 0.12, 0.6)); // tail booms
-    g.add(box(0.04, 0.3, 0.2, DRONE_DARK, x, 0.27, 1.1)); // fins
-  }
-  g.add(box(0.75, 0.03, 0.18, DRONE_DARK, 0, 0.27, 1.1)); // tailplane
-  g.add(cyl(0.08, 0.4, mat('#4b5233'), 'z', 8).translateZ(-0.9)); // warhead in the nose
-  const prop = new THREE.Group();
-  prop.name = 'prop';
-  prop.userData.axis = 'z';
-  prop.position.z = 0.8;
-  prop.add(box(0.6, 0.04, 0.02, mat('#777')));
-  g.add(prop);
-  g.scale.setScalar(1.6);
+  for (const x of [-0.12, 0.12]) g.add(cyl(0.025, 1.7, ALU, 'z', 6).translateX(x)); // the two tubes
+  g.add(box(2.0, 0.03, 0.42, FOAM, 0, 0.05, -0.2)); // wing
+  for (const s of [-1, 1]) g.add(box(0.55, 0.032, 0.09, PLY, s * 0.68, 0.05, 0.05)); // ailerons
+  g.add(box(0.36, 0.02, 0.3, PLY, 0, 0.075, -0.2)); // plywood plate
+  g.add(box(0.2, 0.12, 0.16, BATTERY, 0, 0.145, -0.2));
+  g.add(box(0.8, 0.025, 0.24, FOAM, 0, 0.04, 0.74)); // tailplane
+  const fin = box(0.02, 0.4, 0.16, PLY, 0, 0.24, 0.8);
+  fin.rotation.x = 0.3; // raked back
+  g.add(fin);
+  g.add(box(0.34, 0.16, 0.02, PLY, 0, 0, -0.86)); // motor plate
+  g.add(cyl(0.04, 0.08, DRONE_DARK).translateZ(-0.91)); // motor
+  g.add(cyl(0.06, 0.4, WARHEAD, 'z', 8).translateY(-0.09).translateZ(-0.45)); // warhead under the tubes
+  g.add(propeller(0.6, DRONE_DARK, 0, 0, -0.97));
+  g.scale.setScalar(1.5);
   return g;
 }
 
-const DRONE_MODELS = { molniya, shahed: geran2, geran4: () => jetGeran(false), geran5: () => jetGeran(true), banderol, missile: kh101, fpv: () => fpvQuad(false), fpvFiber: () => fpvQuad(true) };
-const templates = {};
-/** One draw call per material instead of one per part; the spinning 'prop' is kept as it is. */
-function compact(g) {
-  const prop = g.getObjectByName('prop'), parent = prop?.parent;
-  parent?.remove(prop);
-  mergeByMaterial(g);
-  if (prop) parent.add(prop);
+/** Molniya-2: a tube fuselage under a straight wing, two yellow tractor propellers, a payload box and a flat tail. */
+function molniya2() {
+  const g = new THREE.Group();
+  g.add(cyl(0.13, 1.7, FUSELAGE, 'z', 12));
+  for (const z of [-0.85, 0.85]) g.add(new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 8), FUSELAGE).translateZ(z));
+  g.add(box(2.6, 0.035, 0.42, FOAM, 0, 0.15, -0.05)); // wing
+  for (const s of [-1, 1]) {
+    g.add(cyl(0.035, 0.14, YELLOW, 'z', 8).translateX(s * 0.5).translateY(0.1).translateZ(-0.31)); // motor
+    g.add(propeller(0.55, YELLOW, s * 0.5, 0.1, -0.39));
+  }
+  g.add(box(0.3, 0.2, 0.42, BOX_WHITE, 0, 0.2, 0.42)); // payload box
+  for (const z of [0.22, 0.62]) g.add(box(0.32, 0.22, 0.03, TRIM, 0, 0.2, z));
+  g.add(box(0.95, 0.025, 0.26, FOAM, 0, 0.12, 0.8)); // tailplane
+  g.add(cyl(0.012, 0.4, FUSELAGE, 'y', 6).translateY(0.33).translateZ(0.78)); // fin antenna
+  g.scale.setScalar(1.5);
   return g;
 }
-/** A copy of the model for an enemy kind; geometry and materials are shared between copies. */
-export function enemyModel(kind) {
-  templates[kind] ??= compact(shadows(DRONE_MODELS[kind]()));
-  return templates[kind].clone();
+
+const DRONE_MODELS = { molniya1, molniya2, shahed: geran2, geran4: () => jetGeran(false), geran5: () => jetGeran(true), banderol, missile: kh101, fpv: () => fpvQuad(false), fpvFiber: () => fpvQuad(true) };
+const templates = {};
+const VARIANTS = { molniya: ['molniya1', 'molniya2'] }; // one kind in the game, two airframes in the sky
+/** One draw call per material instead of one per part; the spinning propellers are kept as they are. */
+function compact(g) {
+  const props = [];
+  g.traverse((o) => { if (o.name === 'prop') props.push([o, o.parent]); });
+  for (const [p, parent] of props) parent.remove(p);
+  mergeByMaterial(g);
+  for (const [p, parent] of props) parent.add(p);
+  return g;
+}
+/** A copy of the model for an enemy kind (`pick` 0..1 chooses the airframe where there are several); geometry and materials are shared. */
+export function enemyModel(kind, pick = Math.random()) {
+  const key = VARIANTS[kind]?.[Math.floor(pick * VARIANTS[kind].length)] ?? kind;
+  templates[key] ??= compact(shadows(DRONE_MODELS[key]()));
+  return templates[key].clone();
 }
 
 export function interceptorModel() {

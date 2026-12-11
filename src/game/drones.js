@@ -22,6 +22,13 @@ export function steer(dir, want, maxAngle) {
 }
 
 /** Spawn point for an attack from compass bearing `deg` (0 = north, 90 = east). */
+/** The spinning propellers of a model (Molniya-2 has two). */
+function propsOf(obj) {
+  const props = [];
+  obj.traverse((o) => { if (o.name === 'prop') props.push(o); });
+  return props;
+}
+
 export function spawnPoint(deg, radius, altitude) {
   return new THREE.Vector3(Math.sin(deg * DEG) * radius, altitude, -Math.cos(deg * DEG) * radius);
 }
@@ -88,7 +95,7 @@ export function createDrones({ scene, city, effects, audio, hooks }) {
     scene.add(obj);
     const linked = cls === 'drone' || cls === 'jet';
     list.push({
-      id: nextId++, kind, spec, obj, marker, pos, speed: spec.speed, hp: spec.hp, altitude, prop: obj.getObjectByName('prop'),
+      id: nextId++, kind, spec, obj, marker, pos, speed: spec.speed, hp: spec.hp, altitude, props: propsOf(obj),
       dir: new THREE.Vector3(aim.x - pos.x, 0, aim.z - pos.z).normalize(),
       aim, prey, targetLabel: label, state: 'cruise', transit, wobble: Math.random() * 10,
       vel: new THREE.Vector3(), spin: new THREE.Vector3(), sound: audio.engine(spec.sound ?? SOUND[cls], pos),
@@ -232,7 +239,7 @@ export function createDrones({ scene, city, effects, audio, hooks }) {
       d.sound.update(d.pos);
       d.obj.lookAt(tmp.copy(d.pos).sub(d.dir)); // Object3D.lookAt turns +z to the point; models face -z
       d.obj.rotateZ(Math.sin(d.wobble * 0.9) * 0.08);
-      if (d.prop) d.prop.rotation[d.prop.userData.axis ?? (d.spec.cls === 'fpv' ? 'y' : 'z')] += dt * 60;
+      for (const p of d.props) p.rotation[p.userData.axis ?? (d.spec.cls === 'fpv' ? 'y' : 'z')] += dt * 60;
       if ((d.spec.cls === 'missile' || d.spec.cls === 'jet') && Math.random() < 0.6) effects.trail(tmp.copy(d.pos).addScaledVector(d.dir, -4), 'missile');
       d.distToTarget = Math.hypot(d.aim.x - d.pos.x, d.aim.z - d.pos.z);
       d.eta = d.transit ? Infinity : d.distToTarget / d.speed;
