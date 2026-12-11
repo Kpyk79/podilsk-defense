@@ -396,10 +396,16 @@ export function createDefenses({ scene, drones, effects, audio, conditions = (s)
         if (m.age < 1.5) lat.add(r.normalize().sub(fwd).multiplyScalar(speed * 3)); // clear the launcher arc
         lat.clampLength(0, s.maxG * G);
         acc.add(lat);
-        if (m.target.pos.distanceTo(m.p) < s.fuse) { detonate(m, i); continue; }
       }
       acc.y -= G;
       m.v.addScaledVector(acc, dt);
+      // fuse on the closest approach within the step: at 1700 m/s a missile covers ~30 m a step and slipped past a 5 m fuse
+      if (m.target && m.age > 0.4) {
+        const rel = tmpA.copy(m.p).sub(m.target.pos);
+        const rv = tmpB.copy(m.target.dir).multiplyScalar(-m.target.speed).add(m.v); // missile velocity seen from the target
+        const t = THREE.MathUtils.clamp(-rel.dot(rv) / Math.max(rv.lengthSq(), 1e-6), 0, dt);
+        if (rel.addScaledVector(rv, t).length() < s.fuse) { m.p.copy(m.target.pos).add(rel); detonate(m, i); continue; }
+      }
       m.p.addScaledVector(m.v, dt);
       m.obj.position.copy(m.p);
       m.obj.lookAt(tmpA.copy(m.p).sub(m.v)); // Object3D.lookAt turns +z to the point; models face -z
