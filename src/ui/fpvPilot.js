@@ -7,7 +7,7 @@ const KEYS = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 
 
 export function createFpvPilot({ camera, controls, game, hud, follow, setFreeTarget = () => {} }) {
   const box = document.createElement('div');
-  box.className = 'fpv';
+  box.className = 'fpv-cam'; // not .fpv: the targets table marks FPV drone rows with that class
   box.hidden = true;
   box.innerHTML = `<canvas class="fpv-noise" width="160" height="90"></canvas><div class="fpv-cross"></div><div class="fpv-top panel"><span data-o></span><button class="small" data-exit>Вийти</button></div>
     <div class="fpv-hint">Тягни по екрану або WASD / стрілки</div><div class="fpv-msg" hidden></div>`;
