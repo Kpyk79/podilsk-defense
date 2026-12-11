@@ -36,6 +36,7 @@ export function createEnvPanel({ environment, hud, labels = null, audio = null }
     <section data-pane="ad" hidden><div class="muted">Наскільки погода зараз зменшує дальність кожної системи.</div><div class="effects"></div></section>
     <section data-pane="set" hidden>
       ${sw('sound', 'Звук')}
+      ${sw('siren', 'Сирена тривоги', 'на початку й наприкінці атаки')}
       ${sw('labels', 'Підписи на карті', 'вулиці, магазини, зупинки')}
       ${labels ? `<details class="marksbox"><summary>Позначки на карті</summary><div></div></details>` : ''}
       <div class="lbl">Графіка</div>
@@ -78,6 +79,8 @@ export function createEnvPanel({ environment, hud, labels = null, audio = null }
   const setSound = (on) => { audio?.setMuted(!on); swi('sound').checked = on; };
   setSound(!audio?.muted);
   swi('sound').addEventListener('change', (e) => setSound(e.target.checked));
+  swi('siren').checked = !!audio?.sirenOn;
+  swi('siren').addEventListener('change', (e) => audio?.setSiren(e.target.checked));
   panel.querySelectorAll('[data-q]').forEach((b) => b.addEventListener('click', () => { if (b.dataset.q !== QUALITY.name) setQuality(b.dataset.q); }));
   $('[data-i="hour"]').addEventListener('input', (e) => environment.setTime(false, +e.target.value));
   $('[data-i="wind"]').addEventListener('input', (e) => environment.setWeather(false, { wind: +e.target.value }));

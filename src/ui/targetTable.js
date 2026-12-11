@@ -1,5 +1,5 @@
 // Small table of enemy targets in the air; tap a row to follow that target.
-export function createTargetTable({ game, hud, follow }) {
+export function createTargetTable({ game, hud, follow, fpv = null }) {
   const box = document.createElement('div');
   box.className = 'targets-tbl panel';
   box.innerHTML = '<button class="row head tgl"><b>Цілі в повітрі: <span data-n>0</span></b><span data-arrow>▾</span></button><div class="list"></div>';
@@ -10,7 +10,7 @@ export function createTargetTable({ game, hud, follow }) {
   list.addEventListener('click', (e) => {
     const row = e.target.closest('[data-id]');
     const d = row && game.drones.find((x) => x.id === +row.dataset.id);
-    if (d) follow.start({ type: 'drone', ref: d });
+    if (d && !(d.transit && fpv?.start(d))) follow.start({ type: 'drone', ref: d }); // a transit drone: fly it yourself
   });
 
   const status = (d) => (d.state === 'falling' ? 'падає' : d.state === 'dive' ? 'атака' : d.transit ? 'транзит' : 'до цілі');

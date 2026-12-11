@@ -21,7 +21,6 @@ export function steer(dir, want, maxAngle) {
   return dir.applyAxisAngle(axis.normalize(), maxAngle).normalize();
 }
 
-/** Spawn point for an attack from compass bearing `deg` (0 = north, 90 = east). */
 /** The spinning propellers of a model (Molniya-2 has two). */
 function propsOf(obj) {
   const props = [];
@@ -29,6 +28,7 @@ function propsOf(obj) {
   return props;
 }
 
+/** Spawn point for an attack from compass bearing `deg` (0 = north, 90 = east). */
 export function spawnPoint(deg, radius, altitude) {
   return new THREE.Vector3(Math.sin(deg * DEG) * radius, altitude, -Math.cos(deg * DEG) * radius);
 }
@@ -232,7 +232,8 @@ export function createDrones({ scene, city, effects, audio, hooks }) {
       const want = diving
         ? WANT.copy(goal).sub(d.pos).normalize()
         : WANT.set(goal.x - d.pos.x, (cruiseY - d.pos.y) * 8, goal.z - d.pos.z).normalize();
-      steer(d.dir, want, spec.turnRate * (diving ? 3 : 1) * dt);
+      if (d.pilotDir) d.dir.copy(d.pilotDir); // flown by the player (fpvPilot.js)
+      else steer(d.dir, want, spec.turnRate * (diving ? 3 : 1) * dt);
       d.speed = spec.speed * (diving ? 1.45 : 1);
       d.pos.addScaledVector(d.dir, d.speed * dt);
       d.obj.position.copy(d.pos);
@@ -244,7 +245,11 @@ export function createDrones({ scene, city, effects, audio, hooks }) {
       d.distToTarget = Math.hypot(d.aim.x - d.pos.x, d.aim.z - d.pos.z);
       d.eta = d.transit ? Infinity : d.distToTarget / d.speed;
 
-      if (hitsSurface(d.pos, ground, 0.5) || (diving && d.pos.distanceTo(goal) < 2)) {
+      if (d.pilotDir && hitsSurface(d.pos, ground, 0.5)) { // the player's crash is a show only: the town is not hit
+        effects.explosion(d.pos, 1.2, true);
+        d.crashed = true;
+        remove(d);
+      } else if (hitsSurface(d.pos, ground, 0.5) || (diving && d.pos.distanceTo(goal) < 2)) {
         blast(d.pos, spec.blastRadius, spec.blastDamage, { missile: 2, jet: 1.5, drone: 1.2, fpv: 0.4 }[spec.cls]);
         remove(d);
       }

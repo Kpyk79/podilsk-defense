@@ -1,7 +1,7 @@
 // Procedural 3D sound with the Web Audio API: nothing to download, works offline and on phones.
 // Browsers only allow audio after a user gesture, so the context starts on the first tap/click/key.
 
-const MUTE_KEY = 'podilsk-muted';
+const MUTE_KEY = 'podilsk-muted', SIREN_KEY = 'podilsk-siren-off';
 
 /** Siren pitch over time, [seconds, Hz]: spin-up, then wailing (alert) or a held note (all clear), wind-down. */
 export const SIREN_ALERT = [[0, 55], [5, 430], [9, 300], [13, 440], [17, 300], [21, 440], [25, 300], [29, 440], [36, 50]];
@@ -10,6 +10,7 @@ export const SIREN_CLEAR = [[0, 55], [5, 415], [18, 420], [25, 50]];
 export function createAudio(camera) {
   let ctx = null, master = null, noise = null;
   let muted = localStorage.getItem(MUTE_KEY) === '1';
+  let sirenOff = localStorage.getItem(SIREN_KEY) === '1'; // the air-raid siren alone, the rest of the sound stays
   const engines = new Set();
 
   function init() {
@@ -230,7 +231,7 @@ export function createAudio(camera) {
   // down for the alert or holds steady for the all-clear, then winds down; a slap-back echo off the blocks.
   let townSiren = null;
   function playSiren(points, peak) {
-    if (!ready()) return;
+    if (!ready() || sirenOff) return;
     townSiren?.stop();
     const t = ctx.currentTime, end = t + points.at(-1)[0];
     const o = ctx.createOscillator(), o2 = ctx.createOscillator();
@@ -335,11 +336,16 @@ export function createAudio(camera) {
 
   /** Silences the town siren now (the alert keeps going in the game). */
   const stopSiren = () => { townSiren?.stop(); townSiren = null; };
-  return { explosion, gunshot, launch, engine, siren, stopSiren, vehicleSiren, allClear, update, setMuted, get muted() { return muted; } };
+  function setSiren(on) {
+    sirenOff = !on;
+    localStorage.setItem(SIREN_KEY, on ? '0' : '1');
+    if (!on) stopSiren();
+  }
+  return { explosion, gunshot, launch, engine, siren, stopSiren, setSiren, vehicleSiren, allClear, update, setMuted, get muted() { return muted; }, get sirenOn() { return !sirenOff; } };
 }
 
 /** Stand-in used before audio exists (tests, or if creation fails). */
 export const silentAudio = {
-  explosion() {}, gunshot() {}, launch() {}, siren() {}, stopSiren() {}, allClear() {}, update() {}, setMuted() {},
+  explosion() {}, gunshot() {}, launch() {}, siren() {}, stopSiren() {}, setSiren() {}, allClear() {}, update() {}, setMuted() {}, sirenOn: false,
   engine: () => ({ update() {}, stop() {} }), vehicleSiren: () => ({ update() {}, stop() {} }), muted: true,
 };

@@ -41,6 +41,7 @@ import { mergeByMaterial } from './render/mergeStatic.js';
 import { createAchievementPop } from './ui/achievementPop.js';
 import { createEnvPanel } from './ui/envPanel.js';
 import { createTargetTable } from './ui/targetTable.js';
+import { createFpvPilot } from './ui/fpvPilot.js';
 import { buildRoadGraph, ROAD_KINDS } from './city/roads.js';
 import { createTraffic } from './city/traffic.js';
 import { createBuses } from './city/buses.js';
@@ -148,11 +149,12 @@ async function start() {
   createAchievements({ game, onUnlock: createAchievementPop(hud.root) });
   createFavorites({ root: hud.root, camera: view.camera, controls: view.controls, exclusive: hud.exclusive });
   const follow = createFollow({ camera: view.camera, controls: view.controls, game, hud, setFreeTarget: view.setFreeTarget, onMove: (u) => placement.startMove(u) });
-  createMyDefense({ root: hud.root, exclusive: hud.exclusive, game, toast: hud.toast, onMove: (u) => placement.startMove(u), onPick: (u) => follow.start({ type: 'unit', ref: u }) });
+  createMyDefense({ root: hud.root, exclusive: hud.exclusive, game, toast: hud.toast, onMove: (u) => placement.startMove(u), onPick: (u) => { fpv.stop(); follow.start({ type: 'unit', ref: u }); } });
   placement = createPlacement({ camera: view.camera, dom: view.renderer.domElement, scene: view.scene, game, hud, onPick: follow.pick });
   attack = createAttackPanel({ game, hud, scene: view.scene, placement });
   createEnvPanel({ environment, hud, labels, audio });
-  createTargetTable({ game, hud, follow });
+  const fpv = createFpvPilot({ camera: view.camera, controls: view.controls, game, hud, follow, setFreeTarget: view.setFreeTarget });
+  createTargetTable({ game, hud, follow, fpv });
   const saver = createSaveGame({ game, hud });
   const pvp = createPvp({ game, hud, effects, city, scene: view.scene });
   const openMenu = () => createMainMenu({ game, hud, audio, camera: view.camera, controls: view.controls, labels, pvp: pvp.start });
@@ -165,6 +167,7 @@ async function start() {
     if (!over && s.mode !== 'arcade' && s.waveActive && !confirm('Вийти в меню? Хвиля ще триває — гра повернеться до останнього збереження.')) return;
     if (s.mode !== 'arcade' && !s.waveActive && !s.gameOver && s.wave > 0) saver.write();
     follow.stop();
+    fpv.stop();
     hud.select(null);
     game.reset();
     openMenu();
@@ -228,6 +231,7 @@ async function start() {
     view.camera.position.sub(shakeOffset);
     follow.update(Math.min(timer.getDelta(), 0.1));
     view.update();
+    fpv.update(Math.min(timer.getDelta(), 0.1)); // after the orbit controls: the nose camera has the last word
     const shake = effects.update(frame);
     shakeOffset.set((Math.random() - 0.5) * shake * 4, (Math.random() - 0.5) * shake * 4, (Math.random() - 0.5) * shake * 4);
     view.camera.position.add(shakeOffset);

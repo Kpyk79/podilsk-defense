@@ -156,6 +156,13 @@ input[type='range']:active::-webkit-slider-thumb { transform: scale(1.15); }
 .wx button.on { color: var(--text); border-color: var(--accent); background: rgba(240, 167, 58, 0.14); }
 .wx button.on .i { color: var(--accent); }
 .envp .src { margin-top: 2px; }
+.fpv { position: fixed; inset: 0; z-index: 9; touch-action: none; cursor: grab; }
+.fpv-cross { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px; border: 2px solid rgba(255, 255, 255, 0.75); border-radius: 50%; }
+.fpv-cross::after { content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #fff; }
+.fpv-top { position: absolute; left: 50%; top: calc(84px + var(--safe-t)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 14px; font-size: 13px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fpv-hint { position: absolute; left: 50%; bottom: calc(150px + var(--safe-b)); transform: translateX(-50%); color: rgba(255, 255, 255, 0.8); font-size: 13px; text-shadow: 0 1px 3px #000; white-space: nowrap; }
+.fpv-msg { position: absolute; left: 50%; top: 38%; transform: translateX(-50%); font-size: 24px; font-weight: 800; color: #ffb4a8; text-shadow: 0 2px 6px #000; }
+body.fpv-on .targets-tbl, body.fpv-on .telemetry { display: none; }
 .targets-tbl { position: absolute; right: 12px; bottom: calc(76px + var(--safe-b)); width: 300px; padding: 6px 10px; font-size: 12px; }
 .targets-tbl .tgl { width: 100%; font: inherit; color: var(--text); background: none; border: 0; padding: 4px 0; cursor: pointer; margin: 0; }
 .targets-tbl table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
