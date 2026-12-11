@@ -9,10 +9,11 @@ export function createFpvPilot({ camera, controls, game, hud, follow, setFreeTar
   const box = document.createElement('div');
   box.className = 'fpv';
   box.hidden = true;
-  box.innerHTML = `<div class="fpv-cross"></div><div class="fpv-top panel"><span data-o></span><button class="small" data-exit>Вийти</button></div>
+  box.innerHTML = `<canvas class="fpv-noise" width="160" height="90"></canvas><div class="fpv-cross"></div><div class="fpv-top panel"><span data-o></span><button class="small" data-exit>Вийти</button></div>
     <div class="fpv-hint">Тягни по екрану або WASD / стрілки</div><div class="fpv-msg" hidden></div>`;
   document.body.appendChild(box); // under the HUD (z-index), over the map: it takes the drags
   const readout = box.querySelector('[data-o]'), msg = box.querySelector('.fpv-msg');
+  const noise = createNoise(box.querySelector('.fpv-noise'));
 
   let d = null, yaw = 0, pitch = 0, endAt = 0, fov = camera.fov;
   const stick = { x: 0, y: 0 }, held = new Set();
@@ -94,8 +95,38 @@ export function createFpvPilot({ camera, controls, game, hud, follow, setFreeTar
     camera.position.copy(d.pos).addScaledVector(d.dir, 3).add({ x: 0, y: 0.4, z: 0 });
     controls.target.copy(d.pos).addScaledVector(d.dir, 60);
     camera.lookAt(controls.target);
+    noise.draw(dt, d.state === 'falling' ? 1 : 0);
     readout.textContent = `${d.spec.short} #${d.id} · ${Math.round(d.pos.y)} м · ${Math.round(d.speed * 3.6)} км/год`;
   }
 
   return { start, stop, update, get active() { return d; } };
+}
+
+/**
+ * Analogue video interference over the nose camera: snow every frame, now and then a burst with torn lines,
+ * full static once the drone is hit. With reduced motion: faint and almost still, no bursts.
+ */
+function createNoise(canvas) {
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(canvas.width, canvas.height), px = new Uint32Array(img.data.buffer);
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let burst = 0, tick = 0;
+  return {
+    /** hit: 0..1, how badly the drone is hurt (1 = shot down: the picture breaks up). */
+    draw(dt, hit) {
+      if (calm && tick++ % 20) return;
+      if (!calm && burst <= 0 && Math.random() < dt * 0.35) burst = 0.1 + Math.random() * 0.35; // ~one burst in 3 s
+      burst -= dt;
+      const level = Math.max(hit, burst > 0 ? 0.55 : 0.16);
+      for (let i = 0; i < px.length; i++) px[i] = ((Math.random() * 255) | 0) * 0x010101 | 0xff000000;
+      if (burst > 0 || hit) { // torn lines: a few rows stretched bright
+        for (let k = 0; k < 6; k++) {
+          const row = (Math.random() * canvas.height) | 0, v = 180 + ((Math.random() * 75) | 0);
+          px.fill(v * 0x010101 | 0xff000000, row * canvas.width, (row + 1) * canvas.width);
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+      canvas.style.opacity = calm ? 0.08 : level;
+    },
+  };
 }
