@@ -148,7 +148,7 @@ async function start() {
   createAchievements({ game, onUnlock: createAchievementPop(hud.root) });
   createFavorites({ root: hud.root, camera: view.camera, controls: view.controls, exclusive: hud.exclusive });
   const follow = createFollow({ camera: view.camera, controls: view.controls, game, hud, setFreeTarget: view.setFreeTarget, onMove: (u) => placement.startMove(u) });
-  createMyDefense({ root: hud.root, exclusive: hud.exclusive, game, onPick: (u) => follow.start({ type: 'unit', ref: u }) });
+  createMyDefense({ root: hud.root, exclusive: hud.exclusive, game, toast: hud.toast, onMove: (u) => placement.startMove(u), onPick: (u) => follow.start({ type: 'unit', ref: u }) });
   placement = createPlacement({ camera: view.camera, dom: view.renderer.domElement, scene: view.scene, game, hud, onPick: follow.pick });
   attack = createAttackPanel({ game, hud, scene: view.scene, placement });
   createEnvPanel({ environment, hud, labels, audio });
