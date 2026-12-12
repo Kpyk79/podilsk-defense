@@ -15,10 +15,10 @@ const PEER_TIMEOUT = 14000; // ms of silence after which the other side counts a
 const fmt = (n) => Math.round(n).toLocaleString('uk-UA');
 const r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100;
 
-export function createPvp({ game, hud, effects, city, scene }) {
+export function createPvp({ game, hud, effects, city, scene, arsenal }) {
   let room = null, role = null, code = '', peer = false, ready = false, over = false, flying = false, timer = 0, raf = 0;
   let shown = '';
-  let up = false, met = false, rejoined = false, verdict = '', lastSeen = 0, beat = 0, pending = 0, pendingCost = 0, granted = 0; // link, handshake of a launched wave, budget paid so far
+  let up = false, met = false, rejoined = false, verdict = '', lastSeen = 0, beat = 0, pending = 0, pendingPlan = null, granted = 0; // link, handshake of a launched wave, budget paid so far
   const startWave = game.startWave; // the real one; in PvP the buttons go through the rules below
   const bar = document.createElement('div');
   bar.className = 'pvpbar panel';
@@ -134,6 +134,7 @@ export function createPvp({ game, hud, effects, city, scene }) {
   // --- the link: who is here, what round it is, whether the defence is ready --------------------------------------
   // the defender states these in every tick/end/sync/ping, so a lost message heals itself on the next one
   const settle = () => { clearTimeout(pending); pending = 0; };
+  const giveBack = () => { if (pendingPlan) arsenal.refund(pendingPlan); pendingPlan = null; }; // once, whether 'refused' or the timeout comes first
   function setReady(v) { if (v && !ready && !pending) hud.toast('Оборона готова: можна запускати хвилю'); ready = v; }
   const mirror = (patch) => { if (Object.keys(patch).some((k) => game.state[k] !== patch[k])) game.mirror(patch); }; // every mirror wakes the whole HUD: skip it when nothing changed
   function follow({ w, r, a }, sameState = false) { // attacker: the defender's word on the round, its readiness and whether a wave is in the air
@@ -186,7 +187,8 @@ export function createPvp({ game, hud, effects, city, scene }) {
       }
     } else if (role === 'attack') {
       if (event === 'ready') setReady(true);
-      if (event === 'refused') { settle(); game.mirror({ money: s.money + (p.cost || 0) }); hud.toast(`Хвилю не прийнято: ${p.err}`); }
+      if (event === 'refused') { settle(); giveBack(); hud.toast(`Хвилю не прийнято: ${p.err}. Дрони повернулись в арсенал`); }
+      if (event === 'go') pendingPlan = null;
       if (event === 'go') follow({ w: p.w, r: 0, a: 1 });
       if (event === 'ping') follow(p);
       if (event === 'tick' || event === 'end' || event === 'sync') {
@@ -212,23 +214,21 @@ export function createPvp({ game, hud, effects, city, scene }) {
       game.startWave = () => 'Хвилю запускає суперник. Розстав ППО і натисни «Готовий»';
       timer = setInterval(() => { if (game.state.waveActive) room.send('tick', snapshot()); }, TICK);
     } else {
-      game.startWave = (plan) => {
+      game.startWave = (panelPlan) => {
         if (over) return 'Гру закінчено';
         if (!peer) return 'Суперник ще не приєднався';
         if (!up) return 'Немає зв’язку із сервером';
         if (pending) return 'Хвиля вже запускається';
         if (flying) return 'Хвиля ще триває';
         if (!ready) return 'Оборона ще готується';
-        if (!plan) return 'Склади хвилю в панелі «Атака» (ручний режим)';
-        const cost = planCost(plan);
-        if (!cost) return 'Немає жодного засобу атаки';
-        if (cost > game.state.money) return `Не вистачає бюджету: хвиля коштує ${fmt(cost)}, є ${fmt(game.state.money)}`;
+        const plan = { ...panelPlan, ...arsenal.plan() }; // drones were paid for in the shop; the marked targets come from the planner
+        if (!planCost(plan)) return 'Обери в «Арсеналі», скільки дронів полетить';
         if (!room.send('wave', { plan })) return 'Немає зв’язку із сервером';
-        ready = false; pendingCost = cost;
-        // the defender answers with 'go' (or 'refused'); no answer in 10 s and the budget comes back
-        pending = setTimeout(() => { pending = 0; game.mirror({ money: game.state.money + pendingCost }); hud.toast('Суперник не відповів: хвилю скасовано'); paint(); }, 10000);
-        game.mirror({ money: game.state.money - cost }); // after `pending`, so the status line shows the launch
-        hud.toast(`Хвилю запущено (−${fmt(cost)})`);
+        ready = false; pendingPlan = plan;
+        // the defender answers with 'go' (or 'refused'); no answer in 10 s and the drones come back
+        pending = setTimeout(() => { pending = 0; giveBack(); hud.toast('Суперник не відповів: хвилю скасовано, дрони в арсеналі'); paint(); }, 10000);
+        arsenal.spend(plan); // after `pending`, so the status line shows the launch
+        hud.toast('Хвилю запущено');
         return null;
       };
       raf = requestAnimationFrame(glide);
@@ -278,7 +278,7 @@ export function createPvp({ game, hud, effects, city, scene }) {
     document.body.classList.remove('pvp', 'pvp-def', 'pvp-att');
     bar.hidden = readyBtn.hidden = true;
     room = role = null; peer = met = up = rejoined = ready = over = flying = false;
-    granted = 0; verdict = '';
+    granted = 0; verdict = ''; pendingPlan = null;
     offset = null; lateness.length = 0; buffer = want = 2 * TICK;
   }
 

@@ -35,6 +35,7 @@ import { createFollow } from './ui/follow.js';
 import { createCompassRose } from './ui/compassRose.js';
 import { createFavorites } from './ui/favorites.js';
 import { createMyDefense } from './ui/myDefense.js';
+import { createArsenal } from './ui/arsenal.js';
 import { createAlertMap } from './ui/alertMap.js';
 import { createAchievements } from './game/achievements.js';
 import { mergeByMaterial } from './render/mergeStatic.js';
@@ -156,7 +157,8 @@ async function start() {
   const fpv = createFpvPilot({ camera: view.camera, controls: view.controls, game, hud, follow, setFreeTarget: view.setFreeTarget });
   createTargetTable({ game, hud, follow, fpv });
   const saver = createSaveGame({ game, hud });
-  const pvp = createPvp({ game, hud, effects, city, scene: view.scene });
+  const arsenal = createArsenal({ root: hud.root, exclusive: hud.exclusive, game, toast: hud.toast });
+  const pvp = createPvp({ game, hud, effects, city, scene: view.scene, arsenal });
   const openMenu = () => createMainMenu({ game, hud, audio, camera: view.camera, controls: view.controls, labels, pvp: pvp.start });
   const menu = openMenu();
   if (pvp.joinFromLink()) menu.close();

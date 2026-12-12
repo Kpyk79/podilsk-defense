@@ -242,6 +242,7 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
       ...Object.fromEntries(Object.entries(CONFIG.drones).map(([k, d]) => [k, Math.round(num(p[k], 0, d.max, 0))])),
       altitude: num(p.altitude, 30, 2000, 140),
       direction: num(p.direction, 0, 360, 90),
+      dirs: Object.fromEntries(Object.keys(CONFIG.drones).filter((k) => Number.isFinite(+p.dirs?.[k])).map((k) => [k, num(p.dirs[k], 0, 360, 90)])), // PvP: a side per kind
       spread: num(p.spread, 0, 180, 40),
       interval: num(p.interval, 0.2, 10, 2),
       meshShare: num(p.meshShare, 0, 1, 0),

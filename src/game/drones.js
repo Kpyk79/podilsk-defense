@@ -60,7 +60,7 @@ export function createDrones({ scene, city, effects, audio, hooks }) {
 
   function spawn(kind, plan) {
     const spec = CONFIG.drones[kind], cls = spec.cls;
-    const bearing = plan.direction + (Math.random() - 0.5) * plan.spread;
+    const bearing = (plan.dirs?.[kind] ?? plan.direction) + (Math.random() - 0.5) * plan.spread;
     // some shaheds only cross the town high up on their way to another target
     const transit = cls === 'drone' && Math.random() < (plan.transitShare ?? 0);
     const altitude = transit ? 1500 + Math.random() * 3500
