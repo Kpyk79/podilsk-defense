@@ -108,6 +108,9 @@ input[type='range']:active::-webkit-slider-thumb { transform: scale(1.15); }
 .msgs { position: absolute; left: 12px; top: calc(124px + var(--safe-t)); max-width: 320px; max-height: calc(100dvh - 124px - 96px - var(--safe-t)); overflow: hidden; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; pointer-events: none; }
 .toast { display: none; padding: 7px 12px; font-size: 13px; font-weight: 600; }
 .toast.show { display: block; animation: feedIn 0.25s ease-out; }
+.notes { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.notes .note { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; font-size: 13px; font-weight: 600; border-color: rgba(232, 72, 59, 0.6); background: rgba(60, 18, 16, 0.85); animation: feedIn 0.25s ease-out; }
+.notes .note button { pointer-events: auto; flex: none; }
 .feed { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; pointer-events: none !important; }
 .feed .panel { padding: 5px 12px; font-size: 12px; animation: feedIn 0.25s ease-out; }
 @keyframes feedIn { from { opacity: 0; transform: translateY(-4px); } }

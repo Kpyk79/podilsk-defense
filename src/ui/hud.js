@@ -91,7 +91,20 @@ export function createHud(game, { onSelect, audio, getPlan = () => undefined }) 
   });
 
   const toastEl = el('div', 'toast panel');
-  msgs.append(toastEl, feed);
+  const notes = el('div', 'notes'); // alerts with a button (a lost AD unit): their own stack, so toasts do not replace them
+  msgs.append(toastEl, notes, feed);
+  /** An alert that stays `ms`, with a button { label, run }; at most 3 at a time. */
+  function notice(text, action, ms = 8000) {
+    const n = el('div', 'note panel');
+    n.textContent = text;
+    const b = el('button', 'small');
+    b.textContent = action.label;
+    b.addEventListener('click', () => { n.remove(); action.run(); });
+    n.append(b);
+    notes.prepend(n);
+    while (notes.children.length > 3) notes.lastChild.remove();
+    setTimeout(() => n.remove(), ms);
+  }
   let toastTimer;
   function toast(text, ms = 2200) {
     toastEl.textContent = text;
@@ -157,6 +170,6 @@ export function createHud(game, { onSelect, audio, getPlan = () => undefined }) 
     }
   });
 
-  const api = { toast, log, exclusive, select, root, actions, get selected() { return selected; }, toMenu: null }; // toMenu: set by main.js
+  const api = { toast, notice, log, exclusive, select, root, actions, get selected() { return selected; }, toMenu: null }; // toMenu: set by main.js
   return api;
 }

@@ -160,6 +160,9 @@ async function start() {
   createEnvPanel({ environment, hud, labels, audio, tutorial, compassLabels });
   const fpv = createFpvPilot({ camera: view.camera, controls: view.controls, game, hud, follow, setFreeTarget: view.setFreeTarget });
   createTargetTable({ game, hud, follow, fpv });
+  game.onChange((s, ev) => { // a lost AD unit: say so, with a jump to where it stood
+    if (ev?.type === 'unitLost') hud.notice(`Засіб ППО знищено: ${ev.unit.spec.name}`, { label: 'Показати', run: () => { fpv.stop(); follow.start({ type: 'unit', ref: ev.unit }); } });
+  });
   const saver = createSaveGame({ game, hud });
   const arsenal = createArsenal({ root: hud.root, exclusive: hud.exclusive, game, toast: hud.toast });
   const pvp = createPvp({ game, hud, effects, city, scene: view.scene, arsenal });

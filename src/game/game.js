@@ -53,6 +53,7 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
     scene, drones, effects, audio, conditions, groundRisk, surfaceAt: (x, z) => drones.surfaceAt(x, z),
     impact: (pos, r, dmg) => drones.blast(pos, r, dmg, 0.5), // our own missiles/drones falling in town
     notify: (text) => emit({ type: 'adNote', text }),
+    lost: (unit) => emit({ type: 'unitLost', unit }),
   });
 
   /** A target for a hunting drone among `kinds` ('unit' AD crews, 'car', 'ped'): { label, alive(), at(v) } or null. */

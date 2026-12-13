@@ -28,7 +28,7 @@ const angleErr = (a, b) => Math.abs(approach(0, a - b, 9));
  * conditions(spec) → { range, grounded, notes }: what time of day and weather leave of the unit's reach.
  * impact(pos, radius, damage): something of ours fell on the city (failed missile, interceptor debris).
  */
-export function createDefenses({ scene, drones, effects, audio, conditions = (s) => ({ range: s.range, grounded: false, notes: [] }), impact = () => {}, groundRisk = () => 0, surfaceAt = heightAt, notify = () => {} }) {
+export function createDefenses({ scene, drones, effects, audio, conditions = (s) => ({ range: s.range, grounded: false, notes: [] }), impact = () => {}, groundRisk = () => 0, surfaceAt = heightAt, notify = () => {}, lost = () => {} }) {
   const units = [];
   const bullets = [];
   const missiles = [];
@@ -72,7 +72,13 @@ export function createDefenses({ scene, drones, effects, audio, conditions = (s)
     u.status = 'Знищено';
     if (u.zone) scene.remove(u.zone);
     effects.explosion(u.root.position.clone().setY(u.y + 2), 0.8, true);
-    u.root.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.color?.multiplyScalar(0.25); } });
+    u.root.traverse((o) => {
+      if (!o.isMesh) return;
+      if (o.material === SEARCH_BEAM) { o.visible = false; return; } // the MVG searchlight goes out with the crew
+      o.material = o.material.clone();
+      o.material.color?.multiplyScalar(0.25);
+    });
+    lost(u);
   }
 
   /** Takes a unit off the map (sold). Its interceptors still in the air are lost with the link. */
