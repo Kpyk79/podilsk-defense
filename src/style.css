@@ -108,8 +108,6 @@ input[type='range']:active::-webkit-slider-thumb { transform: scale(1.15); }
 .msgs { position: absolute; left: 12px; top: calc(124px + var(--safe-t)); max-width: 320px; max-height: calc(100dvh - 124px - 96px - var(--safe-t)); overflow: hidden; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; pointer-events: none; }
 .toast { display: none; padding: 7px 12px; font-size: 13px; font-weight: 600; }
 .toast.show { display: block; animation: feedIn 0.25s ease-out; }
-.hint { position: absolute; right: 12px; top: calc(10px + var(--safe-t)); padding: 8px 28px 8px 12px; font-size: 12px; color: var(--muted); max-width: 260px; z-index: 2; }
-.hint .x { position: absolute; top: 2px; right: 2px; font-size: 13px; }
 .feed { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; pointer-events: none !important; }
 .feed .panel { padding: 5px 12px; font-size: 12px; animation: feedIn 0.25s ease-out; }
 @keyframes feedIn { from { opacity: 0; transform: translateY(-4px); } }
@@ -258,7 +256,6 @@ body.fpv-on .targets-tbl, body.fpv-on .telemetry { display: none; }
   .stats { gap: 12px; padding: 6px 12px; }
   .stat b { font-size: 15px; }
   .health { width: auto; min-width: 80px; }
-  .hint { display: none; }
   .telemetry { font-size: 12px; padding: 8px 12px; }
   .telemetry dl { grid-template-columns: auto 1fr auto 1fr; gap: 3px 8px; }
   .row.head { margin-bottom: 4px; }
@@ -312,7 +309,6 @@ body.fpv-on .targets-tbl, body.fpv-on .telemetry { display: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
-.hud:has(.side:not([hidden])) .hint { display: none; }
 
 /* manual attack: roster with steppers, compass dial, named choices */
 .attack .lbl small { text-transform: none; letter-spacing: 0; font-weight: 400; }
@@ -592,6 +588,5 @@ body.pvp .nopvp { display: none; } /* transit attackers do not exist in PvP */
 .tut-spot { position: fixed; z-index: 11; pointer-events: none; border-radius: 14px; border: 2px solid var(--accent); box-shadow: 0 0 0 200vmax rgba(0, 0, 0, 0.45); transition: left 0.2s var(--ease), top 0.2s var(--ease), width 0.2s var(--ease), height 0.2s var(--ease); animation: tutPulse 1.4s ease-in-out infinite; }
 @keyframes tutPulse { 50% { border-color: rgba(240, 167, 58, 0.35); } }
 @media (prefers-reduced-motion: reduce) { .tut-spot { animation: none; transition: none; } }
-body.tut-on .hint { display: none; } /* the first tip says the same */
 .tutbtn { width: 100%; font: inherit; color: var(--text); border: 0; text-align: left; font-size: 18px; }
 .tutbtn span { font-size: 14px; }

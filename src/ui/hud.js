@@ -30,13 +30,6 @@ export function createHud(game, { onSelect, audio, getPlan = () => undefined }) 
   const val = (k) => stats.querySelector(`[data-k="${k}"]`);
   const fill = stats.querySelector('.fill');
 
-  const HINT_KEY = 'podilsk-hint-closed';
-  const hint = el('div', 'hint panel', `<button class="x" aria-label="Закрити підказку">${ICON.x}</button>Перетягуй карту, щоб рухатись. Колесо або щипок — масштаб. Права кнопка або два пальці — поворот. Обери ППО/РЕБ і торкнись карти. Торкнись дрона чи техніки — стежити й бачити телеметрію.<br><small>Карта © учасники OpenStreetMap, будівлі © Microsoft (ODbL)</small>`);
-  let hintClosed = false;
-  try { hintClosed = localStorage.getItem(HINT_KEY) === '1'; } catch { /* storage blocked */ }
-  if (!hintClosed) root.appendChild(hint);
-  hint.querySelector('.x').addEventListener('click', () => { hint.remove(); try { localStorage.setItem(HINT_KEY, '1'); } catch { /* private mode: shown again next time */ } });
-
   // short feed of what the emergency services and AD are doing
   // messages: top left under the stats, so the middle of the view stays clear
   const msgs = el('div', 'msgs');

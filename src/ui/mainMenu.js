@@ -13,7 +13,6 @@ import { marksHtml, wireMarks } from './marksUi.js';
 import { ACHIEVEMENTS, loadUnlocked } from '../game/achievements.js';
 
 const fmt = (n) => Math.round(n).toLocaleString('uk-UA');
-const HINT_KEY = 'podilsk-hint-closed';
 const num = (k) => { try { return Math.round(+localStorage.getItem(k)) || 0; } catch { return 0; } };
 
 const HOW = `<ul class="how">
@@ -120,7 +119,7 @@ export function createMainMenu({ game, hud, audio, camera, controls, labels, pvp
     box.querySelector('[data-s="sound"]').addEventListener('change', (e) => audio?.setMuted(!e.target.checked));
     box.querySelectorAll('[data-q]').forEach((b) => b.addEventListener('click', () => { if (b.dataset.q !== QUALITY.name) setQuality(b.dataset.q); }));
     if (labels) wireMarks(box, labels);
-    box.querySelector('[data-s="hint"]').addEventListener('click', (e) => { try { localStorage.removeItem(HINT_KEY); } catch { /* private mode */ } resetTutorial(); e.target.textContent = 'Покажемо в наступній грі'; });
+    box.querySelector('[data-s="hint"]').addEventListener('click', (e) => { resetTutorial(); e.target.textContent = 'Покажемо в наступній грі'; });
   }
 
   function close() {
