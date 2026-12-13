@@ -1,7 +1,7 @@
 // PvP attacker: a drone shop and the "Arsenal" of what was bought. Buying spends the attack budget at once;
 // shahed-type drones can be bought with EW protection (a mesh modem, a CRPA antenna) for extra money.
-// The arsenal says how many of each go in the next wave (− n +), from which side each kind comes in (the dial,
-// for the row picked), and how the wave flies: altitude, spread, launch rate.
+// The arsenal says how many of each go in the next wave (− n +), from which side they come in (the dial: for the
+// row picked, or for all at once), and how the wave flies: altitude, spread, launch rate.
 import { CONFIG } from '../config.js';
 import { ICON } from './icons.js';
 import { compass, CLS, COMPASS, CHOICES } from './attackPanel.js';
@@ -25,7 +25,7 @@ const pic = (spec) => `<div class="pic">${spec.cls === 'missile' || spec.cls ===
 const short = (k) => CONFIG.drones[k].name.replace(/ \(.*\)/, '');
 
 export function createArsenal({ root, exclusive, game, toast }) {
-  let owned = {}, sel = {}, cur = null; // by key "kind|mesh crpa"; cur: the row the dial sets
+  let owned = {}, sel = {}, cur = null, all = false; // by key "kind|mesh crpa"; the dial sets cur's kind, or every kind when `all`
   let dirs = Object.fromEntries(KINDS.map((k) => [k, 90])), flight = { altitude: 140, spread: 40, interval: 1.5 }, kit = { mesh: false, crpa: false };
 
   const shopBtn = document.createElement('button');
@@ -52,6 +52,7 @@ export function createArsenal({ root, exclusive, game, toast }) {
   arm.innerHTML = `<div class="row head"><b>Арсенал</b><button class="x" aria-label="Закрити">${ICON.x}</button></div><ul></ul>
     <div class="plan">
       <div class="lbl">Звідки заходять <small data-cur></small></div>
+      <div class="chips-pick scope"><button data-all="0">Лише обраним</button><button data-all="1">Усім одразу</button></div>
       <div class="dial">${COMPASS.map((c, i) => `<button data-dir="${i * 45}" style="--a:${i * 45}deg">${c}</button>`).join('')}<span class="city">місто</span></div>
       ${FLIGHT.map((c, i) => `<div class="lbl">${c.title}${c.hint ? ` <small>${c.hint}</small>` : ''}</div>
         <div class="chips-pick" data-c="${i}">${c.opts.map(([n], j) => `<button data-o="${j}">${n}</button>`).join('')}</div>`).join('')}
@@ -79,8 +80,11 @@ export function createArsenal({ root, exclusive, game, toast }) {
       <span class="step"><button data-d="-1" aria-label="Менше">−</button><b>${sel[key] ?? 0}</b><button data-d="1" aria-label="Більше">+</button></span></li>`; }).join('')
       : '<li class="empty">Арсенал порожній. Купи дрони в «Магазині».</li>';
     arm.querySelector('.plan').hidden = !have.length;
-    arm.querySelector('[data-cur]').textContent = cur ? `— ${short(parse(cur).k)}; торкнись рядка, щоб обрати інший` : '';
-    arm.querySelectorAll('[data-dir]').forEach((b) => b.classList.toggle('on', !!cur && +b.dataset.dir === dirs[parse(cur).k]));
+    const kinds = [...new Set(have.map((key) => parse(key).k))], same = kinds.every((k) => dirs[k] === dirs[kinds[0]]);
+    arm.querySelector('[data-cur]').textContent = all ? '— для всіх дронів' : cur ? `— ${short(parse(cur).k)}; торкнись рядка, щоб обрати інший` : '';
+    arm.querySelectorAll('[data-all]').forEach((b) => b.classList.toggle('on', +b.dataset.all === +all));
+    list.querySelectorAll('li.cur').forEach((li) => li.classList.toggle('cur', !all));
+    arm.querySelectorAll('[data-dir]').forEach((b) => b.classList.toggle('on', all ? same && +b.dataset.dir === dirs[kinds[0]] : !!cur && +b.dataset.dir === dirs[parse(cur).k]));
     arm.querySelectorAll('[data-c]').forEach((g) => {
       const c = FLIGHT[+g.dataset.c], v = c.get(flight);
       g.querySelectorAll('[data-o]').forEach((b) => b.classList.toggle('on', c.opts[+b.dataset.o][1] === v));
@@ -123,11 +127,18 @@ export function createArsenal({ root, exclusive, game, toast }) {
       sel = { ...sel, [key]: Math.max(0, Math.min(owned[key], room, (sel[key] ?? 0) + +b.dataset.d)) };
     }
     cur = key;
+    all = false;
     drawArsenal();
   });
   arm.querySelector('.dial').addEventListener('click', (e) => {
     const b = e.target.closest('[data-dir]');
-    if (b && cur) { dirs = { ...dirs, [parse(cur).k]: +b.dataset.dir }; drawArsenal(); }
+    if (!b || (!cur && !all)) return;
+    dirs = all ? Object.fromEntries(KINDS.map((k) => [k, +b.dataset.dir])) : { ...dirs, [parse(cur).k]: +b.dataset.dir };
+    drawArsenal();
+  });
+  arm.querySelector('.scope').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-all]');
+    if (b) { all = b.dataset.all === '1'; drawArsenal(); }
   });
   arm.querySelectorAll('[data-c]').forEach((g) => g.addEventListener('click', (e) => {
     const b = e.target.closest('[data-o]'), c = FLIGHT[+g.dataset.c];

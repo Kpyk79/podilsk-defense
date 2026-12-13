@@ -603,3 +603,30 @@ body.pvp .nopvp { display: none; } /* transit attackers do not exist in PvP */
 .grp-h .gi, .mm-card h4 > .gi { display: grid; place-content: center; width: 28px; height: 28px; border-radius: 9px; font-size: 16px; color: var(--accent); background: rgba(240, 167, 58, 0.14); }
 .mm-row span small { display: block; font-size: 11px; font-weight: 400; color: var(--muted); }
 .mm-card summary, .envp .marksbox summary { font-size: 14px; font-weight: 600; border-top: 1px solid var(--line); }
+
+/* PvP status line: the fold button (pvpMode.js); folded it is just the round */
+.pvpbar .fold { pointer-events: auto; float: right; display: grid; place-content: center; width: 26px; height: 26px; margin: -2px -6px 0 8px; padding: 0; font-size: 15px; color: var(--muted); background: rgba(255, 255, 255, 0.06); border: 0; border-radius: 8px; cursor: pointer; }
+.pvpbar.folded { padding: 5px 8px 5px 12px; }
+.pvpbar.folded .fold { float: none; display: inline-grid; vertical-align: middle; margin: -3px -2px 0 8px; transform: rotate(180deg); }
+
+/* PvP round results (roundResult.js): over the whole screen, the card rises, rows follow, numbers count up */
+.roundres { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 20px; background: radial-gradient(circle at 50% 40%, rgba(20, 24, 30, 0.82), rgba(0, 0, 0, 0.9)); animation: fadeIn 0.3s ease-out; }
+.roundres.out { opacity: 0; transition: opacity 0.3s; }
+.roundres .card { width: min(420px, 100%); padding: 26px 24px 22px; text-align: center; border-radius: 24px; background: #1a1d22; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(255, 255, 255, 0.08); animation: resIn 0.5s var(--ease) both; }
+.roundres.good .card { box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(80, 200, 120, 0.5), 0 0 60px rgba(80, 200, 120, 0.15); }
+.roundres.bad .card { box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(232, 72, 59, 0.55), 0 0 60px rgba(232, 72, 59, 0.15); }
+.roundres .sub { display: block; font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.roundres h2 { margin: 6px 0 16px; font-size: clamp(26px, 7vw, 36px); line-height: 1.1; }
+.roundres.good h2 { color: #6fdc8c; }
+.roundres.bad h2 { color: #ff7a6b; }
+.roundres ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.roundres li { display: flex; align-items: baseline; gap: 6px; padding: 10px 14px; border-radius: 12px; background: var(--raise); animation: resRow 0.4s var(--ease) both; animation-delay: calc(0.25s + var(--i) * 0.12s); }
+.roundres li span { flex: 1; text-align: left; color: var(--muted); }
+.roundres li b { font-size: 22px; font-variant-numeric: tabular-nums; }
+.roundres li em { font-style: normal; color: var(--muted); }
+.roundres .foot { margin: 14px 0 0; font-weight: 600; color: var(--accent); animation: resRow 0.4s var(--ease) both; animation-delay: calc(0.25s + var(--i) * 0.12s); }
+.roundres .btn { margin-top: 16px; min-width: 140px; }
+@keyframes resIn { from { opacity: 0; transform: translateY(40px) scale(0.92); } }
+@keyframes resRow { from { opacity: 0; transform: translateY(12px); } }
+@media (prefers-reduced-motion: reduce) { .roundres, .roundres .card, .roundres li, .roundres .foot { animation: none; } }
+.arsenal .scope { margin-bottom: 4px; }

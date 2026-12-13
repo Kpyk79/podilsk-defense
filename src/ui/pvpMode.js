@@ -7,6 +7,8 @@ import { planCost, roundBudget, budgetDue } from '../game/pvp.js';
 import { joinRoom, cleanCode } from '../net/room.js';
 import { enemyModel, screenMarker } from '../render/models.js';
 import { MARKER } from '../game/drones.js';
+import { ICON } from './icons.js';
+import { showRoundResult } from './roundResult.js';
 
 const KINDS = Object.keys(CONFIG.drones);
 const R = CONFIG.pvp.rounds;
@@ -17,7 +19,8 @@ const r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100
 
 export function createPvp({ game, hud, effects, city, scene, arsenal }) {
   let room = null, role = null, code = '', peer = false, ready = false, over = false, flying = false, timer = 0, raf = 0;
-  let shown = '';
+  let shown = '', folded = false; // folded: the status line shrinks to the round
+  let tally = { kills: 0, buildingsHit: 0, killed: 0, injured: 0 }; // totals at the end of the previous round
   let up = false, met = false, rejoined = false, verdict = '', lastSeen = 0, beat = 0, pending = 0, pendingPlan = null, granted = 0; // link, handshake of a launched wave, budget paid so far
   const startWave = game.startWave; // the real one; in PvP the buttons go through the rules below
   const bar = document.createElement('div');
@@ -33,7 +36,8 @@ export function createPvp({ game, hud, effects, city, scene, arsenal }) {
   function paint(note = '') {
     const s = game.state, round = Math.min(R, s.wave + (s.waveActive || flying ? 0 : 1));
     const them = !up ? 'немає зв’язку, відновлюємо…' : !peer ? (met ? 'суперник поза зв’язком…' : 'чекаємо суперника…') : pending ? 'запуск хвилі…' : s.waveActive || flying ? `хвиля ${s.wave} триває · у повітрі ${s.enemies}` : role === 'attack' ? (ready ? 'оборона готова' : 'оборона готується') : ready ? 'ти готовий' : 'атака чекає на тебе';
-    const html = `<b>PvP</b> · кімната <b class="code">${code}</b>${peer ? '' : ' <button class="small share">Поділитись</button>'} · ти: ${roleName(role ?? '—')} · раунд ${round}/${R}<br><small>${note || them}${role === 'attack' ? ` · бюджет атаки ${fmt(s.money)}` : ''}${role === 'attack' && peer && buffer > 500 ? ` · повільний зв’язок, затримка ${(buffer / 1000).toFixed(1)} с` : ''}</small>`;
+    const fold = `<button class="fold" aria-label="${folded ? 'Розгорнути' : 'Згорнути'}">${ICON.up}</button>`;
+    const html = folded ? `<b>PvP</b> · раунд ${round}/${R}${role === 'attack' ? ` · ${fmt(s.money)} ₴` : ''}${fold}` : `${fold}<b>PvP</b> · кімната <b class="code">${code}</b>${peer ? '' : ' <button class="small share">Поділитись</button>'} · ти: ${roleName(role ?? '—')} · раунд ${round}/${R}<br><small>${note || them}${role === 'attack' ? ` · бюджет атаки ${fmt(s.money)}` : ''}${role === 'attack' && peer && buffer > 500 ? ` · повільний зв’язок, затримка ${(buffer / 1000).toFixed(1)} с` : ''}</small>`;
     if (html !== shown) bar.innerHTML = shown = html; // the line is repainted on every message: touch the page only when it changed
     readyBtn.textContent = ready ? 'Чекаємо атаку…' : 'Готовий до хвилі';
     readyBtn.disabled = ready || s.waveActive || !peer || !up || over;
@@ -111,10 +115,25 @@ export function createPvp({ game, hud, effects, city, scene, arsenal }) {
     city.buildings.forEach((b, i) => { if (Math.abs(b.damage - sent[i]) > 0.01) { sent[i] = b.damage; dmg.push([i, r2(b.damage)]); } });
     const d = game.drones.map((o) => [o.id, KINDS.indexOf(o.kind), r1(o.obj.position.x), r1(o.obj.position.y), r1(o.obj.position.z), ...o.obj.quaternion.toArray().map(r2),
       o.state, Math.max(0, o.hp), o.distToTarget != null ? Math.round(o.distToTarget) : -1, o.transit ? 1 : 0, o.targetLabel]);
-    const msg = { d, b: dmg, x: booms, s: { wave: s.wave, kills: s.kills, enemies: s.enemies, killed: s.killed, injured: s.injured, popLost: s.popLost },
+    const msg = { d, b: dmg, x: booms, s: { wave: s.wave, kills: s.kills, enemies: s.enemies, killed: s.killed, injured: s.injured, popLost: s.popLost, buildingsHit: s.buildingsHit },
       r: ready ? 1 : 0, a: s.waveActive ? 1 : 0, n: Math.round(performance.now()) };
     booms = [];
     return msg;
+  }
+
+  /** The round's results over the whole screen; the last round gets the verdict instead. */
+  function roundDone(s, foot) {
+    const d = Object.fromEntries(Object.keys(tally).map((k) => [k, Math.max(0, (s[k] ?? 0) - tally[k])]));
+    tally = Object.fromEntries(Object.keys(tally).map((k) => [k, s[k] ?? 0]));
+    if (over || s.gameOver || s.wave >= R) return;
+    const def = role === 'defense', held = d.buildingsHit <= d.kills; // more shot down than got through
+    showRoundResult({
+      sub: `Раунд ${s.wave} з ${R}`,
+      title: def ? (held ? 'Місто вистояло' : 'Місто постраждало') : held ? 'Оборона відбилась' : 'Удар вдався',
+      tone: held === def ? 'good' : 'bad',
+      rows: [['Збито', d.kills], ['Влучань у будинки', d.buildingsHit], ['Загиблих', d.killed], ['Поранених', d.injured], ['Місто ціле', Math.max(0, 100 - (s.popLost / s.popTotal) * 100), '%']],
+      foot,
+    });
   }
 
   function finish(winner) {
@@ -191,6 +210,7 @@ export function createPvp({ game, hud, effects, city, scene, arsenal }) {
       if (event === 'go') pendingPlan = null;
       if (event === 'go') follow({ w: p.w, r: 0, a: 1 });
       if (event === 'ping') follow(p);
+      if (event === 'end') setTimeout(() => roundDone(game.state, `Бюджет атаки на наступний раунд: ${fmt(game.state.money)} ₴`)); // after the update below mirrors the totals
       if (event === 'tick' || event === 'end' || event === 'sync') {
         const n = p.n ?? performance.now(); // the defender's clock (an older page sends none)
         clock(n);
@@ -240,6 +260,7 @@ export function createPvp({ game, hud, effects, city, scene, arsenal }) {
 
   // the room code and a link that joins it at once: the share sheet on phones, the clipboard elsewhere
   bar.addEventListener('click', async (e) => {
+    if (e.target.closest('.fold')) { folded = !folded; bar.classList.toggle('folded', folded); return paint(); }
     if (!e.target.closest('.share')) return;
     const url = `${location.origin}${location.pathname}?pvp=${code}`;
     const text = `Зіграймо PvP у «Небо над Подільськом»! Код кімнати: ${code}`;
@@ -257,6 +278,7 @@ export function createPvp({ game, hud, effects, city, scene, arsenal }) {
     if (!role) return;
     if (role === 'defense' && ev?.type === 'waveEnd') {
       room.send('end', snapshot());
+      roundDone(s, `Нагорода за раунд: +${fmt(ev.reward)} ₴`);
       if (s.wave >= R && !s.gameOver) { room.send('over', { winner: 'defense' }); finish('defense'); }
     }
     if (role === 'defense' && s.gameOver && !over) { room.send('tick', snapshot()); room.send('over', { winner: 'attack' }); finish('attack'); }
@@ -278,7 +300,7 @@ export function createPvp({ game, hud, effects, city, scene, arsenal }) {
     document.body.classList.remove('pvp', 'pvp-def', 'pvp-att');
     bar.hidden = readyBtn.hidden = true;
     room = role = null; peer = met = up = rejoined = ready = over = flying = false;
-    granted = 0; verdict = ''; pendingPlan = null;
+    granted = 0; verdict = ''; pendingPlan = null; tally = { kills: 0, buildingsHit: 0, killed: 0, injured: 0 };
     offset = null; lateness.length = 0; buffer = want = 2 * TICK;
   }
 
