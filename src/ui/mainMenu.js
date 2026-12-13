@@ -119,6 +119,7 @@ export function createMainMenu({ game, hud, audio, camera, controls, labels, com
       <h4><span class="gi">${ICON.sound}</span>Звук</h4>
       <label class="mm-row"><span>Звуки гри<small>постріли, вибухи, дрони</small></span><input type="checkbox" data-s="sound" ${audio?.muted ? '' : 'checked'}></label>
       <label class="mm-row"><span>Сирена тривоги<small>на початку й наприкінці атаки</small></span><input type="checkbox" data-s="siren" ${audio?.sirenOn ? 'checked' : ''}></label>
+      <label class="mm-row"><span>Сирени служб<small>швидкі, пожежні, поліція</small></span><input type="checkbox" data-s="svc" ${audio?.serviceSirensOn ? 'checked' : ''}></label>
       <h4><span class="gi">${ICON.map}</span>Карта</h4>
       ${compassLabels ? `<label class="mm-row"><span>Сторони світу<small>Пн, Сх, Пд, Зх у небі</small></span><input type="checkbox" data-s="compass" ${compassLabels.on ? 'checked' : ''}></label>` : ''}
       ${labels ? `<details class="marksbox"><summary>Які позначки показувати</summary>${marksHtml(labels.marks)}</details>` : ''}
@@ -129,6 +130,7 @@ export function createMainMenu({ game, hud, audio, camera, controls, labels, com
       <p class="muted">Гра гальмує? Обери «${PRESETS.low.label}». Гра перезапуститься.</p>`;
     box.querySelector('[data-s="sound"]').addEventListener('change', (e) => audio?.setMuted(!e.target.checked));
     box.querySelector('[data-s="siren"]').addEventListener('change', (e) => audio?.setSiren(e.target.checked));
+    box.querySelector('[data-s="svc"]').addEventListener('change', (e) => audio?.setServiceSirens(e.target.checked));
     box.querySelector('[data-s="compass"]')?.addEventListener('change', (e) => compassLabels.set(e.target.checked));
     box.querySelectorAll('[data-q]').forEach((b) => b.addEventListener('click', () => { if (b.dataset.q !== QUALITY.name) setQuality(b.dataset.q); }));
     if (labels) wireMarks(box, labels);

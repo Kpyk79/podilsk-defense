@@ -1,7 +1,7 @@
 // Procedural 3D sound with the Web Audio API: nothing to download, works offline and on phones.
 // Browsers only allow audio after a user gesture, so the context starts on the first tap/click/key.
 
-const MUTE_KEY = 'podilsk-muted', SIREN_KEY = 'podilsk-siren-off';
+const MUTE_KEY = 'podilsk-muted', SIREN_KEY = 'podilsk-siren-off', SVC_KEY = 'podilsk-svc-sirens-off';
 
 /** Siren pitch over time, [seconds, Hz]: spin-up, then wailing (alert) or a held note (all clear), wind-down. */
 export const SIREN_ALERT = [[0, 55], [5, 430], [9, 300], [13, 440], [17, 300], [21, 440], [25, 300], [29, 440], [36, 50]];
@@ -11,6 +11,7 @@ export function createAudio(camera) {
   let ctx = null, master = null, noise = null;
   let muted = localStorage.getItem(MUTE_KEY) === '1';
   let sirenOff = localStorage.getItem(SIREN_KEY) === '1'; // the air-raid siren alone, the rest of the sound stays
+  let svcOff = localStorage.getItem(SVC_KEY) === '1', svc = null; // ambulance, fire and police sirens: their own bus, so the switch silences those already on the road
   const engines = new Set();
 
   function init() {
@@ -24,6 +25,9 @@ export function createAudio(camera) {
     master = ctx.createGain();
     master.gain.value = muted ? 0 : 0.8;
     master.connect(comp).connect(ctx.destination);
+    svc = ctx.createGain();
+    svc.gain.value = svcOff ? 0 : 1;
+    svc.connect(master);
     noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const data = noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -304,6 +308,8 @@ export function createAudio(camera) {
     sirenCount++;
     const t = ctx.currentTime;
     const out = panner(pos, 45);
+    out.disconnect();
+    out.connect(svc);
     const vol = ctx.createGain();
     vol.gain.setValueAtTime(0.0001, t);
     vol.gain.exponentialRampToValueAtTime(0.16, t + 0.4);
@@ -365,12 +371,17 @@ export function createAudio(camera) {
 
   /** Silences the town siren now (the alert keeps going in the game). */
   const stopSiren = () => { townSiren?.stop(); townSiren = null; };
+  function setServiceSirens(on) {
+    svcOff = !on;
+    localStorage.setItem(SVC_KEY, on ? '0' : '1');
+    svc?.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.05);
+  }
   function setSiren(on) {
     sirenOff = !on;
     localStorage.setItem(SIREN_KEY, on ? '0' : '1');
     if (!on) stopSiren();
   }
-  return { explosion, gunshot, launch, engine, siren, stopSiren, setSiren, vehicleSiren, allClear, update, setMuted, get muted() { return muted; }, get sirenOn() { return !sirenOff; } };
+  return { explosion, gunshot, launch, engine, siren, stopSiren, setSiren, setServiceSirens, get serviceSirensOn() { return !svcOff; }, vehicleSiren, allClear, update, setMuted, get muted() { return muted; }, get sirenOn() { return !sirenOff; } };
 }
 
 /** Stand-in used before audio exists (tests, or if creation fails). */

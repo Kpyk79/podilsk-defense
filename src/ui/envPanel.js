@@ -38,6 +38,7 @@ export function createEnvPanel({ environment, hud, labels = null, audio = null, 
       <div class="grp-h"><span class="gi">${ICON.sound}</span>Звук</div>
       ${sw('sound', 'Звуки гри', 'постріли, вибухи, дрони')}
       ${sw('siren', 'Сирена тривоги', 'на початку й наприкінці атаки')}
+      ${sw('svc', 'Сирени служб', 'швидкі, пожежні, поліція')}
       <div class="grp-h"><span class="gi">${ICON.map}</span>Карта</div>
       ${sw('labels', 'Назви на карті', 'вулиці, магазини, зупинки')}
       ${sw('compass', 'Сторони світу', 'Пн, Сх, Пд, Зх у небі')}
@@ -87,8 +88,10 @@ export function createEnvPanel({ environment, hud, labels = null, audio = null, 
   setSound(!audio?.muted);
   swi('sound').addEventListener('change', (e) => setSound(e.target.checked));
   swi('siren').checked = !!audio?.sirenOn;
+  swi('svc').checked = !!audio?.serviceSirensOn;
   $('.tutbtn').addEventListener('click', () => { panel.hidden = true; btn.classList.remove('on'); tutorial?.replay(); });
   swi('siren').addEventListener('change', (e) => audio?.setSiren(e.target.checked));
+  swi('svc').addEventListener('change', (e) => audio?.setServiceSirens(e.target.checked));
   panel.querySelectorAll('[data-q]').forEach((b) => b.addEventListener('click', () => { if (b.dataset.q !== QUALITY.name) setQuality(b.dataset.q); }));
   $('[data-i="hour"]').addEventListener('input', (e) => environment.setTime(false, +e.target.value));
   $('[data-i="wind"]').addEventListener('input', (e) => environment.setWeather(false, { wind: +e.target.value }));
