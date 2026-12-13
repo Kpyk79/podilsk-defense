@@ -75,7 +75,7 @@ export function createMainMenu({ game, hud, audio, camera, controls, labels, com
       } },
     { id: 'ach', label: 'Досягнення', info: true, card: () => {
       const got = loadUnlocked();
-      return `<h3>Досягнення <small class="muted">${got.size} з ${ACHIEVEMENTS.length}</small></h3><ul class="achs">${ACHIEVEMENTS.map((a) => `<li class="${got.has(a.id) ? 'got' : ''}"><span>${a.icon}</span><b>${a.name}</b><small>${a.desc}</small></li>`).join('')}</ul>`;
+      return `<h3>Досягнення <small class="muted">${got.size} з ${ACHIEVEMENTS.length}</small></h3><ul class="achs">${ACHIEVEMENTS.map((a) => `<li class="${got.has(a.id) ? 'got' : ''}"><span>${ICON[a.icon] ?? ''}</span><b>${a.name}</b><small>${a.desc}</small></li>`).join('')}</ul>`;
     } },
     { id: 'settings', label: 'Налаштування', info: true, card: (box) => settings(box) },
     { id: 'how', label: 'Як грати', info: true, card: () => `<h3>Як грати</h3>${HOW}` },

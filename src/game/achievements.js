@@ -6,21 +6,21 @@ export const ACH_KEY = 'podilsk-achievements';
 
 const waveDone = (e) => e?.type === 'waveEnd';
 export const ACHIEVEMENTS = [
-  { id: 'first', icon: '🎯', name: 'Перше збиття', desc: 'Збий першу ціль', test: (s) => s.kills >= 1 },
-  { id: 'kills100', icon: '💯', name: 'Сотня', desc: 'Збий 100 цілей за одну гру', test: (s) => s.kills >= 100 },
-  { id: 'kills500', icon: '🛡️', name: 'Небесний щит', desc: 'Збий 500 цілей за одну гру', test: (s) => s.kills >= 500 },
-  { id: 'jet', icon: '✈️', name: 'Наздогнав реактивну', desc: 'Збий реактивну Герань', test: (s, e) => e?.type === 'kill' && e.cls === 'jet' },
-  { id: 'missile', icon: '🚀', name: 'Ракетник', desc: 'Збий крилату ракету', test: (s, e) => e?.type === 'kill' && e.cls === 'missile' },
-  { id: 'wave5', icon: '🔔', name: 'Перші відбої', desc: 'Відбий 5 хвиль', test: (s, e) => waveDone(e) && s.wave >= 5 },
-  { id: 'wave15', icon: '🎖️', name: 'Ветеран', desc: 'Відбий 15 хвиль', test: (s, e) => waveDone(e) && s.wave >= 15 },
-  { id: 'wave30', icon: '🏰', name: 'Незламне місто', desc: 'Відбий 30 хвиль', test: (s, e) => waveDone(e) && s.wave >= 30 },
-  { id: 'clean', icon: '🌤️', name: 'Чисте небо', desc: 'Відбий хвилю від 3-ї без жодного влучання в будинок', test: (s, e, w) => waveDone(e) && s.wave >= 3 && s.buildingsHit === w.hits },
-  { id: 'nodead', icon: '🕊️', name: 'Без жертв', desc: 'Відбий 10 хвиль без жодного загиблого', test: (s, e) => waveDone(e) && s.wave >= 10 && s.killed === 0 },
-  { id: 'arsenal', icon: '🧰', name: 'Арсенал', desc: 'Тримай на карті 15 засобів ППО і РЕБ', test: (s, e, w) => w.units >= 15 },
-  { id: 'combo', icon: '🔥', name: 'Комбо ×5', desc: 'Аркада: збивай поспіль до множника ×5', test: (s) => s.mode === 'arcade' && s.combo >= CONFIG.arcade.comboMax },
-  { id: 'maxed', icon: '⭐', name: 'Максимальна прокачка', desc: `Аркада: прокачай засіб до ${CONFIG.arcade.maxLevel} рівня`, test: (s, e) => e?.type === 'upgraded' && e.level >= CONFIG.arcade.maxLevel },
-  { id: 'score50k', icon: '🏆', name: '50 тисяч', desc: 'Аркада: набери 50 000 очок', test: (s) => s.mode === 'arcade' && s.score >= 50000 },
-  { id: 'rich', icon: '💰', name: 'Скарбник', desc: 'Назбирай 100 000 ₴ бюджету', test: (s) => s.money >= 100000 },
+  { id: 'first', icon: 'target', name: 'Перше збиття', desc: 'Збий першу ціль', test: (s) => s.kills >= 1 },
+  { id: 'kills100', icon: 'rank', name: 'Сотня', desc: 'Збий 100 цілей за одну гру', test: (s) => s.kills >= 100 },
+  { id: 'kills500', icon: 'shield', name: 'Небесний щит', desc: 'Збий 500 цілей за одну гру', test: (s) => s.kills >= 500 },
+  { id: 'jet', icon: 'plane', name: 'Наздогнав реактивну', desc: 'Збий реактивну Герань', test: (s, e) => e?.type === 'kill' && e.cls === 'jet' },
+  { id: 'missile', icon: 'rocket', name: 'Ракетник', desc: 'Збий крилату ракету', test: (s, e) => e?.type === 'kill' && e.cls === 'missile' },
+  { id: 'wave5', icon: 'bell', name: 'Перші відбої', desc: 'Відбий 5 хвиль', test: (s, e) => waveDone(e) && s.wave >= 5 },
+  { id: 'wave15', icon: 'medal', name: 'Ветеран', desc: 'Відбий 15 хвиль', test: (s, e) => waveDone(e) && s.wave >= 15 },
+  { id: 'wave30', icon: 'castle', name: 'Незламне місто', desc: 'Відбий 30 хвиль', test: (s, e) => waveDone(e) && s.wave >= 30 },
+  { id: 'clean', icon: 'clear', name: 'Чисте небо', desc: 'Відбий хвилю від 3-ї без жодного влучання в будинок', test: (s, e, w) => waveDone(e) && s.wave >= 3 && s.buildingsHit === w.hits },
+  { id: 'nodead', icon: 'heart', name: 'Без жертв', desc: 'Відбий 10 хвиль без жодного загиблого', test: (s, e) => waveDone(e) && s.wave >= 10 && s.killed === 0 },
+  { id: 'arsenal', icon: 'gun', name: 'Арсенал', desc: 'Тримай на карті 15 засобів ППО і РЕБ', test: (s, e, w) => w.units >= 15 },
+  { id: 'combo', icon: 'flame', name: 'Комбо ×5', desc: 'Аркада: збивай поспіль до множника ×5', test: (s) => s.mode === 'arcade' && s.combo >= CONFIG.arcade.comboMax },
+  { id: 'maxed', icon: 'star', name: 'Максимальна прокачка', desc: `Аркада: прокачай засіб до ${CONFIG.arcade.maxLevel} рівня`, test: (s, e) => e?.type === 'upgraded' && e.level >= CONFIG.arcade.maxLevel },
+  { id: 'score50k', icon: 'trophy', name: '50 тисяч', desc: 'Аркада: набери 50 000 очок', test: (s) => s.mode === 'arcade' && s.score >= 50000 },
+  { id: 'rich', icon: 'coins', name: 'Скарбник', desc: 'Назбирай 100 000 ₴ бюджету', test: (s) => s.money >= 100000 },
 ];
 
 /** Unlocked ids from storage; anything malformed or unknown is dropped. */
