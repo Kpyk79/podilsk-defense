@@ -4,7 +4,6 @@ import * as THREE from 'three';
 import { spawnPoint } from '../game/drones.js';
 
 const SIDES = [[0, 'Пн'], [90, 'Сх'], [180, 'Пд'], [270, 'Зх']];
-const PX = 1 / 900; // as in city/mapLabels.js: sprite units per canvas pixel with sizeAttenuation off
 const W = 56, H = 34;
 
 function sprite(text) {
@@ -19,7 +18,6 @@ function sprite(text) {
   map.colorSpace = THREE.SRGBColorSpace;
   // fog off and drawn over everything: the words stand far out, where the haze would swallow them
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthTest: false, depthWrite: false, fog: false, sizeAttenuation: false, opacity: 0.55 })); // faint: a hint, not in the way of the game
-  s.scale.set(W * PX, H * PX, 1);
   s.renderOrder = 20;
   return s;
 }
@@ -38,7 +36,11 @@ export function createCompassLabels({ scene, camera, controls }) {
     back.subVectors(camera.position, controls.target).setY(0); // towards the camera, flat
     const tilted = back.length() > d * 0.45; // a view from the side, not from above
     back.normalize();
+    // on screen the words take a share of the width: small on a phone held upright, larger on a wide monitor
+    const px = THREE.MathUtils.clamp(innerWidth * 0.025, 22, 42) / H; // the label box: 22 px tall on a phone, up to 42 px on a monitor
+    const k = (px * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / innerHeight; // sizeAttenuation off: scale 1 spans innerHeight / (2 tan(fov/2)) px
     for (const { s, dir } of labels) {
+      s.scale.set(W * k, H * k, 1);
       s.visible = on && !(tilted && dir.dot(back) > 0.6); // the side behind the camera would float mid-screen: hide it
       s.position.copy(controls.target).addScaledVector(dir, r).setY(controls.target.y + 40 + d * 0.18); // above the roofs, and higher the further out the camera is
     }
