@@ -112,15 +112,15 @@ export function createMainMenu({ game, hud, audio, camera, controls, labels, com
   function settings(box) {
     // the same four groups as the in-game settings (envPanel.js)
     box.innerHTML = `<h3>Налаштування</h3>
-      <h4><span>🔊</span>Звук</h4>
+      <h4><span class="gi">${ICON.sound}</span>Звук</h4>
       <label class="mm-row"><span>Звуки гри<small>постріли, вибухи, дрони</small></span><input type="checkbox" data-s="sound" ${audio?.muted ? '' : 'checked'}></label>
       <label class="mm-row"><span>Сирена тривоги<small>на початку й наприкінці атаки</small></span><input type="checkbox" data-s="siren" ${audio?.sirenOn ? 'checked' : ''}></label>
-      <h4><span>🗺️</span>Карта</h4>
+      <h4><span class="gi">${ICON.map}</span>Карта</h4>
       ${compassLabels ? `<label class="mm-row"><span>Сторони світу<small>Пн, Сх, Пд, Зх у небі</small></span><input type="checkbox" data-s="compass" ${compassLabels.on ? 'checked' : ''}></label>` : ''}
       ${labels ? `<details class="marksbox"><summary>Які позначки показувати</summary>${marksHtml(labels.marks)}</details>` : ''}
-      <h4><span>💡</span>Підказки</h4>
+      <h4><span class="gi">${ICON.bulb}</span>Підказки</h4>
       <div class="mm-row"><span>Показати підказки ще раз<small>крок за кроком, у наступній грі</small></span><button class="small" data-s="hint">Показати</button></div>
-      <h4><span>🖥️</span>Графіка</h4>
+      <h4><span class="gi">${ICON.monitor}</span>Графіка</h4>
       <div class="mm-row"><div class="seg">${Object.values(PRESETS).map((q) => `<button data-q="${q.name}" class="${q === QUALITY ? 'on' : ''}">${q.label}</button>`).join('')}</div></div>
       <p class="muted">Гра гальмує? Обери «${PRESETS.low.label}». Гра перезапуститься.</p>`;
     box.querySelector('[data-s="sound"]').addEventListener('change', (e) => audio?.setMuted(!e.target.checked));

@@ -590,9 +590,9 @@ body.pvp .nopvp { display: none; } /* transit attackers do not exist in PvP */
 @media (prefers-reduced-motion: reduce) { .tut-spot { animation: none; transition: none; } }
 .tutbtn { width: 100%; font: inherit; color: var(--text); border: 0; text-align: left; font-size: 18px; }
 .tutbtn span { font-size: 14px; }
-/* settings groups (envPanel.js, mainMenu.js): an emoji and a plain word, so a child finds the right switch */
+/* settings groups (envPanel.js, mainMenu.js): an icon tile and a plain word, so a child finds the right switch */
 .grp-h, .mm-card h4:has(> span) { display: flex; align-items: center; gap: 8px; margin: 16px 2px 8px; font-size: 14px; font-weight: 800; color: var(--text); text-transform: none; letter-spacing: 0; }
 .grp-h:first-child { margin-top: 4px; }
-.grp-h span, .mm-card h4 > span { font-size: 18px; line-height: 1; }
+.grp-h .gi, .mm-card h4 > .gi { display: grid; place-content: center; width: 28px; height: 28px; border-radius: 9px; font-size: 16px; color: var(--accent); background: rgba(240, 167, 58, 0.14); }
 .mm-row span small { display: block; font-size: 11px; font-weight: 400; color: var(--muted); }
 .mm-card summary, .envp .marksbox summary { font-size: 14px; font-weight: 600; border-top: 1px solid var(--line); }
