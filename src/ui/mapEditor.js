@@ -4,7 +4,7 @@ import { ICON } from './icons.js';
 
 export function createMapEditor({ pois, hud, placement, labels = null }) {
   const btn = document.createElement('button');
-  btn.className = 'btn panel side-btn';
+  btn.className = 'editbtn btn panel side-btn';
   btn.innerHTML = `${ICON.map}<span class="t">Редактор</span>`;
   btn.title = 'Позначити лікарні, пожежні, поліцію, укриття, магазини, зупинки та інші місця';
   hud.actions.prepend(btn);

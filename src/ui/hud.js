@@ -58,7 +58,7 @@ export function createHud(game, { onSelect, audio, getPlan = () => undefined }) 
   }
 
   const actions = el('div', 'actions');
-  const speedBtn = el('button', 'btn panel');
+  const speedBtn = el('button', 'speedbtn btn panel');
   speedBtn.title = 'Швидкість гри';
   const waveBtn = el('button', 'btn panel primary');
   actions.append(speedBtn, waveBtn);

@@ -2,7 +2,8 @@
 // button it is about and moves on by itself once the player does what it says; "Далі" skips ahead. Each mode's
 // tips show once; the settings can bring them back. A step's done(base) compares with `base`, the state when the
 // step came up, so a replay with units already placed still waits for the player; `alt` is what to point at when
-// the step's own target is closed (the shop shut halfway, say).
+// the step's own target is closed (the shop shut halfway, say). An `opt` step is left out when its button is not on
+// screen in that mode.
 import { ICON } from './icons.js';
 
 const KEY = 'podilsk-tut-'; // + mode: '1' once that mode's tips were finished or skipped
@@ -18,16 +19,26 @@ const buy = (game) => [
   { at: '.shopbtn.placing', text: 'Кожен дотик до карти ставить ще один такий засіб. Досить? Торкнись кнопки «Ставимо…» внизу — розстановка закінчиться.', done: () => !$('.shopbtn.placing') },
   { at: '.minebtn:not(.atk)', text: '«Моє ППО» — усі твої засоби: прокачати, полагодити, перенести чи продати.' },
 ];
+const MANUAL = (game) => [
+  { at: '.attackbtn', text: 'Хвилю можна скласти самому. Відкрий «Атака».', done: () => shown('.attack.panel') },
+  { at: '.attack.panel .seg', alt: '.attackbtn', text: 'Перемкни на «Ручна». «Автоматична» — гра сама посилює ворога щохвилі.', done: () => game.state.attackMode === 'manual' },
+  { at: '.attack.panel .roster', alt: '.attackbtn', text: '«Хто летить»: кнопками − і + додай шахеди, ракети чи FPV у хвилю.' },
+  { at: '.attack.panel .dial', alt: '.attackbtn', text: '«Звідки заходять» — торкнись сторони світу. Нижче — висота, як летять, темп пусків і захист від РЕБ; «Позначити на карті» задасть, куди саме бити. Закрий панель хрестиком — план збережеться.' },
+];
+const TOOLS = [
+  { at: '.envbtn', opt: true, text: 'Кнопка з годинником — погода й налаштування. «Погода»: час доби, хмари, дощ, сніг, вітер — або реальна погода в Подільську. Вночі й у тумані бачать лише засоби з тепловізором — «Вплив на ППО» покаже, хто як. «Налаштування»: звук, позначки на карті, графіка й ці підказки.' },
+  { at: '.editbtn', opt: true, text: '«Редактор» — додай на карту укриття, лікарні, зупинки, школи. Місто оживе: на сирену люди біжать в укриття, швидкі везуть поранених у лікарні.' },
+  { at: '.speedbtn', opt: true, text: 'Прискорення: торкайся — ×1, ×2, ×4. Коли все під контролем, хвиля мине швидше; коли гаряче — поверни ×1.' },
+];
 const BAR = { at: '.pvpbar', text: 'Угорі — кімната, раунд і стан суперника. Кнопка «Поділитись» надішле код кімнати другу.' };
 
 const STEPS = {
-  defense: (game) => [CAM, ...buy(game),
-    { at: '.attackbtn', text: '«Атака» — якою буде наступна хвиля. Автоматично ворог сильнішає щохвилі; у ручному режимі ти сам обираєш, хто летить, звідки й куди.' },
+  defense: (game) => [CAM, ...buy(game), ...MANUAL(game), ...TOOLS,
     { at: '.actions > .primary', text: 'Готовий? Натисни «Хвиля». Дрони й ракети полетять на місто, а твоя техніка стрілятиме сама.', done: () => game.state.waveActive },
     { at: '.targets-tbl', text: 'Тут усі цілі в повітрі. Торкнись рядка чи дрона в небі — камера стежитиме за ним. Між хвилями докуповуй і прокачуй ППО. Вдалої оборони!' }],
-  arcade: (game) => [CAM, ...buy(game),
+  arcade: (game) => [CAM, ...buy(game), ...TOOLS,
     { at: '.actions > .primary', text: 'В аркаді хвилі йдуть самі щохвилини, і кожна сильніша; ця кнопка запускає наступну раніше. Збивай поспіль — росте комбо, заощаджене дає відсотки, а влучання в місто штрафують.' }],
-  'pvp-def': (game) => [CAM, BAR, ...buy(game),
+  'pvp-def': (game) => [CAM, BAR, ...buy(game), ...TOOLS,
     { at: '.pvpready', text: 'Розставив ППО — натисни «Готовий до хвилі». Хвилі запускає суперник, і ти бачиш лише те, що вже летить.', done: () => !!$('.pvpready')?.textContent.startsWith('Чекаємо') }],
   'pvp-att': () => [CAM, BAR,
     { at: '.shopbtn.atk', text: 'Відкрий «Магазин»: дрони й ракети за бюджет атаки. Щораунду бюджет поповнюється.', done: () => shown('.shop.atk') },
@@ -35,6 +46,7 @@ const STEPS = {
     { at: '.minebtn.atk', text: 'Відкрий «Арсенал» — там усе куплене.', done: () => shown('.arsenal') },
     { at: '.arsenal ul', alt: '.minebtn.atk', text: 'Кнопками − і + обери, скільки полетить у хвилі, а праворуч — з якого боку вони заходять.', done: (b) => $('.arsenal .sum')?.textContent.startsWith('У наступній') && $('.arsenal .sum').textContent !== b.sum },
     { at: '.markbtn', text: '«Цілі» — познач на карті, куди бити. Без позначок дрони самі обирають будинки.' },
+    ...TOOLS,
     { at: '.actions > .primary:not(.pvpready)', text: 'Коли оборона готова, натисни «Атака». ППО суперника ти не бачиш — лише свої дрони й те, що вони зруйнували.' }],
 };
 
@@ -55,7 +67,7 @@ export function createTutorial({ game }) {
   spot.hidden = true;
   document.body.append(spot, box);
   const done = new Set(); // finished this session, in case storage is blocked
-  let mode = null, steps = [], i = 0, raf = 0, last = 0, base = {};
+  let mode = null, steps = [], i = 0, raf = 0, last = 0, base = {}, scrolled = null;
 
   function show() {
     const st = steps[i];
@@ -70,6 +82,7 @@ export function createTutorial({ game }) {
     const st = steps[i];
     if (now - last > 250) { last = now; if (st.done?.(base)) return next(); } // the player did what it said
     const el = [st.at, st.alt].map((q) => q && $(q)).find((e) => e && e.offsetParent !== null && e.getClientRects().length);
+    if (el && el !== scrolled) { scrolled = el; el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } // inside a panel it may sit below the fold
     const r = el?.getBoundingClientRect();
     spot.hidden = !r;
     if (r) Object.assign(spot.style, { left: `${r.left - 6}px`, top: `${r.top - 6}px`, width: `${r.width + 12}px`, height: `${r.height + 12}px` });
@@ -90,7 +103,7 @@ export function createTutorial({ game }) {
   function start(m, again = false) {
     if (m === mode || !STEPS[m] || (!again && (done.has(m) || seen(m)))) return;
     stop();
-    mode = m; steps = STEPS[m](game); i = 0;
+    mode = m; steps = STEPS[m](game).filter((st) => !st.opt || shown(st.at)); i = 0;
     box.hidden = false;
     document.body.classList.add('tut-on');
     show();

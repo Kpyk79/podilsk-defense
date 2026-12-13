@@ -11,7 +11,7 @@ const wxIcon = (kind, daylight) => (kind === 'clear' && daylight < 0.1 ? ICON.ni
 
 export function createEnvPanel({ environment, hud, labels = null, audio = null, tutorial = null, compassLabels = null }) {
   const btn = document.createElement('button');
-  btn.className = 'btn panel side-btn';
+  btn.className = 'envbtn btn panel side-btn';
   hud.actions.prepend(btn);
 
   const panel = document.createElement('div');
