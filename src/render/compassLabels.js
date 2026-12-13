@@ -1,0 +1,43 @@
+// The four sides of the world written in the air around the spot the camera looks at, near the edges of the view at
+// any zoom, so the attack directions read in 3D.
+import * as THREE from 'three';
+import { spawnPoint } from '../game/drones.js';
+
+const SIDES = [[0, 'Пн'], [90, 'Сх'], [180, 'Пд'], [270, 'Зх']];
+const PX = 1 / 900; // as in city/mapLabels.js: sprite units per canvas pixel with sizeAttenuation off
+const W = 56, H = 34;
+
+function sprite(text) {
+  const c = document.createElement('canvas');
+  c.width = W * 2; c.height = H * 2; // 2× for sharp text on phones
+  const g = c.getContext('2d');
+  g.scale(2, 2);
+  g.font = '800 21px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = 'rgba(20,24,28,0.8)';
+  g.strokeText(text, W / 2, H / 2); g.fillStyle = text === 'Пн' ? '#ff8a7a' : '#f4f1e8'; g.fillText(text, W / 2, H / 2);
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  // fog off and drawn over everything: the words stand far out, where the haze would swallow them
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthTest: false, depthWrite: false, fog: false, sizeAttenuation: false, opacity: 0.55 })); // faint: a hint, not in the way of the game
+  s.scale.set(W * PX, H * PX, 1);
+  s.renderOrder = 20;
+  return s;
+}
+
+export function createCompassLabels({ scene, camera, controls }) {
+  const labels = SIDES.map(([deg, text]) => {
+    const s = sprite(text);
+    scene.add(s);
+    return { s, dir: spawnPoint(deg, 1, 0) };
+  });
+  function place() {
+    const d = camera.position.distanceTo(controls.target), r = d * 0.25 * Math.min(1, camera.aspect); // well inside the view, a phone held upright too
+    requestAnimationFrame(place); // every frame: the camera eases after a drag, and the menu comes and goes
+    const on = !document.body.classList.contains('in-menu'); // the menu circles the town: no words over its title
+    for (const { s, dir } of labels) {
+      s.visible = on;
+      s.position.copy(controls.target).addScaledVector(dir, r).setY(controls.target.y + 20 + d * 0.04);
+    }
+  }
+  place();
+}

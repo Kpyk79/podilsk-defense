@@ -9,7 +9,7 @@ import { marksHtml, wireMarks } from './marksUi.js';
 const fmtHour = (h) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
 const wxIcon = (kind, daylight) => (kind === 'clear' && daylight < 0.1 ? ICON.night : ICON[kind]);
 
-export function createEnvPanel({ environment, hud, labels = null, audio = null }) {
+export function createEnvPanel({ environment, hud, labels = null, audio = null, tutorial = null }) {
   const btn = document.createElement('button');
   btn.className = 'btn panel side-btn';
   hud.actions.prepend(btn);
@@ -38,6 +38,7 @@ export function createEnvPanel({ environment, hud, labels = null, audio = null }
       ${sw('sound', 'Звук')}
       ${sw('siren', 'Сирена тривоги', 'на початку й наприкінці атаки')}
       ${sw('labels', 'Підписи на карті', 'вулиці, магазини, зупинки')}
+      <button class="switch tutbtn"><span>Підказки для новачка<small>показати ще раз покроково</small></span>${ICON.play}</button>
       ${labels ? `<details class="marksbox"><summary>Позначки на карті</summary><div></div></details>` : ''}
       <div class="lbl">Графіка</div>
       <div class="seg" data-g="quality">${Object.values(PRESETS).map((q) => `<button data-q="${q.name}" class="${q === QUALITY ? 'on' : ''}">${q.label}</button>`).join('')}</div>
@@ -80,6 +81,7 @@ export function createEnvPanel({ environment, hud, labels = null, audio = null }
   setSound(!audio?.muted);
   swi('sound').addEventListener('change', (e) => setSound(e.target.checked));
   swi('siren').checked = !!audio?.sirenOn;
+  $('.tutbtn').addEventListener('click', () => { panel.hidden = true; btn.classList.remove('on'); tutorial?.replay(); });
   swi('siren').addEventListener('change', (e) => audio?.setSiren(e.target.checked));
   panel.querySelectorAll('[data-q]').forEach((b) => b.addEventListener('click', () => { if (b.dataset.q !== QUALITY.name) setQuality(b.dataset.q); }));
   $('[data-i="hour"]').addEventListener('input', (e) => environment.setTime(false, +e.target.value));

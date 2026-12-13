@@ -579,3 +579,19 @@ body.in-menu .alertmap { display: none; }
 .mm-card h3 small { font-size: 13px; font-weight: 500; margin-left: 6px; }
 
 body.pvp .nopvp { display: none; } /* transit attackers do not exist in PvP */
+
+/* first-play coach (tutorial.js): a tip under the stats bar, or above the bottom buttons when it points up there */
+.tut { position: fixed; left: 0; right: 0; margin: 0 auto; top: calc(84px + var(--safe-t)); width: min(400px, calc(100% - 24px)); z-index: 12; padding: 10px 14px 12px; font-size: 14px; animation: fadeIn 0.2s ease-out; }
+.tut.low { top: auto; bottom: calc(150px + var(--safe-b)); }
+.tut .top { display: flex; align-items: center; justify-content: space-between; }
+.tut .n { color: var(--muted); font-size: 11px; font-weight: 600; }
+.tut .skip { font: inherit; font-size: 11.5px; color: var(--muted); background: none; border: 0; padding: 4px 2px; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.tut p { margin: 4px 0 10px; line-height: 1.4; }
+.tut .next { display: flex; align-items: center; gap: 6px; margin-left: auto; background: var(--accent); color: #1d1a14; border-color: transparent; font-weight: 800; }
+/* the highlight: a ring round the button, the rest of the screen dimmed by its shadow; it takes no taps */
+.tut-spot { position: fixed; z-index: 11; pointer-events: none; border-radius: 14px; border: 2px solid var(--accent); box-shadow: 0 0 0 200vmax rgba(0, 0, 0, 0.45); transition: left 0.2s var(--ease), top 0.2s var(--ease), width 0.2s var(--ease), height 0.2s var(--ease); animation: tutPulse 1.4s ease-in-out infinite; }
+@keyframes tutPulse { 50% { border-color: rgba(240, 167, 58, 0.35); } }
+@media (prefers-reduced-motion: reduce) { .tut-spot { animation: none; transition: none; } }
+body.tut-on .hint { display: none; } /* the first tip says the same */
+.tutbtn { width: 100%; font: inherit; color: var(--text); border: 0; text-align: left; font-size: 18px; }
+.tutbtn span { font-size: 14px; }

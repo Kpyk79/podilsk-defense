@@ -32,8 +32,15 @@ export function createRenderer(container) {
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
   controls.minDistance = 60;
-  controls.maxDistance = QUALITY.maxZoom; // weak devices zoom out less: from afar the whole town is drawn
-  controls.maxPolarAngle = 1.32;
+  // weak devices zoom out less: from afar the whole town is drawn. Past maxZoom only a view from above is allowed,
+  // so zooming further out lifts the camera towards a map view
+  const MAX_TILT = 1.32, FAR = QUALITY.maxZoom;
+  controls.maxDistance = FAR * 2;
+  controls.maxPolarAngle = MAX_TILT;
+  controls.addEventListener('change', () => {
+    const over = (camera.position.distanceTo(controls.target) - FAR) / FAR;
+    controls.maxPolarAngle = over <= 0 ? MAX_TILT : THREE.MathUtils.lerp(MAX_TILT, 0.3, Math.min(1, over * 1.5));
+  });
   controls.zoomToCursor = true;
   controls.target.set(0, 0, 0);
   const touch = attachTouchGestures(camera, controls, renderer.domElement);

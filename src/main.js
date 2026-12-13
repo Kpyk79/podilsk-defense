@@ -36,6 +36,8 @@ import { createCompassRose } from './ui/compassRose.js';
 import { createFavorites } from './ui/favorites.js';
 import { createMyDefense } from './ui/myDefense.js';
 import { createArsenal } from './ui/arsenal.js';
+import { createCompassLabels } from './render/compassLabels.js';
+import { createTutorial } from './ui/tutorial.js';
 import { createAlertMap } from './ui/alertMap.js';
 import { createAchievements } from './game/achievements.js';
 import { mergeByMaterial } from './render/mergeStatic.js';
@@ -118,6 +120,7 @@ async function start() {
   buildBeaches(view.scene, data.water);
 
   const labels = createMapLabels({ scene: view.scene, data, camera: view.camera, controls: view.controls });
+  createCompassLabels({ scene: view.scene, camera: view.camera, controls: view.controls });
   await step(82, 'Виводимо людей на вулиці…');
   const carGraph = buildRoadGraph(data.roads, ROAD_KINDS.car);
   const walkGraph = buildRoadGraph(data.roads, ROAD_KINDS.walk);
@@ -149,11 +152,12 @@ async function start() {
   createAlertMap({ game, hud });
   createAchievements({ game, onUnlock: createAchievementPop(hud.root) });
   createFavorites({ root: hud.root, camera: view.camera, controls: view.controls, exclusive: hud.exclusive });
+  const tutorial = createTutorial({ game });
   const follow = createFollow({ camera: view.camera, controls: view.controls, game, hud, setFreeTarget: view.setFreeTarget, onMove: (u) => placement.startMove(u) });
   createMyDefense({ root: hud.root, exclusive: hud.exclusive, game, toast: hud.toast, onMove: (u) => placement.startMove(u), onPick: (u) => { fpv.stop(); follow.start({ type: 'unit', ref: u }); } });
   placement = createPlacement({ camera: view.camera, dom: view.renderer.domElement, scene: view.scene, game, hud, onPick: follow.pick });
   attack = createAttackPanel({ game, hud, scene: view.scene, placement });
-  createEnvPanel({ environment, hud, labels, audio });
+  createEnvPanel({ environment, hud, labels, audio, tutorial });
   const fpv = createFpvPilot({ camera: view.camera, controls: view.controls, game, hud, follow, setFreeTarget: view.setFreeTarget });
   createTargetTable({ game, hud, follow, fpv });
   const saver = createSaveGame({ game, hud });

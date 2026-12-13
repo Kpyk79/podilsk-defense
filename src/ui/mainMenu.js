@@ -8,6 +8,7 @@ import { leaderboardOn, boardHtml } from './leaderboardUi.js';
 import { topScores, enabled as backendOn } from '../net/leaderboard.js';
 import { newCode, cleanCode } from '../net/room.js';
 import { ICON } from './icons.js';
+import { resetTutorial } from './tutorial.js';
 import { marksHtml, wireMarks } from './marksUi.js';
 import { ACHIEVEMENTS, loadUnlocked } from '../game/achievements.js';
 
@@ -114,12 +115,12 @@ export function createMainMenu({ game, hud, audio, camera, controls, labels, pvp
       <label class="mm-row"><span>Звук</span><input type="checkbox" data-s="sound" ${audio?.muted ? '' : 'checked'}></label>
       <div class="mm-row"><span>Графіка</span><div class="seg">${Object.values(PRESETS).map((q) => `<button data-q="${q.name}" class="${q === QUALITY ? 'on' : ''}">${q.label}</button>`).join('')}</div></div>
       <p class="muted">Зміна графіки перезавантажить гру.</p>
-      <div class="mm-row"><span>Підказка на старті</span><button class="small" data-s="hint">Показати знову</button></div>
+      <div class="mm-row"><span>Підказки для новачка</span><button class="small" data-s="hint">Показати знову</button></div>
       ${labels ? `<h4>Позначки на карті</h4>${marksHtml(labels.marks)}` : ''}`;
     box.querySelector('[data-s="sound"]').addEventListener('change', (e) => audio?.setMuted(!e.target.checked));
     box.querySelectorAll('[data-q]').forEach((b) => b.addEventListener('click', () => { if (b.dataset.q !== QUALITY.name) setQuality(b.dataset.q); }));
     if (labels) wireMarks(box, labels);
-    box.querySelector('[data-s="hint"]').addEventListener('click', (e) => { try { localStorage.removeItem(HINT_KEY); } catch { /* private mode */ } e.target.textContent = 'Буде після перезапуску'; });
+    box.querySelector('[data-s="hint"]').addEventListener('click', (e) => { try { localStorage.removeItem(HINT_KEY); } catch { /* private mode */ } resetTutorial(); e.target.textContent = 'Покажемо в наступній грі'; });
   }
 
   function close() {

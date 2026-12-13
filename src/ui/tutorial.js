@@ -1,0 +1,111 @@
+// First-play coach: step-by-step tips for each mode (defence, arcade, PvP defence, PvP attack). A tip points at the
+// button it is about and moves on by itself once the player does what it says; "Далі" skips ahead. Each mode's
+// tips show once; the settings can bring them back.
+import { ICON } from './icons.js';
+
+const KEY = 'podilsk-tut-'; // + mode: '1' once that mode's tips were finished or skipped
+const $ = (s) => document.querySelector(s);
+const shown = (s) => { const e = $(s); return !!e && !e.hidden && e.offsetParent !== null; };
+
+const CAM = { text: 'Перетягуй карту, щоб рухатись. Колесо миші або щипок — ближче й далі, права кнопка або два пальці — поворот. Напівпрозорі Пн, Сх, Пд, Зх показують сторони світу.' };
+const buy = (game) => [
+  { at: '.shopbtn:not(.atk)', text: 'Відкрий «Магазин»: гармати, ракети, дрони-перехоплювачі й РЕБ.', done: () => shown('.shop:not(.atk)') || !!$('.shopbtn.placing') },
+  { at: '.shop:not(.atk) .tabs', text: 'Вкладки — види зброї, на картці ціна й проти чого засіб добрий. Торкнись картки, щоб купити.', done: () => !!$('.shopbtn.placing') || game.units.length > 0 },
+  { text: 'Тепер торкнись карти — на землі чи на даху. Засіб стане там і сам стрілятиме по всьому, що влетить у його радіус.', done: () => game.units.length > 0 },
+  { at: '.minebtn:not(.atk)', text: '«Моє ППО» — усі твої засоби: прокачати, полагодити, перенести чи продати.' },
+];
+const BAR = { at: '.pvpbar', text: 'Угорі — кімната, раунд і стан суперника. Кнопка «Поділитись» надішле код кімнати другу.' };
+
+const STEPS = {
+  defense: (game) => [CAM, ...buy(game),
+    { at: '.attackbtn', text: '«Атака» — якою буде наступна хвиля. Автоматично ворог сильнішає щохвилі; у ручному режимі ти сам обираєш, хто летить, звідки й куди.' },
+    { at: '.actions > .primary', text: 'Готовий? Натисни «Хвиля 1». Дрони й ракети полетять на місто, а твоя техніка стрілятиме сама.', done: () => game.state.waveActive },
+    { at: '.targets-tbl', text: 'Тут усі цілі в повітрі. Торкнись рядка чи дрона в небі — камера стежитиме за ним. Між хвилями докуповуй і прокачуй ППО. Вдалої оборони!' }],
+  arcade: (game) => [CAM, ...buy(game),
+    { at: '.actions > .primary', text: 'В аркаді хвилі йдуть самі щохвилини, і кожна сильніша; ця кнопка запускає наступну раніше. Збивай поспіль — росте комбо, заощаджене дає відсотки, а влучання в місто штрафують.' }],
+  'pvp-def': (game) => [CAM, BAR, ...buy(game),
+    { at: '.pvpready', text: 'Розставив ППО — натисни «Готовий до хвилі». Хвилі запускає суперник, і ти бачиш лише те, що вже летить.', done: () => !!$('.pvpready')?.textContent.startsWith('Чекаємо') }],
+  'pvp-att': () => [CAM, BAR,
+    { at: '.shopbtn.atk', text: 'Відкрий «Магазин»: дрони й ракети за бюджет атаки. Щораунду бюджет поповнюється.', done: () => shown('.shop.atk') },
+    { at: '.shop.atk .grid', text: 'Торкайся карток, щоб купувати: кожен дотик — ще один дрон в арсеналі.', done: () => !!$('.minebtn.atk .n') },
+    { at: '.minebtn.atk', text: 'Відкрий «Арсенал» — там усе куплене.', done: () => shown('.arsenal') },
+    { at: '.arsenal ul', text: 'Кнопками − і + обери, скільки полетить у хвилі, а праворуч — з якого боку вони заходять.', done: () => !!$('.arsenal .sum')?.textContent.startsWith('У наступній') },
+    { at: '.markbtn', text: '«Цілі» — познач на карті, куди бити. Без позначок дрони самі обирають будинки.' },
+    { at: '.actions > .primary:not(.pvpready)', text: 'Коли оборона готова, натисни «Атака». ППО суперника ти не бачиш — лише свої дрони й те, що вони зруйнували.' }],
+};
+
+const seen = (mode) => { try { return localStorage.getItem(KEY + mode) === '1'; } catch { return false; } };
+/** Main menu settings: show every mode's tips again. */
+export function resetTutorial() {
+  try { Object.keys(STEPS).forEach((m) => localStorage.removeItem(KEY + m)); } catch { /* private mode */ }
+}
+
+export function createTutorial({ game }) {
+  const box = document.createElement('div');
+  box.className = 'tut panel';
+  box.hidden = true;
+  box.setAttribute('role', 'status');
+  box.innerHTML = `<div class="top"><small class="n"></small><button class="skip">Пропустити</button></div><p></p><button class="small next">Далі ${ICON.play}</button>`;
+  const spot = document.createElement('div'); // dims the screen around the button a tip is about; taps go through
+  spot.className = 'tut-spot';
+  spot.hidden = true;
+  document.body.append(spot, box);
+  const done = new Set(); // finished this session, in case storage is blocked
+  let mode = null, steps = [], i = 0, raf = 0, last = 0;
+
+  function show() {
+    const st = steps[i];
+    box.querySelector('.n').textContent = `Крок ${i + 1} з ${steps.length}`;
+    box.querySelector('p').textContent = st.text;
+    box.querySelector('.next').firstChild.textContent = i === steps.length - 1 ? 'Зрозуміло ' : 'Далі ';
+  }
+  function frame(now) {
+    raf = requestAnimationFrame(frame);
+    const st = steps[i];
+    if (now - last > 250) { last = now; if (st.done?.()) return next(); } // the player did what it said
+    const el = st.at ? $(st.at) : null, r = el && el.offsetParent !== null ? el.getBoundingClientRect() : null;
+    spot.hidden = !r;
+    if (r) Object.assign(spot.style, { left: `${r.left - 6}px`, top: `${r.top - 6}px`, width: `${r.width + 12}px`, height: `${r.height + 12}px` });
+    box.classList.toggle('low', !!r && r.top + r.height / 2 < innerHeight / 2); // keep clear of what it points at
+  }
+  function next() {
+    if (++i < steps.length) return show();
+    stop(true);
+  }
+  function stop(finished = false) {
+    if (!mode) return;
+    if (finished) { done.add(mode); try { localStorage.setItem(KEY + mode, '1'); } catch { /* shown again next time */ } }
+    cancelAnimationFrame(raf);
+    box.hidden = spot.hidden = true;
+    document.body.classList.remove('tut-on');
+    mode = null;
+  }
+  function start(m, again = false) {
+    if (m === mode || !STEPS[m] || (!again && (done.has(m) || seen(m)))) return;
+    stop();
+    mode = m; steps = STEPS[m](game); i = 0;
+    box.hidden = false;
+    document.body.classList.add('tut-on');
+    show();
+    raf = requestAnimationFrame(frame);
+  }
+  box.querySelector('.next').addEventListener('click', next);
+  box.querySelector('.skip').addEventListener('click', () => stop(true));
+
+  // which mode is on: PvP knows its side only once the room answers
+  const current = () => {
+    const b = document.body.classList;
+    return b.contains('pvp-att') ? 'pvp-att' : b.contains('pvp-def') ? 'pvp-def' : shown('.pvpbar') ? null : game.state.mode;
+  };
+  // a game starting (the menu closed) shows its mode's tips once; a saved game carried on (wave > 0) is no new player's
+  setInterval(() => {
+    if (document.body.classList.contains('in-menu')) return stop();
+    const m = current();
+    if (m && (m.startsWith('pvp') || game.state.wave === 0)) start(m);
+  }, 500);
+
+  return {
+    /** Settings: show this mode's tips again from the first step. */
+    replay: () => { const m = current(); if (m) { stop(); start(m, true); } },
+  };
+}
