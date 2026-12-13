@@ -70,8 +70,10 @@ export function createMainMenu({ game, hud, audio, camera, controls, labels, com
     leaderboardOn() && { id: 'board', label: 'Таблиця лідерів', info: true,
       card: async (box) => {
         box.innerHTML = '<h3>Таблиця лідерів</h3><p class="muted">Завантаження…</p>';
+        const loading = box.lastElementChild;
         const rows = await topScores(20).catch(() => null);
-        box.innerHTML = `<h3>Таблиця лідерів</h3>${rows ? boardHtml(rows) : '<p class="muted">Таблиця зараз недоступна.</p>'}`;
+        if (!loading.isConnected) return; // another item's card is up by now: leave it
+        loading.outerHTML = rows ? boardHtml(rows) : '<p class="muted">Таблиця зараз недоступна.</p>'; // keeps the title and the close button
       } },
     { id: 'ach', label: 'Досягнення', info: true, card: () => {
       const got = loadUnlocked();
