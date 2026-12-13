@@ -30,13 +30,17 @@ export function createCompassLabels({ scene, camera, controls }) {
     scene.add(s);
     return { s, dir: spawnPoint(deg, 1, 0) };
   });
+  const back = new THREE.Vector3();
   function place() {
     const d = camera.position.distanceTo(controls.target), r = d * 0.25 * Math.min(1, camera.aspect); // well inside the view, a phone held upright too
     requestAnimationFrame(place); // every frame: the camera eases after a drag, and the menu comes and goes
     const on = !document.body.classList.contains('in-menu'); // the menu circles the town: no words over its title
+    back.subVectors(camera.position, controls.target).setY(0); // towards the camera, flat
+    const tilted = back.length() > d * 0.45; // a view from the side, not from above
+    back.normalize();
     for (const { s, dir } of labels) {
-      s.visible = on;
-      s.position.copy(controls.target).addScaledVector(dir, r).setY(controls.target.y + 20 + d * 0.04);
+      s.visible = on && !(tilted && dir.dot(back) > 0.6); // the side behind the camera would float mid-screen: hide it
+      s.position.copy(controls.target).addScaledVector(dir, r).setY(controls.target.y + 40 + d * 0.18); // above the roofs, and higher the further out the camera is
     }
   }
   place();
