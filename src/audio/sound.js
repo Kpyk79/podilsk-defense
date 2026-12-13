@@ -93,8 +93,11 @@ export function createAudio(camera) {
     return g;
   }
 
+  let lastBoom = 0;
   function explosion(pos, power = 1) {
     if (!ready()) return;
+    if (power < 0.7 && ctx.currentTime - lastBoom < 0.04) return; // many small blasts at once: one voice is enough
+    lastBoom = ctx.currentTime;
     const t = ctx.currentTime, out = panner(pos, 150 * power);
     if (buffers.explosion) {
       // near crack + distant rumble layer for big blasts; lower pitch = heavier warhead
@@ -162,9 +165,36 @@ export function createAudio(camera) {
     n.stop(t + 2.7);
   }
 
-  /** Looping engine attached to a moving object. kind: 'shahed', 'interceptor', 'fpv', 'molniya' (props) or 'missile' (jet roar). */
+  /**
+   * Looping engine attached to a moving object. kind: 'shahed', 'interceptor', 'fpv', 'molniya' (props) or 'missile' (jet roar).
+   * A big wave has scores of engines: only the MAX_VOICES nearest the camera really play (voices(), every 0.25 s);
+   * the rest only keep their position until they come close enough to take a voice.
+   */
   function engine(kind, pos) {
     if (!ready() || (kind === 'fire' && !buffers.fire)) return { update() {}, stop() {} };
+    const h = {
+      kind, pos: { x: pos.x, y: pos.y, z: pos.z }, voice: null,
+      update(q) { h.pos.x = q.x; h.pos.y = q.y; h.pos.z = q.z; if (h.voice) setPos(h.voice.out, q); },
+      stop() { h.voice?.stop(); h.voice = null; engines.delete(h); },
+    };
+    engines.add(h);
+    voicesDue = 0; // a new engine near the camera is heard at once
+    return h;
+  }
+  const MAX_VOICES = 14;
+  let voicesDue = 0;
+  function voices(now) {
+    if (now < voicesDue) return;
+    voicesDue = now + 0.25;
+    const c = camera.position, d2 = (h) => (h.pos.x - c.x) ** 2 + (h.pos.y - c.y) ** 2 + (h.pos.z - c.z) ** 2;
+    const near = [...engines].sort((a, b) => d2(a) - d2(b));
+    near.forEach((h, i) => {
+      if (i < MAX_VOICES && !h.voice) h.voice = voice(h.kind, h.pos);
+      else if (i >= MAX_VOICES && h.voice) { h.voice.stop(); h.voice = null; }
+    });
+  }
+  /** The sound graph of one engine: { out, stop() } (fades in, fades out). */
+  function voice(kind, pos) {
     const out = kind === 'fire' ? panner(pos, 40, 350) : panner(pos, kind === 'missile' ? 120 : 70); // a blaze is heard only with the camera close
     const vol = ctx.createGain();
     vol.gain.value = 0;
@@ -212,19 +242,17 @@ export function createAudio(camera) {
       nodes.push(n);
     }
     nodes.forEach((n) => n.start());
-    const h = {
-      update(p) { setPos(out, p); },
+    return {
+      out,
       stop() {
         const t = ctx.currentTime;
         vol.gain.cancelScheduledValues(t);
         vol.gain.setValueAtTime(vol.gain.value, t);
         vol.gain.linearRampToValueAtTime(0, t + 0.3);
         nodes.forEach((n) => n.stop(t + 0.35));
-        engines.delete(h);
+        setTimeout(() => out.disconnect(), 500); // the panner is the voice's link to the mix
       },
     };
-    engines.add(h);
-    return h;
   }
 
   // Town sirens, like the electromechanical ones on Ukrainian rooftops: the rotor spins up, the pitch wails up and
@@ -315,6 +343,7 @@ export function createAudio(camera) {
   const fwd = camera.position.clone();
   function update() {
     if (!ctx) return;
+    voices(ctx.currentTime);
     const l = ctx.listener, p = camera.position;
     const f = camera.getWorldDirection(fwd);
     if (l.positionX) {
