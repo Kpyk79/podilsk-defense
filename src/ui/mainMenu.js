@@ -22,7 +22,7 @@ const HOW = `<ul class="how">
   <li><b>Камера:</b> перетягуй карту, колесо або щипок — масштаб, права кнопка або два пальці — поворот.</li>
   <li><b>Поразка</b> — коли зруйновано половину міста (в аркаді — ${CONFIG.arcade.losePercent}%).</li></ul>`;
 
-export function createMainMenu({ game, hud, audio, camera, controls, labels, compassLabels = null, pvp = null }) {
+export function createMainMenu({ game, hud, audio, camera, controls, labels, compassLabels = null, pvp = null, onTutorial = null }) {
   const saved = readSave();
   const el = document.createElement('div');
   el.className = 'mainmenu';
@@ -80,7 +80,8 @@ export function createMainMenu({ game, hud, audio, camera, controls, labels, com
       return `<h3>Досягнення <small class="muted">${got.size} з ${ACHIEVEMENTS.length}</small></h3><ul class="achs">${ACHIEVEMENTS.map((a) => `<li class="${got.has(a.id) ? 'got' : ''}"><span>${ICON[a.icon] ?? ''}</span><b>${a.name}</b><small>${a.desc}</small></li>`).join('')}</ul>`;
     } },
     { id: 'settings', label: 'Налаштування', info: true, card: (box) => settings(box) },
-    { id: 'how', label: 'Як грати', info: true, card: () => `<h3>Як грати</h3>${HOW}` },
+    { id: 'how', label: 'Як грати', info: true, card: () => `<h3>Як грати</h3>${HOW}${onTutorial ? `<button class="btn panel primary mm-play" data-tut>${ICON.play} Пройти навчання</button>
+      <p class="muted">Нова оборона з підказками крок за кроком.${saved ? ' Збереження лишиться, доки не відіб’єш першу хвилю.' : ''}</p>` : ''}` },
   ].filter(Boolean);
 
   list.innerHTML = items.map((it, i) => `<button role="menuitem" data-i="${i}" class="${it.main ? 'main' : ''}${it.gold ? ' gold' : ''}" style="--d:${i * 50}ms"><span>${it.label}</span>${it.sub ? `<small>${it.sub}</small>` : ''}</button>`).join('');
@@ -108,6 +109,7 @@ export function createMainMenu({ game, hud, audio, camera, controls, labels, com
       close();
       return pvp({ code, role: pv.dataset.pvp === 'join' ? null : pv.dataset.pvp });
     }
+    if (e.target.closest('[data-tut]')) { close(); return onTutorial(); } // the town is fresh in the menu: a new defence, the save untouched
     if (e.target.closest('[data-play]')) return start(items.findIndex((it) => it.id === e.target.closest('[data-play]').dataset.play));
     if (e.target.closest('.mm-close')) { card.hidden = true; shown = -1; buttons.forEach((b) => b.classList.remove('on')); } });
 

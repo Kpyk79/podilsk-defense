@@ -1,6 +1,8 @@
 // First-play coach: step-by-step tips for each mode (defence, arcade, PvP defence, PvP attack). A tip points at the
 // button it is about and moves on by itself once the player does what it says; "Далі" skips ahead. Each mode's
-// tips show once; the settings can bring them back.
+// tips show once; the settings can bring them back. A step's done(base) compares with `base`, the state when the
+// step came up, so a replay with units already placed still waits for the player; `alt` is what to point at when
+// the step's own target is closed (the shop shut halfway, say).
 import { ICON } from './icons.js';
 
 const KEY = 'podilsk-tut-'; // + mode: '1' once that mode's tips were finished or skipped
@@ -10,8 +12,10 @@ const shown = (s) => { const e = $(s); return !!e && !e.hidden && e.offsetParent
 const CAM = { text: 'Перетягуй карту, щоб рухатись. Колесо миші або щипок — ближче й далі, права кнопка або два пальці — поворот. Напівпрозорі Пн, Сх, Пд, Зх показують сторони світу.' };
 const buy = (game) => [
   { at: '.shopbtn:not(.atk)', text: 'Відкрий «Магазин»: гармати, ракети, дрони-перехоплювачі й РЕБ.', done: () => shown('.shop:not(.atk)') || !!$('.shopbtn.placing') },
-  { at: '.shop:not(.atk) .tabs', text: 'Вкладки — види зброї, на картці ціна й проти чого засіб добрий. Торкнись картки, щоб купити.', done: () => !!$('.shopbtn.placing') || game.units.length > 0 },
-  { text: 'Тепер торкнись карти — на землі чи на даху. Засіб стане там і сам стрілятиме по всьому, що влетить у його радіус.', done: () => game.units.length > 0 },
+  { at: '.shop:not(.atk) .grid', alt: '.shopbtn:not(.atk)', text: 'Вкладки вгорі — види зброї, на картці ціна й проти чого засіб добрий. Торкнись картки, щоб купити.', done: (b) => !!$('.shopbtn.placing') || game.units.length > b.units },
+  { text: 'Тепер торкнись карти — на землі чи на даху. Засіб стане там і сам стрілятиме по всьому, що влетить у його радіус.', done: (b) => game.units.length > b.units },
+  // placing goes on until cancelled (placement.js), and the "My AD" button hides meanwhile
+  { at: '.shopbtn.placing', text: 'Кожен дотик до карти ставить ще один такий засіб. Досить? Торкнись кнопки «Ставимо…» внизу — розстановка закінчиться.', done: () => !$('.shopbtn.placing') },
   { at: '.minebtn:not(.atk)', text: '«Моє ППО» — усі твої засоби: прокачати, полагодити, перенести чи продати.' },
 ];
 const BAR = { at: '.pvpbar', text: 'Угорі — кімната, раунд і стан суперника. Кнопка «Поділитись» надішле код кімнати другу.' };
@@ -19,7 +23,7 @@ const BAR = { at: '.pvpbar', text: 'Угорі — кімната, раунд і
 const STEPS = {
   defense: (game) => [CAM, ...buy(game),
     { at: '.attackbtn', text: '«Атака» — якою буде наступна хвиля. Автоматично ворог сильнішає щохвилі; у ручному режимі ти сам обираєш, хто летить, звідки й куди.' },
-    { at: '.actions > .primary', text: 'Готовий? Натисни «Хвиля 1». Дрони й ракети полетять на місто, а твоя техніка стрілятиме сама.', done: () => game.state.waveActive },
+    { at: '.actions > .primary', text: 'Готовий? Натисни «Хвиля». Дрони й ракети полетять на місто, а твоя техніка стрілятиме сама.', done: () => game.state.waveActive },
     { at: '.targets-tbl', text: 'Тут усі цілі в повітрі. Торкнись рядка чи дрона в небі — камера стежитиме за ним. Між хвилями докуповуй і прокачуй ППО. Вдалої оборони!' }],
   arcade: (game) => [CAM, ...buy(game),
     { at: '.actions > .primary', text: 'В аркаді хвилі йдуть самі щохвилини, і кожна сильніша; ця кнопка запускає наступну раніше. Збивай поспіль — росте комбо, заощаджене дає відсотки, а влучання в місто штрафують.' }],
@@ -27,9 +31,9 @@ const STEPS = {
     { at: '.pvpready', text: 'Розставив ППО — натисни «Готовий до хвилі». Хвилі запускає суперник, і ти бачиш лише те, що вже летить.', done: () => !!$('.pvpready')?.textContent.startsWith('Чекаємо') }],
   'pvp-att': () => [CAM, BAR,
     { at: '.shopbtn.atk', text: 'Відкрий «Магазин»: дрони й ракети за бюджет атаки. Щораунду бюджет поповнюється.', done: () => shown('.shop.atk') },
-    { at: '.shop.atk .grid', text: 'Торкайся карток, щоб купувати: кожен дотик — ще один дрон в арсеналі.', done: () => !!$('.minebtn.atk .n') },
+    { at: '.shop.atk .grid', alt: '.shopbtn.atk', text: 'Торкайся карток, щоб купувати: кожен дотик — ще один дрон в арсеналі.', done: () => !!$('.minebtn.atk .n') && !shown('.shop.atk') },
     { at: '.minebtn.atk', text: 'Відкрий «Арсенал» — там усе куплене.', done: () => shown('.arsenal') },
-    { at: '.arsenal ul', text: 'Кнопками − і + обери, скільки полетить у хвилі, а праворуч — з якого боку вони заходять.', done: () => !!$('.arsenal .sum')?.textContent.startsWith('У наступній') },
+    { at: '.arsenal ul', alt: '.minebtn.atk', text: 'Кнопками − і + обери, скільки полетить у хвилі, а праворуч — з якого боку вони заходять.', done: (b) => $('.arsenal .sum')?.textContent.startsWith('У наступній') && $('.arsenal .sum').textContent !== b.sum },
     { at: '.markbtn', text: '«Цілі» — познач на карті, куди бити. Без позначок дрони самі обирають будинки.' },
     { at: '.actions > .primary:not(.pvpready)', text: 'Коли оборона готова, натисни «Атака». ППО суперника ти не бачиш — лише свої дрони й те, що вони зруйнували.' }],
 };
@@ -51,10 +55,12 @@ export function createTutorial({ game }) {
   spot.hidden = true;
   document.body.append(spot, box);
   const done = new Set(); // finished this session, in case storage is blocked
-  let mode = null, steps = [], i = 0, raf = 0, last = 0;
+  let mode = null, steps = [], i = 0, raf = 0, last = 0, base = {};
 
   function show() {
     const st = steps[i];
+    base = { units: game.units.length, sum: $('.arsenal .sum')?.textContent ?? '' };
+    last = 0;
     box.querySelector('.n').textContent = `Крок ${i + 1} з ${steps.length}`;
     box.querySelector('p').textContent = st.text;
     box.querySelector('.next').firstChild.textContent = i === steps.length - 1 ? 'Зрозуміло ' : 'Далі ';
@@ -62,11 +68,12 @@ export function createTutorial({ game }) {
   function frame(now) {
     raf = requestAnimationFrame(frame);
     const st = steps[i];
-    if (now - last > 250) { last = now; if (st.done?.()) return next(); } // the player did what it said
-    const el = st.at ? $(st.at) : null, r = el && el.offsetParent !== null ? el.getBoundingClientRect() : null;
+    if (now - last > 250) { last = now; if (st.done?.(base)) return next(); } // the player did what it said
+    const el = [st.at, st.alt].map((q) => q && $(q)).find((e) => e && e.offsetParent !== null && e.getClientRects().length);
+    const r = el?.getBoundingClientRect();
     spot.hidden = !r;
     if (r) Object.assign(spot.style, { left: `${r.left - 6}px`, top: `${r.top - 6}px`, width: `${r.width + 12}px`, height: `${r.height + 12}px` });
-    box.classList.toggle('low', !!r && r.top + r.height / 2 < innerHeight / 2); // keep clear of what it points at
+    box.classList.toggle('low', !!r && innerHeight - r.bottom > r.top); // the tip goes where there is more room: away from what it points at
   }
   function next() {
     if (++i < steps.length) return show();
@@ -105,7 +112,7 @@ export function createTutorial({ game }) {
   }, 500);
 
   return {
-    /** Settings: show this mode's tips again from the first step. */
-    replay: () => { const m = current(); if (m) { stop(); start(m, true); } },
+    /** Settings: show this mode's tips (or mode `m`'s) again from the first step. */
+    replay: (m = current()) => { if (m) { stop(); start(m, true); } },
   };
 }
