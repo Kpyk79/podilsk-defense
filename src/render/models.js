@@ -251,8 +251,8 @@ export function interceptorModel() {
   return g;
 }
 
-/** Pickup truck with twin machine gun. Returns { root, yaw, pitch, muzzle }. */
-export function mgTruckModel() {
+/** Pickup truck with a machine gun `len` long and `r` thick. Returns { root, yaw, pitch, muzzle, twin }; twin() mounts a second gun beside it. */
+export function mgTruckModel(len = 1.8, r = 0.05) {
   const root = new THREE.Group();
   const body = new THREE.Group();
   body.add(box(1.9, 0.8, 5, OLIVE, 0, 0.95, 0));
@@ -265,19 +265,25 @@ export function mgTruckModel() {
   yaw.add(cyl(0.18, 1.1, DARK, 'y'));
   const pitch = new THREE.Group();
   pitch.position.y = 0.7;
-  pitch.add(box(0.5, 0.35, 0.9, DARK));
-  for (const s of [-0.12, 0.12]) {
-    const barrel = cyl(0.05, 1.8, STEEL);
-    barrel.position.set(s, 0.05, -1.2);
-    pitch.add(barrel);
-  }
+  const receiver = box(0.3, 0.35, 0.9, DARK);
+  const barrel = cyl(r, len, STEEL);
+  barrel.position.set(0, 0.05, -0.3 - len / 2);
+  pitch.add(receiver, barrel);
+  const twin = () => {
+    if (barrel.position.x) return;
+    receiver.scale.x = 0.5 / 0.3;
+    barrel.position.x = -0.12;
+    const b2 = barrel.clone();
+    b2.position.x = 0.12;
+    pitch.add(b2);
+  };
   pitch.add(box(0.9, 0.7, 0.05, OLIVE, 0, 0.2, 0.15)); // gun shield
   const muzzle = new THREE.Object3D();
-  muzzle.position.set(0, 0.05, -2.1);
+  muzzle.position.set(0, 0.05, -0.3 - len);
   pitch.add(muzzle);
   yaw.add(pitch);
   root.add(yaw);
-  return { root: shadows(root), yaw, pitch, muzzle };
+  return { root: shadows(root), yaw, pitch, muzzle, twin };
 }
 
 /** Launcher truck with 4 canisters and a radar truck next to it. */

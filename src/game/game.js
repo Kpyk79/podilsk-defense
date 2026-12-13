@@ -7,7 +7,7 @@ import { createDrones } from './drones.js';
 import { createDefenses } from './defenses.js';
 import { quickRepairCost, QUICK } from './reliability.js';
 import { silentAudio } from '../audio/sound.js';
-import { comboMoney, fineDue, comboMult, interestOn, upgradeCost, upgradedSpec, arcadePlan } from './arcade.js';
+import { comboMoney, fineDue, comboMult, interestOn, upgradeCost, upgradedSpec, twinned, arcadePlan } from './arcade.js';
 
 const A = CONFIG.arcade;
 
@@ -176,6 +176,7 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
     const base = CONFIG.defenses[u.type];
     u.level = level;
     u.spec = upgradedSpec(base, level);
+    if (base.twin && level >= A.maxLevel) { u.spec = twinned(u.spec); u.twin?.(); }
     const k = u.spec.range / base.range;
     u.zone?.scale.set(k, 1, k);
   }

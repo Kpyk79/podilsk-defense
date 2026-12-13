@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { comboMoney, fineDue, comboMult, interestOn, upgradeCost, upgradedSpec, arcadePlan, arcadeDensity } from './arcade.js';
+import { comboMoney, fineDue, comboMult, interestOn, upgradeCost, upgradedSpec, twinned, arcadePlan, arcadeDensity } from './arcade.js';
 
 const A = { comboStep: 3, comboMax: 5, interest: 0.1, interestCap: 2000, upgradeShare: 0.6, maxLevel: 3, density: 1.5, pace: 0.5, densityStart: 0.6, densityStep: 0.1 };
 
@@ -41,5 +41,12 @@ describe('arcade economy', () => {
   it('wave power builds up gradually and stops at full density', () => {
     expect([1, 2, 5, 10, 30].map((w) => +arcadeDensity(w, A).toFixed(2))).toEqual([0.6, 0.7, 1, 1.5, 1.5]);
     expect(arcadePlan({ shahed: 10, interval: 2 }, { shahed: { max: 80 } }, A, 1).shahed).toBe(6);
+  });
+});
+
+describe('twinned', () => {
+  it('a second gun doubles the rate and the belt', () => {
+    const s = twinned({ fireInterval: 0.1, mag: 50, reserve: 400, range: 1100 });
+    expect(s).toMatchObject({ fireInterval: 0.05, mag: 100, reserve: 800, range: 1100, twinned: true });
   });
 });

@@ -59,14 +59,33 @@ export const CONFIG = {
       spread: 0.035, damage: 1, turnRate: 4, tracerEvery: 1, sound: [1.4, 0.6],
       reaction: 0.8, jamChance: 0.01, jamTime: 3, mag: 8, magReload: 5, reserve: 40, targets: ['fpv'],
     },
-    mg: {
-      kind: 'gun', name: 'Мобільна вогнева група', short: 'МВГ', model: 'mgTruck', group: 'ППО', sensor: 'thermal',
+    // three mobile fire groups, by machine gun; 'mg' keeps its key for saved games. twin: a second gun at the top upgrade level (arcade.js twinned)
+    mgPkm: {
+      kind: 'gun', name: 'МВГ з ПКМ', short: 'МВГ-П', model: 'mgTruckPkm', group: 'ППО', sensor: 'thermal', twin: true,
+      vs: ['FPV', 'Шахеди зблизька', 'вночі'], // shown in the shop: what it is good against
+      desc: 'Найдешевша мобільна група: єдиний кулемет 7,62 мм на пікапі з тепловізором. Швидко повертається, але б’є лише зблизька, і шахеду треба багато влучань.',
+      ttx: ['ПКМ 7,62×54 мм', 'Темп 650 постр./хв', 'Поч. швидкість 825 м/с', 'По повітрю — до 500 м', 'Стрічка 100 набоїв', 'Тепловізор — працює вночі', 'Не наздоганяє швидкі цілі: реактивні Герані й ракети', 'На найвищому рівні прокачки — спарений: удвічі швидший вогонь'],
+      cost: 500, range: 800, maxAlt: 450, maxSpeed: 70, muzzleSpeed: 825, fireInterval: 0.09, burst: 12, burstPause: 0.7,
+      spread: 0.006, damage: 0.8, turnRate: 2.8, tracerEvery: 3, sound: [1.5, 0.6],
+      reaction: 1.2, jamChance: 0.01, jamTime: 4, mag: 100, magReload: 7, reserve: 600, breakChance: 0.008, repairTime: 30,
+    },
+    mgDshk: {
+      kind: 'gun', name: 'МВГ з ДШК', short: 'МВГ-Д', model: 'mgTruckDshk', group: 'ППО', sensor: 'thermal', twin: true,
       vs: ['Шахеди', 'FPV', 'вночі'], // shown in the shop: what it is good against
-      desc: 'Спарений 12,7-мм кулемет на пікапі з тепловізором і прожектором. Основа нічної ППО проти шахедів і FPV; швидкі реактивні Герані їй не під силу.',
-      ttx: ['2 × M2 Browning 12,7×99 мм', 'Темп 2 × 500 постр./хв', 'Поч. швидкість 890 м/с', 'Ефективно по повітрю до 1,5 км (у грі — по цілях до 700 м)', 'Стрічка 2 × 100', 'Тепловізор — працює вночі', 'Не наздоганяє швидкі цілі: реактивні Герані й ракети'],
-      cost: 900, range: 1300, maxAlt: 700, maxSpeed: 70, muzzleSpeed: 890, fireInterval: 0.06, burst: 14, burstPause: 0.9,
+      desc: 'Великокаліберний ДШК 12,7 мм на пікапі з тепловізором. Б’є далі й сильніше за ПКМ, але стрічка коротка — частіше перезаряджається.',
+      ttx: ['ДШК 12,7×108 мм', 'Темп 600 постр./хв', 'Поч. швидкість 860 м/с', 'По повітрю до 2,4 км (у грі — по цілях до 600 м)', 'Стрічка 50 набоїв', 'Тепловізор — працює вночі', 'Не наздоганяє швидкі цілі: реактивні Герані й ракети', 'На найвищому рівні прокачки — спарений: удвічі швидший вогонь'],
+      cost: 700, range: 1100, maxAlt: 600, maxSpeed: 70, muzzleSpeed: 860, fireInterval: 0.1, burst: 10, burstPause: 0.9,
+      spread: 0.005, damage: 1.5, turnRate: 2.2, tracerEvery: 2, sound: [1.1, 0.8],
+      reaction: 1.5, jamChance: 0.02, jamTime: 6, mag: 50, magReload: 9, reserve: 400, breakChance: 0.012, repairTime: 45,
+    },
+    mg: {
+      kind: 'gun', name: 'МВГ з Браунінгом', short: 'МВГ-Б', model: 'mgTruck', group: 'ППО', sensor: 'thermal', twin: true,
+      vs: ['Шахеди', 'FPV', 'вночі'], // shown in the shop: what it is good against
+      desc: 'Браунінг M2 12,7 мм на пікапі з тепловізором і прожектором — найсильніша мобільна група: найдалі й найточніше. Основа нічної ППО проти шахедів і FPV; швидкі реактивні Герані їй не під силу.',
+      ttx: ['M2 Browning 12,7×99 мм', 'Темп 550 постр./хв', 'Поч. швидкість 890 м/с', 'Ефективно по повітрю до 1,5 км (у грі — по цілях до 700 м)', 'Стрічка 100 набоїв', 'Тепловізор — працює вночі', 'Не наздоганяє швидкі цілі: реактивні Герані й ракети', 'На найвищому рівні прокачки — спарений: удвічі швидший вогонь'],
+      cost: 900, range: 1300, maxAlt: 700, maxSpeed: 70, muzzleSpeed: 890, fireInterval: 0.11, burst: 14, burstPause: 0.9,
       spread: 0.004, damage: 1.5, turnRate: 2.2, tracerEvery: 2, sound: [1.15, 0.8],
-      reaction: 1.5, jamChance: 0.015, jamTime: 6, mag: 200, magReload: 12, reserve: 800, breakChance: 0.012, repairTime: 45,
+      reaction: 1.5, jamChance: 0.015, jamTime: 6, mag: 100, magReload: 10, reserve: 600, breakChance: 0.012, repairTime: 45,
     },
     zu23: {
       kind: 'gun', name: 'ЗУ-23-2', short: 'ЗУ', model: 'zu23', group: 'ППО', sensor: 'eye',

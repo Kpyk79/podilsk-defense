@@ -26,6 +26,9 @@ export function upgradedSpec(base, level) {
   return s;
 }
 
+/** A twin-gun spec (spec.twin, at the top upgrade level): a second gun doubles the rate of fire and the belt. */
+export const twinned = (s) => ({ ...s, fireInterval: s.fireInterval / 2, mag: s.mag * 2, reserve: s.reserve * 2, twinned: true });
+
 /** Attacker multiplier of arcade wave `wave`: grows step by step from densityStart up to density. */
 export const arcadeDensity = (wave, a) => (wave == null ? a.density : Math.min(a.density, a.densityStart + a.densityStep * (wave - 1)));
 

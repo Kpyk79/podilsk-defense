@@ -219,11 +219,11 @@ export const SEARCH_BEAM = new THREE.MeshBasicMaterial({ color: '#fff4d0', trans
 const LENS = new THREE.MeshBasicMaterial({ color: '#fff6dc' });
 
 /**
- * MVG pickup: the twin MG and a crewman on the bed with a hand searchlight. The light turns on its own
+ * MVG pickup: the machine gun (mgTruckModel's len / r) and a crewman on the bed with a hand searchlight. The light turns on its own
  * (light.yaw / light.pitch, same conventions as the gun): it sweeps the sky, then holds the target for the gunner (defenses.js).
  */
-function mvgModel() {
-  const m = mgTruckModel();
+function mvgModel(len, r) {
+  const m = mgTruckModel(len, r);
   const yaw = new THREE.Group();
   yaw.position.set(0.75, 1.35, 2.1); // on the bed behind the gun mount
   yaw.add(soldier());
@@ -245,6 +245,6 @@ function mvgModel() {
 }
 
 export const AD_MODELS = {
-  soldier: soldierModel, mgTruck: mvgModel, zu23: zu23Model, gepard: gepardModel, interceptorVan: interceptorVanModel, jetInterceptorVan: () => interceptorVanModel(null, '#2e3640'),
+  soldier: soldierModel, mgTruck: () => mvgModel(1.8, 0.05), mgTruckDshk: () => mvgModel(1.6, 0.06), mgTruckPkm: () => mvgModel(1.1, 0.035), zu23: zu23Model, gepard: gepardModel, interceptorVan: interceptorVanModel, jetInterceptorVan: () => interceptorVanModel(null, '#2e3640'),
   manpadsTeam: manpadsTeamModel, sam: samModel, patriot: patriotModel, ewStation: ewStationModel,
 };
