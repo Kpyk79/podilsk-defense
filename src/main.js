@@ -161,7 +161,7 @@ async function start() {
   const fpv = createFpvPilot({ camera: view.camera, controls: view.controls, game, hud, follow, setFreeTarget: view.setFreeTarget });
   createTargetTable({ game, hud, follow, fpv });
   game.onChange((s, ev) => { // a lost AD unit: say so, with a jump to where it stood
-    if (ev?.type === 'unitLost') hud.notice(`Засіб ППО знищено: ${ev.unit.spec.name}`, { label: 'Показати', run: () => { fpv.stop(); follow.start({ type: 'unit', ref: ev.unit }); } });
+    if (ev?.type === 'unitLost') hud.notice(`Засіб ППО знищено: ${ev.unit.spec.name}`, { label: 'Показати', run: () => { fpv.stop(); follow.start({ type: 'unit', ref: ev.unit }); } }, 8000, () => ev.unit.removed); // wreckage cleared: nothing to show
   });
   const saver = createSaveGame({ game, hud });
   const arsenal = createArsenal({ root: hud.root, exclusive: hud.exclusive, game, toast: hud.toast });

@@ -93,8 +93,8 @@ export function createHud(game, { onSelect, audio, getPlan = () => undefined }) 
   const toastEl = el('div', 'toast panel');
   const notes = el('div', 'notes'); // alerts with a button (a lost AD unit): their own stack, so toasts do not replace them
   msgs.append(toastEl, notes, feed);
-  /** An alert that stays `ms`, with a button { label, run }; at most 3 at a time. */
-  function notice(text, action, ms = 8000) {
+  /** An alert that stays `ms` (or until `gone()` turns true), with a button { label, run }; at most 3 at a time. */
+  function notice(text, action, ms = 8000, gone = () => false) {
     const n = el('div', 'note panel');
     n.textContent = text;
     const b = el('button', 'small');
@@ -103,7 +103,8 @@ export function createHud(game, { onSelect, audio, getPlan = () => undefined }) 
     n.append(b);
     notes.prepend(n);
     while (notes.children.length > 3) notes.lastChild.remove();
-    setTimeout(() => n.remove(), ms);
+    const end = performance.now() + ms;
+    const check = setInterval(() => { if (!n.isConnected || gone() || performance.now() > end) { n.remove(); clearInterval(check); } }, 300);
   }
   let toastTimer;
   function toast(text, ms = 2200) {
