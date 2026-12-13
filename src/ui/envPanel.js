@@ -35,15 +35,18 @@ export function createEnvPanel({ environment, hud, labels = null, audio = null, 
     </section>
     <section data-pane="ad" hidden><div class="muted">Наскільки погода зараз зменшує дальність кожної системи.</div><div class="effects"></div></section>
     <section data-pane="set" hidden>
-      ${sw('sound', 'Звук')}
+      <div class="grp-h"><span>🔊</span>Звук</div>
+      ${sw('sound', 'Звуки гри', 'постріли, вибухи, дрони')}
       ${sw('siren', 'Сирена тривоги', 'на початку й наприкінці атаки')}
-      ${sw('labels', 'Підписи на карті', 'вулиці, магазини, зупинки')}
-      ${sw('compass', 'Сторони світу', 'Пн, Сх, Пд, Зх над містом')}
-      <button class="switch tutbtn"><span>Підказки для новачка<small>показати ще раз покроково</small></span>${ICON.play}</button>
-      ${labels ? `<details class="marksbox"><summary>Позначки на карті</summary><div></div></details>` : ''}
-      <div class="lbl">Графіка</div>
+      <div class="grp-h"><span>🗺️</span>Карта</div>
+      ${sw('labels', 'Назви на карті', 'вулиці, магазини, зупинки')}
+      ${sw('compass', 'Сторони світу', 'Пн, Сх, Пд, Зх у небі')}
+      ${labels ? `<details class="marksbox"><summary>Які позначки показувати</summary><div></div></details>` : ''}
+      <div class="grp-h"><span>💡</span>Підказки</div>
+      <button class="switch tutbtn"><span>Показати підказки ще раз<small>крок за кроком: як купити, поставити, атакувати</small></span>${ICON.play}</button>
+      <div class="grp-h"><span>🖥️</span>Графіка</div>
       <div class="seg" data-g="quality">${Object.values(PRESETS).map((q) => `<button data-q="${q.name}" class="${q === QUALITY ? 'on' : ''}">${q.label}</button>`).join('')}</div>
-      <div class="note">Низька — для слабких телефонів. Гра перезавантажиться.</div>
+      <div class="note">Гра гальмує? Обери «${PRESETS.low.label}». Гра перезапуститься.</div>
     </section>`;
   hud.root.appendChild(panel);
   const $ = (q) => panel.querySelector(q);

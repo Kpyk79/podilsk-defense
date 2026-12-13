@@ -163,7 +163,7 @@ async function start() {
   const saver = createSaveGame({ game, hud });
   const arsenal = createArsenal({ root: hud.root, exclusive: hud.exclusive, game, toast: hud.toast });
   const pvp = createPvp({ game, hud, effects, city, scene: view.scene, arsenal });
-  const openMenu = () => createMainMenu({ game, hud, audio, camera: view.camera, controls: view.controls, labels, pvp: pvp.start });
+  const openMenu = () => createMainMenu({ game, hud, audio, camera: view.camera, controls: view.controls, labels, compassLabels, pvp: pvp.start });
   const menu = openMenu();
   if (pvp.joinFromLink()) menu.close();
   // back to the main menu without reloading: the defence is saved (between waves), then the town is reset

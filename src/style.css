@@ -52,10 +52,10 @@ button:focus-visible, input:focus-visible + i, summary:focus-visible { outline: 
 @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } }
 /* collapsible sections keep the panels short */
 .side details { background: var(--raise); border-radius: 12px; padding: 0 10px; margin-bottom: 6px; }
-.side summary { cursor: pointer; font-weight: 700; padding: 10px 0; list-style: none; display: flex; justify-content: space-between; }
-.side summary::after { content: ''; width: 7px; height: 7px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform 0.2s var(--ease); margin: 2px 4px 0; }
-.side details[open] > summary::after { transform: rotate(-135deg); margin-top: 6px; }
-.side summary::-webkit-details-marker { display: none; }
+.side summary, .mm-card summary { cursor: pointer; font-weight: 700; padding: 10px 0; list-style: none; display: flex; justify-content: space-between; }
+.side summary::after, .mm-card summary::after { content: ''; width: 7px; height: 7px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform 0.2s var(--ease); margin: 2px 4px 0; }
+.side details[open] > summary::after, .mm-card details[open] > summary::after { transform: rotate(-135deg); margin-top: 6px; }
+.side summary::-webkit-details-marker, .mm-card summary::-webkit-details-marker { display: none; }
 .envp .note { margin-top: 4px; font-size: 11px; color: var(--muted, #9a9a9a); }
 .telemetry { left: 12px; right: auto; top: auto; bottom: calc(80px + var(--safe-b)); width: 270px; } /* bottom left over the shop button, off the middle of the view */
 .row { display: flex; align-items: center; gap: 8px; }
@@ -590,3 +590,9 @@ body.pvp .nopvp { display: none; } /* transit attackers do not exist in PvP */
 @media (prefers-reduced-motion: reduce) { .tut-spot { animation: none; transition: none; } }
 .tutbtn { width: 100%; font: inherit; color: var(--text); border: 0; text-align: left; font-size: 18px; }
 .tutbtn span { font-size: 14px; }
+/* settings groups (envPanel.js, mainMenu.js): an emoji and a plain word, so a child finds the right switch */
+.grp-h, .mm-card h4:has(> span) { display: flex; align-items: center; gap: 8px; margin: 16px 2px 8px; font-size: 14px; font-weight: 800; color: var(--text); text-transform: none; letter-spacing: 0; }
+.grp-h:first-child { margin-top: 4px; }
+.grp-h span, .mm-card h4 > span { font-size: 18px; line-height: 1; }
+.mm-row span small { display: block; font-size: 11px; font-weight: 400; color: var(--muted); }
+.mm-card summary, .envp .marksbox summary { font-size: 14px; font-weight: 600; border-top: 1px solid var(--line); }

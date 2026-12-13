@@ -22,7 +22,7 @@ const HOW = `<ul class="how">
   <li><b>Камера:</b> перетягуй карту, колесо або щипок — масштаб, права кнопка або два пальці — поворот.</li>
   <li><b>Поразка</b> — коли зруйновано половину міста (в аркаді — ${CONFIG.arcade.losePercent}%).</li></ul>`;
 
-export function createMainMenu({ game, hud, audio, camera, controls, labels, pvp = null }) {
+export function createMainMenu({ game, hud, audio, camera, controls, labels, compassLabels = null, pvp = null }) {
   const saved = readSave();
   const el = document.createElement('div');
   el.className = 'mainmenu';
@@ -110,16 +110,25 @@ export function createMainMenu({ game, hud, audio, camera, controls, labels, pvp
     if (e.target.closest('.mm-close')) { card.hidden = true; shown = -1; buttons.forEach((b) => b.classList.remove('on')); } });
 
   function settings(box) {
+    // the same four groups as the in-game settings (envPanel.js)
     box.innerHTML = `<h3>Налаштування</h3>
-      <label class="mm-row"><span>Звук</span><input type="checkbox" data-s="sound" ${audio?.muted ? '' : 'checked'}></label>
-      <div class="mm-row"><span>Графіка</span><div class="seg">${Object.values(PRESETS).map((q) => `<button data-q="${q.name}" class="${q === QUALITY ? 'on' : ''}">${q.label}</button>`).join('')}</div></div>
-      <p class="muted">Зміна графіки перезавантажить гру.</p>
-      <div class="mm-row"><span>Підказки для новачка</span><button class="small" data-s="hint">Показати знову</button></div>
-      ${labels ? `<h4>Позначки на карті</h4>${marksHtml(labels.marks)}` : ''}`;
+      <h4><span>🔊</span>Звук</h4>
+      <label class="mm-row"><span>Звуки гри<small>постріли, вибухи, дрони</small></span><input type="checkbox" data-s="sound" ${audio?.muted ? '' : 'checked'}></label>
+      <label class="mm-row"><span>Сирена тривоги<small>на початку й наприкінці атаки</small></span><input type="checkbox" data-s="siren" ${audio?.sirenOn ? 'checked' : ''}></label>
+      <h4><span>🗺️</span>Карта</h4>
+      ${compassLabels ? `<label class="mm-row"><span>Сторони світу<small>Пн, Сх, Пд, Зх у небі</small></span><input type="checkbox" data-s="compass" ${compassLabels.on ? 'checked' : ''}></label>` : ''}
+      ${labels ? `<details class="marksbox"><summary>Які позначки показувати</summary>${marksHtml(labels.marks)}</details>` : ''}
+      <h4><span>💡</span>Підказки</h4>
+      <div class="mm-row"><span>Показати підказки ще раз<small>крок за кроком, у наступній грі</small></span><button class="small" data-s="hint">Показати</button></div>
+      <h4><span>🖥️</span>Графіка</h4>
+      <div class="mm-row"><div class="seg">${Object.values(PRESETS).map((q) => `<button data-q="${q.name}" class="${q === QUALITY ? 'on' : ''}">${q.label}</button>`).join('')}</div></div>
+      <p class="muted">Гра гальмує? Обери «${PRESETS.low.label}». Гра перезапуститься.</p>`;
     box.querySelector('[data-s="sound"]').addEventListener('change', (e) => audio?.setMuted(!e.target.checked));
+    box.querySelector('[data-s="siren"]').addEventListener('change', (e) => audio?.setSiren(e.target.checked));
+    box.querySelector('[data-s="compass"]')?.addEventListener('change', (e) => compassLabels.set(e.target.checked));
     box.querySelectorAll('[data-q]').forEach((b) => b.addEventListener('click', () => { if (b.dataset.q !== QUALITY.name) setQuality(b.dataset.q); }));
     if (labels) wireMarks(box, labels);
-    box.querySelector('[data-s="hint"]').addEventListener('click', (e) => { resetTutorial(); e.target.textContent = 'Покажемо в наступній грі'; });
+    box.querySelector('[data-s="hint"]').addEventListener('click', (e) => { resetTutorial(); e.target.textContent = 'Готово ✓'; });
   }
 
   function close() {
