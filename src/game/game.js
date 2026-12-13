@@ -248,6 +248,7 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
       interval: num(p.interval, 0.2, 10, 2),
       meshShare: num(p.meshShare, 0, 1, 0),
       crpaShare: num(p.crpaShare, 0, 1, 0),
+      kit: Object.fromEntries(Object.keys(CONFIG.drones).filter((k) => p.kit?.[k]).map((k) => [k, { mesh: Math.round(num(p.kit[k].mesh, 0, 200, 0)), crpa: Math.round(num(p.kit[k].crpa, 0, 200, 0)) }])), // PvP: how many of a kind were bought with mesh / CRPA
       transitShare: num(p.transitShare, 0, 1, 0),
       targets: (Array.isArray(p.targets) ? p.targets : []).slice(0, 8)
         .filter((t) => Number.isFinite(t?.x) && Number.isFinite(t?.z)).map((t) => ({ x: t.x, z: t.z })),

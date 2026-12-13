@@ -390,9 +390,14 @@ body.in-menu .menubtn { display: none; }
 body.in-menu .pvpbar { display: none; }
 body.pvp .savebtn, body.pvp .repairbtn, body.pvp-def .attackbtn, body.pvp-def .markbtn, body.pvp-def .actions > .primary:not(.pvpready),
 body.pvp-att .shopbtn:not(.atk), body.pvp-att .minebtn:not(.atk), body.pvp-att .attackbtn, body:not(.pvp-att) .atk { display: none; } /* the attacker buys drones (arsenal.js) instead of planning waves */
-.arsenal .pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 12px; background: #23272d; }
+.arsenal .pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 12px; background: #23272d; font: inherit; color: inherit; text-align: left; border: 1px solid transparent; cursor: pointer; }
+.arsenal li.cur .pick { border-color: var(--accent); } /* the row the dial below sets */
+.arsenal .dirtag { margin-left: auto; flex: none; font-size: 12px; font-weight: 700; color: var(--accent); }
+.arsenal .plan[hidden] { display: none; }
+.arsenal .lbl small, .shop.atk .lbl small { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.shop.atk .kit { margin-bottom: 10px; }
+.shop.atk .kit small { opacity: 0.7; }
 .arsenal li:not(.empty) { align-items: center; }
-.arsenal select { flex: none; width: 84px; height: 38px; font: inherit; font-weight: 700; color: var(--text); background: #23272d; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px; padding: 0 6px; }
 .arsenal .sum { margin: 10px 2px 0; color: var(--muted); }
 .arsenal .sum:empty { display: none; }
 .mm-card .mm-row:has([data-pvp]) { justify-content: flex-start; gap: 8px; }

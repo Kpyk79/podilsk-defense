@@ -93,14 +93,15 @@ export function createDrones({ scene, city, effects, audio, hooks }) {
     obj.add(marker);
     obj.position.copy(pos);
     scene.add(obj);
-    const linked = cls === 'drone' || cls === 'jet';
+    const linked = cls === 'drone' || cls === 'jet', kit = plan.kit?.[kind];
     list.push({
       id: nextId++, kind, spec, obj, marker, pos, speed: spec.speed, hp: spec.hp, altitude, props: propsOf(obj),
       dir: new THREE.Vector3(aim.x - pos.x, 0, aim.z - pos.z).normalize(),
       aim, prey, targetLabel: label, state: 'cruise', transit, wobble: Math.random() * 10,
       vel: new THREE.Vector3(), spin: new THREE.Vector3(), sound: audio.engine(spec.sound ?? SOUND[cls], pos),
-      mesh: linked && Math.random() < plan.meshShare,
-      crpa: linked && Math.random() < plan.crpaShare,
+      // PvP kit: exact counts bought (the queue is shuffled, so the first n of a kind is a random n); else a share
+      mesh: linked && (kit ? kit.mesh-- > 0 : Math.random() < plan.meshShare),
+      crpa: linked && (kit ? kit.crpa-- > 0 : Math.random() < plan.crpaShare),
       navErr: new THREE.Vector3(), driftAng: Math.random() * Math.PI * 2, navState: 'GNSS: норма', link: '—',
     });
   }

@@ -6,7 +6,7 @@ export const CONFIG = {
   rewardPerSafePercent: 40,
   losePopulationPercent: 50,
   // PvP (test): the attack wins once this much of the town is gone, the defence by lasting all the rounds
-  pvp: { rounds: 6, losePercent: 40, defenseStart: 5000, budgetStart: 1000, budgetStep: 400 },
+  pvp: { rounds: 6, losePercent: 40, defenseStart: 5000, budgetStart: 1000, budgetStep: 400, meshPrice: 0.3, crpaPrice: 0.25 }, // *Price: share of a drone's price added by that EW protection (arsenal.js)
   repairPerBuilding: 150, repairPerPerson: 16, // ₴ to rebuild a fully ruined home: per building plus per resident; scaled by the damage
   mapHalfSize: 3800,
   placeHalfSize: 4300, // units can go anywhere on the mapped ground

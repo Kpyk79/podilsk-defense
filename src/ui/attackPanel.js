@@ -5,12 +5,12 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { ICON } from './icons.js';
 
-const COMPASS = ['Пн', 'Пн-Сх', 'Сх', 'Пд-Сх', 'Пд', 'Пд-Зх', 'Зх', 'Пн-Зх'];
+export const COMPASS = ['Пн', 'Пн-Сх', 'Сх', 'Пд-Сх', 'Пд', 'Пд-Зх', 'Зх', 'Пн-Зх'];
 export const compass = (deg) => COMPASS[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
 
 // manual plan in plain words: counts with -/+, the rest as a few named choices
 export const CLS = { drone: 'дрон-камікадзе', jet: 'реактивний дрон', missile: 'ракета', fpv: 'FPV, б’є зблизька' };
-const CHOICES = [
+export const CHOICES = [
   { title: 'Висота польоту', hint: 'для шахедів', set: (v) => ({ altitude: v }), get: (p) => p.altitude, opts: [['Низько', 50], ['Середньо', 140], ['Високо', 800], ['Дуже високо', 2000]] },
   { title: 'Як летять', set: (v) => ({ spread: v }), get: (p) => p.spread, opts: [['Одним потоком', 10], ['Віялом', 60], ['Звідусіль', 180]] },
   { title: 'Темп пусків', set: (v) => ({ interval: v }), get: (p) => p.interval, opts: [['Повільно', 4], ['Звичайно', 1.5], ['Шквал', 0.4]] },
