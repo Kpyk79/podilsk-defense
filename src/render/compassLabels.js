@@ -5,6 +5,7 @@ import { spawnPoint } from '../game/drones.js';
 
 const SIDES = [[0, 'Пн'], [90, 'Сх'], [180, 'Пд'], [270, 'Зх']];
 const W = 56, H = 34;
+const OFF_KEY = 'podilsk-compass-off'; // the player turned the words off in the settings
 
 function sprite(text) {
   const c = document.createElement('canvas');
@@ -29,10 +30,12 @@ export function createCompassLabels({ scene, camera, controls }) {
     return { s, dir: spawnPoint(deg, 1, 0) };
   });
   const back = new THREE.Vector3();
+  let off = false;
+  try { off = localStorage.getItem(OFF_KEY) === '1'; } catch { /* storage blocked */ }
   function place() {
     const d = camera.position.distanceTo(controls.target), r = d * 0.25 * Math.min(1, camera.aspect); // well inside the view, a phone held upright too
     requestAnimationFrame(place); // every frame: the camera eases after a drag, and the menu comes and goes
-    const on = !document.body.classList.contains('in-menu'); // the menu circles the town: no words over its title
+    const on = !off && !document.body.classList.contains('in-menu'); // the menu circles the town: no words over its title
     back.subVectors(camera.position, controls.target).setY(0); // towards the camera, flat
     const tilted = back.length() > d * 0.45; // a view from the side, not from above
     back.normalize();
@@ -46,4 +49,8 @@ export function createCompassLabels({ scene, camera, controls }) {
     }
   }
   place();
+  return {
+    get on() { return !off; },
+    set(v) { off = !v; try { localStorage.setItem(OFF_KEY, off ? '1' : '0'); } catch { /* private mode: for this visit only */ } },
+  };
 }

@@ -120,7 +120,7 @@ async function start() {
   buildBeaches(view.scene, data.water);
 
   const labels = createMapLabels({ scene: view.scene, data, camera: view.camera, controls: view.controls });
-  createCompassLabels({ scene: view.scene, camera: view.camera, controls: view.controls });
+  const compassLabels = createCompassLabels({ scene: view.scene, camera: view.camera, controls: view.controls });
   await step(82, 'Виводимо людей на вулиці…');
   const carGraph = buildRoadGraph(data.roads, ROAD_KINDS.car);
   const walkGraph = buildRoadGraph(data.roads, ROAD_KINDS.walk);
@@ -157,7 +157,7 @@ async function start() {
   createMyDefense({ root: hud.root, exclusive: hud.exclusive, game, toast: hud.toast, onMove: (u) => placement.startMove(u), onPick: (u) => { fpv.stop(); follow.start({ type: 'unit', ref: u }); } });
   placement = createPlacement({ camera: view.camera, dom: view.renderer.domElement, scene: view.scene, game, hud, onPick: follow.pick });
   attack = createAttackPanel({ game, hud, scene: view.scene, placement });
-  createEnvPanel({ environment, hud, labels, audio, tutorial });
+  createEnvPanel({ environment, hud, labels, audio, tutorial, compassLabels });
   const fpv = createFpvPilot({ camera: view.camera, controls: view.controls, game, hud, follow, setFreeTarget: view.setFreeTarget });
   createTargetTable({ game, hud, follow, fpv });
   const saver = createSaveGame({ game, hud });

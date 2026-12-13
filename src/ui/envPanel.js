@@ -9,7 +9,7 @@ import { marksHtml, wireMarks } from './marksUi.js';
 const fmtHour = (h) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
 const wxIcon = (kind, daylight) => (kind === 'clear' && daylight < 0.1 ? ICON.night : ICON[kind]);
 
-export function createEnvPanel({ environment, hud, labels = null, audio = null, tutorial = null }) {
+export function createEnvPanel({ environment, hud, labels = null, audio = null, tutorial = null, compassLabels = null }) {
   const btn = document.createElement('button');
   btn.className = 'btn panel side-btn';
   hud.actions.prepend(btn);
@@ -38,6 +38,7 @@ export function createEnvPanel({ environment, hud, labels = null, audio = null, 
       ${sw('sound', 'Звук')}
       ${sw('siren', 'Сирена тривоги', 'на початку й наприкінці атаки')}
       ${sw('labels', 'Підписи на карті', 'вулиці, магазини, зупинки')}
+      ${sw('compass', 'Сторони світу', 'Пн, Сх, Пд, Зх над містом')}
       <button class="switch tutbtn"><span>Підказки для новачка<small>показати ще раз покроково</small></span>${ICON.play}</button>
       ${labels ? `<details class="marksbox"><summary>Позначки на карті</summary><div></div></details>` : ''}
       <div class="lbl">Графіка</div>
@@ -70,6 +71,8 @@ export function createEnvPanel({ environment, hud, labels = null, audio = null, 
   };
   setLabels(localStorage.getItem(LKEY) !== '0');
   swi('labels').addEventListener('change', (e) => setLabels(e.target.checked));
+  swi('compass').checked = !!compassLabels?.on;
+  swi('compass').addEventListener('change', (e) => compassLabels?.set(e.target.checked));
   // drawn on each open, so it shows what was set in the main menu meanwhile
   $('.marksbox')?.addEventListener('toggle', (e) => {
     if (!e.target.open) return;
