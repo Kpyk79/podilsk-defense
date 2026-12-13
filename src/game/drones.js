@@ -121,10 +121,10 @@ export function createDrones({ scene, city, effects, audio, hooks }) {
     for (const b of city.near(pos.x, pos.z, radius + 30)) {
       if (b.destroyed) continue;
       const inside = pointInPolygon(pos.x, pos.z, b.flat);
-      const d = inside ? 0 : Math.max(0, Math.hypot(b.cx - pos.x, b.cz - pos.z) - b.radius * 0.6);
+      const flat = inside ? 0 : Math.max(0, Math.hypot(b.cx - pos.x, b.cz - pos.z) - b.radius * 0.6);
+      const d = Math.hypot(flat, Math.max(0, pos.y - b.top)); // a blast above the roof is that much further away
       if (d > radius) continue;
-      const heightFactor = pos.y > b.top + radius ? 0 : 1;
-      hooks.damageBuilding(b, damage * (1 - d / radius) * heightFactor, { x: pos.x, z: pos.z, damage });
+      hooks.damageBuilding(b, damage * (1 - d / radius), { x: pos.x, z: pos.z, damage });
     }
     hooks.blast(pos, radius);
     if (pos.y - surfaceAt(pos.x, pos.z) < 40) hooks.impact?.(pos, radius);

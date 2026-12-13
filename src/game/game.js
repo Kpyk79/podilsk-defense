@@ -93,9 +93,10 @@ export function createGame({ scene, city, effects, audio = silentAudio, conditio
 
   // casualties gathered while one blast damages buildings, reported together by impact()
   let hit = { killed: 0, injured: 0, building: null };
-  function impact(pos) {
-    const street = traffic ? traffic.blast(pos, 30) : { killed: 0, injured: 0 };
-    const rail = trains?.blast?.(pos, 30, effects) ?? { killed: 0, injured: 0 };
+  /** A blast near the ground: people and cars within `radius` of it (the warhead's), and the casualties of the buildings it hit. */
+  function impact(pos, radius = 30) {
+    const street = traffic ? traffic.blast(pos, radius) : { killed: 0, injured: 0 };
+    const rail = trains?.blast?.(pos, radius, effects) ?? { killed: 0, injured: 0 };
     const killed = hit.killed + street.killed + rail.killed, injured = hit.injured + street.injured + rail.injured;
     if (killed || injured) set({ killed: state.killed + killed, injured: state.injured + injured }, { type: 'casualties', killed, injured });
     if (killed || injured || hit.building) emergency?.report({ x: pos.x, z: pos.z, killed, injured, building: hit.building });

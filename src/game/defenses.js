@@ -361,7 +361,7 @@ export function createDefenses({ scene, drones, effects, audio, conditions = (s)
   }
 
   function detonate(m, i) {
-    const low = m.p.y - heightAt(m.p.x, m.p.z) < 5;
+    const low = m.p.y - surfaceAt(m.p.x, m.p.z) < 5; // on the ground or on a roof
     effects.explosion(m.p, 0.6, low);
     if (low) impact(m.p.clone(), 14, 60); // a missile that came down in town
     for (const d of drones.list) {
@@ -383,7 +383,8 @@ export function createDefenses({ scene, drones, effects, audio, conditions = (s)
         m.obj.position.copy(m.p);
         m.obj.lookAt(tmpA.copy(m.p).sub(m.v)); // Object3D.lookAt turns +z to the point; models face -z
         effects.trail(m.p, 'wreck');
-        if (m.p.y < heightAt(m.p.x, m.p.z)) { m.p.y = heightAt(m.p.x, m.p.z); detonate(m, i); }
+        const top = surfaceAt(m.p.x, m.p.z); // a failed missile comes down on a roof as well
+        if (m.p.y < top) { m.p.y = top; detonate(m, i); }
         continue;
       }
       if (!m.target || m.target.state === 'falling' || !drones.list.includes(m.target)) {
@@ -416,7 +417,7 @@ export function createDefenses({ scene, drones, effects, audio, conditions = (s)
       m.obj.position.copy(m.p);
       m.obj.lookAt(tmpA.copy(m.p).sub(m.v)); // Object3D.lookAt turns +z to the point; models face -z
       if (m.age < s.life * 0.6) effects.trail(m.p, 'missile');
-      const gy = heightAt(m.p.x, m.p.z);
+      const gy = surfaceAt(m.p.x, m.p.z);
       if (m.age > s.life || m.p.y < gy) { m.p.y = Math.max(gy, m.p.y); detonate(m, i); }
     }
   }
@@ -437,7 +438,7 @@ export function createDefenses({ scene, drones, effects, audio, conditions = (s)
       const linkLost = !f.unit.alive || Math.hypot(f.p.x - home.x, f.p.z - home.z) > f.unit.spec.range * 1.15;
       // one-way interceptor: when the battery runs low or the link is lost the operator blows it up in the air
       if (f.age > s.battery || linkLost) {
-        const gy = heightAt(f.p.x, f.p.z);
+        const gy = surfaceAt(f.p.x, f.p.z);
         if (f.p.y - gy < 30) impact(f.p.clone().setY(gy), 6, 15);
         removeFpv(f, i, true);
         continue;
