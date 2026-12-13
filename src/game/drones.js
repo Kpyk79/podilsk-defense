@@ -10,7 +10,10 @@ import { enemyModel, screenMarker } from '../render/models.js';
 export const MARKER = { drone: ['#ff4a3a', 0.025], jet: ['#ff8a2a', 0.027], missile: ['#ffcf4a', 0.03], fpv: ['#ff4ad8', 0.02] };
 const SOUND = { drone: 'shahed', jet: 'missile', missile: 'missile', fpv: 'fpv' }; // spec.sound overrides (molniya)
 const tmp = new THREE.Vector3(), GOAL = new THREE.Vector3(), WANT = new THREE.Vector3();
-const DEG = Math.PI / 180;
+const DEG = Math.PI / 180, UP = new THREE.Vector3(0, 1, 0);
+// unusual paths (plan.cunning, arcade): around to a flank, low under the radar, or weaving
+const TRICKS = { flank: 'обхід з флангу', low: 'низько, під радаром', zigzag: 'зигзаг' };
+const SPOT_CHANCE = 0.35; // per look (every 0.5 s) that a drone takes an AD unit within spec.spot for its target
 
 /** Rotates unit vector `dir` toward unit vector `want` by at most `maxAngle` radians (in place). */
 export function steer(dir, want, maxAngle) {
@@ -88,6 +91,13 @@ export function createDrones({ scene, city, effects, audio, hooks }) {
       label = b.isApt ? 'Багатоповерхівка' : 'Приватний сектор';
     }
     if (cls === 'fpv') pos = spawnPoint(bearing, spec.range, 0).add(aim).setY(heightAt(aim.x, aim.z) + altitude);
+    const trick = !transit && Math.random() < (plan.cunning ?? 0) ? pickTrick(cls) : null;
+    let via = null;
+    if (trick === 'flank') { // a turning point off to the side or behind the target: it comes in from where nobody looks
+      const side = bearing + (Math.random() < 0.5 ? -1 : 1) * (70 + Math.random() * 90);
+      via = spawnPoint(side, 1500 + Math.random() * 1000, altitude).add(new THREE.Vector3(aim.x, 0, aim.z));
+    }
+    if (trick) label = `${label} · ${TRICKS[trick]}`;
     const obj = enemyModel(kind);
     const marker = screenMarker(...MARKER[cls]);
     obj.add(marker);
@@ -95,9 +105,9 @@ export function createDrones({ scene, city, effects, audio, hooks }) {
     scene.add(obj);
     const linked = cls === 'drone' || cls === 'jet', kit = plan.kit?.[kind];
     list.push({
-      id: nextId++, kind, spec, obj, marker, pos, speed: spec.speed, hp: spec.hp, altitude, props: propsOf(obj),
+      id: nextId++, kind, spec, obj, marker, pos, speed: spec.speed, hp: spec.hp, altitude: trick === 'low' ? 45 : altitude, props: propsOf(obj),
       dir: new THREE.Vector3(aim.x - pos.x, 0, aim.z - pos.z).normalize(),
-      aim, prey, targetLabel: label, state: 'cruise', transit, wobble: Math.random() * 10,
+      aim, prey, targetLabel: label, state: 'cruise', transit, wobble: Math.random() * 10, via, zigzag: trick === 'zigzag',
       vel: new THREE.Vector3(), spin: new THREE.Vector3(), sound: audio.engine(spec.sound ?? SOUND[cls], pos),
       // PvP kit: exact counts bought (the queue is shuffled, so the first n of a kind is a random n); else a share
       mesh: linked && (kit ? kit.mesh-- > 0 : Math.random() < plan.meshShare),
@@ -192,6 +202,23 @@ export function createDrones({ scene, city, effects, audio, hooks }) {
     }
   }
 
+  /** A trick that suits the class: FPVs start close, so they can only weave; missiles already fly low. */
+  function pickTrick(cls) {
+    const ok = cls === 'fpv' ? ['zigzag'] : cls === 'missile' ? ['flank', 'zigzag'] : ['flank', 'low', 'zigzag'];
+    return ok[Math.floor(Math.random() * ok.length)];
+  }
+
+  /** On its way the drone looks around; an AD unit within spec.spot becomes its target (not every look: it may miss it). */
+  function spotUnit(d) {
+    d.spotIn = 0.5;
+    const u = hooks.nearestUnit(d.pos, d.spec.spot);
+    if (!u || Math.random() > SPOT_CHANCE) return;
+    d.onUnit = true;
+    d.prey = { label: `Атакує засіб ППО: ${u.spec.short}`, alive: () => u.alive, at: (v) => v.set(u.x, u.y + 1.5, u.z) };
+    d.prey.at(d.aim);
+    d.targetLabel = d.prey.label;
+  }
+
   function update(dt) {
     for (let i = list.length - 1; i >= 0; i--) {
       const d = list[i];
@@ -213,16 +240,18 @@ export function createDrones({ scene, city, effects, audio, hooks }) {
 
       navigate(d, dt);
       if (d.state === 'falling') continue; // EW cut its link
+      if (spec.spot && d.state === 'cruise' && !d.transit && !d.pilotDir && !d.onUnit && (d.spotIn = (d.spotIn ?? 0) - dt) <= 0) spotUnit(d);
       if (d.prey) { if (d.prey.alive()) d.prey.at(d.aim); else d.prey = null; } // the operator follows a moving target
       // where the drone will really go: its own (possibly wrong) idea of the target
-      const goal = GOAL.copy(d.aim).sub(d.navErr);
+      const goal = GOAL.copy(d.via ?? d.aim).sub(d.navErr);
       const flat = Math.hypot(goal.x - d.pos.x, goal.z - d.pos.z);
+      if (d.via && (flat < 250 || d.onUnit)) d.via = null; // turned the corner (or found an AD unit): now for the target
       if (d.transit && d.pos.x * d.dir.x + d.pos.z * d.dir.z > 0 && Math.hypot(d.pos.x, d.pos.z) > CONFIG.spawnRadius * 1.05) {
         remove(d); // flew on past the town
         hooks.escaped?.(d);
         continue;
       }
-      if (!d.transit && d.state === 'cruise' && flat < Math.max(spec.diveDist * 0.4, d.altitude * 3.5)) startDive(d);
+      if (!d.transit && !d.via && d.state === 'cruise' && flat < Math.max(spec.diveDist * 0.4, d.altitude * 3.5)) startDive(d);
       const diving = d.state === 'dive';
       d.wobble += dt;
       // cruise missiles hug the terrain; drones hold their altitude but never below 40 m above ground
@@ -233,6 +262,7 @@ export function createDrones({ scene, city, effects, audio, hooks }) {
       const want = diving
         ? WANT.copy(goal).sub(d.pos).normalize()
         : WANT.set(goal.x - d.pos.x, (cruiseY - d.pos.y) * 8, goal.z - d.pos.z).normalize();
+      if (d.zigzag && !diving) WANT.applyAxisAngle(UP, Math.sin(d.wobble * 0.6) * 0.7).normalize(); // weaves ±40° off its course
       if (d.pilotDir) d.dir.copy(d.pilotDir); // flown by the player (fpvPilot.js)
       else steer(d.dir, want, spec.turnRate * (diving ? 3 : 1) * dt);
       d.speed = spec.speed * (diving ? 1.45 : 1);

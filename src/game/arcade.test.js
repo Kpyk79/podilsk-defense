@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { comboMoney, fineDue, comboMult, interestOn, upgradeCost, upgradedSpec, twinned, arcadePlan, arcadeDensity } from './arcade.js';
+import { comboMoney, fineDue, comboMult, interestOn, upgradeCost, upgradedSpec, twinned, arcadePlan, arcadeDensity, arcadeCunning } from './arcade.js';
 
 const A = { comboStep: 3, comboMax: 5, interest: 0.1, interestCap: 2000, upgradeShare: 0.6, maxLevel: 3, density: 1.5, pace: 0.5, densityStart: 0.6, densityStep: 0.1 };
 
@@ -48,5 +48,15 @@ describe('twinned', () => {
   it('a second gun doubles the rate and the belt', () => {
     const s = twinned({ fireInterval: 0.1, mag: 50, reserve: 400, range: 1100 });
     expect(s).toMatchObject({ fireInterval: 0.05, mag: 100, reserve: 800, range: 1100, twinned: true });
+  });
+});
+
+describe('arcadeCunning', () => {
+  const a = { cunningFrom: 3, cunningStep: 0.08, cunningMax: 0.7 };
+  it('none in the first waves, then more each wave up to the cap', () => {
+    expect(arcadeCunning(2, a)).toBe(0);
+    expect(arcadeCunning(3, a)).toBeCloseTo(0.08);
+    expect(arcadeCunning(5, a)).toBeCloseTo(0.24);
+    expect(arcadeCunning(40, a)).toBe(0.7);
   });
 });

@@ -32,9 +32,12 @@ export const twinned = (s) => ({ ...s, fireInterval: s.fireInterval / 2, mag: s.
 /** Attacker multiplier of arcade wave `wave`: grows step by step from densityStart up to density. */
 export const arcadeDensity = (wave, a) => (wave == null ? a.density : Math.min(a.density, a.densityStart + a.densityStep * (wave - 1)));
 
-/** An automatic wave made denser and quicker for the arcade; its power builds up with the wave number. */
+/** Share of arcade wave `wave`'s attackers that take an unusual path: none at first, more each wave. */
+export const arcadeCunning = (wave, a) => (wave == null || wave < a.cunningFrom ? 0 : Math.min(a.cunningMax, a.cunningStep * (wave - a.cunningFrom + 1)));
+
+/** An automatic wave made denser, quicker and, later on, craftier for the arcade; its power builds up with the wave number. */
 export function arcadePlan(plan, drones, a, wave) {
-  const p = { ...plan, interval: plan.interval * a.pace }, k = arcadeDensity(wave, a);
+  const p = { ...plan, interval: plan.interval * a.pace, cunning: arcadeCunning(wave, a) }, k = arcadeDensity(wave, a);
   for (const [key, d] of Object.entries(drones)) p[key] = Math.min(d.max, Math.round((plan[key] ?? 0) * k));
   return p;
 }
